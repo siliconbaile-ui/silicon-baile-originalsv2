@@ -27,7 +27,7 @@ async function el(path, init = {}) {
 // Creates the ElevenAgents agent the first time, then keeps its voice and prompt in sync.
 export async function sincronizarAgente({ agentId, voiceId }) {
   const conversation_config = {
-    agent: { first_message: 'Hola {{nombre}}, soy Orbital, el agente de voz de SiliconBaile. ¿En qué te ayudo?', language: 'es', prompt: { prompt: PROMPT, llm: 'gemini-2.5-flash' },
+    agent: { first_message: 'Hola {{nombre}}, soy Lya, la voz de Orbital en SiliconBaile. ¿En qué te ayudo?', language: 'es', prompt: { prompt: PROMPT, llm: 'gemini-2.5-flash' },
       dynamic_variables: { dynamic_variable_placeholders: { nombre: 'oyente', hora: '12:00', contexto: 'Sin datos.' } } },
     tts: { voice_id: voiceId, model_id: 'eleven_flash_v2_5' },
     conversation: { max_duration_seconds: MAX_LLAMADA_SEG },
