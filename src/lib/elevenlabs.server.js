@@ -29,6 +29,15 @@ export const vozElevenLabs = async ({ texto, voiceId, modelo }) =>
 export const musicaElevenLabs = async ({ prompt, segundos, instrumental, modelo }) =>
   (await el('/v1/music?output_format=mp3_44100_128', { method: 'POST', body: JSON.stringify({ prompt, music_length_ms: segundos * 1000, force_instrumental: instrumental, model_id: modelo }) })).arrayBuffer();
 
+// Audio already generated in the ElevenCreative account: the asset list carries a short-lived download URL.
+export async function assetsElevenLabs() {
+  const { assets = [] } = await (await el('/v1/assets?page_size=100')).json();
+  return {
+    items: assets.filter(a => a.mime_type?.startsWith('audio/') && a.content_url)
+      .map(a => ({ id: a.asset_id, nombre: a.name, mime: a.mime_type, creado: a.created_at_unix, url: a.content_url })),
+  };
+}
+
 // Scribe reads the private original through a short-lived signed URL; nothing is re-uploaded.
 export async function transcribirElevenLabs({ url, modelo, terminos }) {
   const form = new FormData();
