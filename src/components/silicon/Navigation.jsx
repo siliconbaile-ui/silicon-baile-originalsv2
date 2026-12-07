@@ -3,7 +3,7 @@ import { House, Rocket, Bot, Puzzle, Mic, Video, Radar, Monitor, Gem, Clapperboa
 import { useSilicon } from '@/lib/silicon-session';
 const entries = [
   ['Orbital Radio', House, '/orbital-radio'], ['Startup Connect', Rocket, '/'], ['Agent Connect', Bot, '/agent-connect'], ['The Club', Puzzle, '/the-club'],
-  ['Podcast Factory', Mic, null, 'Brief del capítulo', 'Prepara un brief de ejemplo. No se graba ni se genera audio.'],
+  ['Podcast Factory', Mic, '/podcast-factory'],
   ['Meeting Studio', Video, null, 'Notas de la reunión', 'Acta de trabajo local, sin reunión real, grabación ni transcripción.'],
   ['Radar Editorial', Radar, null, 'Propuesta editorial', 'Anota un tema y su fuente para revisión. No se publica como noticia.'],
   ['DJ Astroturista', Monitor],

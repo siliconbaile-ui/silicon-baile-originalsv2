@@ -1,0 +1,113 @@
+{
+  "name": "CapituloPodcast",
+  "title": "Cap\u00edtulo de Podcast Factory",
+  "type": "object",
+  "properties": {
+    "owner_id": {
+      "type": "string",
+      "description": "Titular del Startup Passport"
+    },
+    "passport_id": {
+      "type": "string"
+    },
+    "ficha_id": {
+      "type": "string",
+      "description": "Ficha del directorio al publicar"
+    },
+    "startup_nombre": {
+      "type": "string"
+    },
+    "titulo": {
+      "type": "string"
+    },
+    "objetivo": {
+      "type": "string"
+    },
+    "audiencia": {
+      "type": "string"
+    },
+    "mensajes": {
+      "type": "string",
+      "description": "Mensajes clave del brief"
+    },
+    "fuentes": {
+      "type": "string",
+      "description": "Fuentes y materiales que aporta el titular"
+    },
+    "guion": {
+      "type": "string",
+      "description": "Guion de producci\u00f3n en Markdown"
+    },
+    "archivo_id": {
+      "type": "string",
+      "description": "ArchivoAudio autorizado de la versi\u00f3n"
+    },
+    "version": {
+      "type": "number",
+      "default": 0
+    },
+    "notas_produccion": {
+      "type": "string"
+    },
+    "comentario_titular": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "brief",
+        "en_produccion",
+        "en_revision",
+        "cambios_pedidos",
+        "aprobado",
+        "publicado"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "yellow",
+        "red",
+        "purple",
+        "green"
+      ],
+      "default": "brief"
+    },
+    "aprobado_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "publicado_en": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "owner_id",
+    "passport_id",
+    "titulo",
+    "objetivo",
+    "estado"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

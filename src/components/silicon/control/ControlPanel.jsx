@@ -17,6 +17,7 @@ export default function ControlPanel({ data, estado }) {
         <p className="sb-lead max-w-3xl">Desbloquear o verificar una pieza exige una nota de evidencia, firmada con tu nombre y la fecha. Cada cambio queda en la bitácora.</p>
       </div>
       <Link to="/control/directorio" className="sb-btn text-sm">Revisar directorio</Link>
+      <Link to="/control/podcasts" className="sb-btn text-sm">Producción de capítulos</Link>
       <Link to="/continuidad" hash="bitacora" className="sb-btn text-sm"><BookMarked className="h-4 w-4" />Ver bitácora</Link>
     </header>
     <ControlSummary counts={data.counts} total={data.items.length} active={estado} />

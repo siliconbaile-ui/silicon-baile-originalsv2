@@ -1,0 +1,33 @@
+import { useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { useMutation } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { Loader2 } from 'lucide-react';
+import { guardarProduccion, publicarCapitulo } from '@/lib/podcast.functions';
+import { estadoCapitulo } from '@/lib/podcast-estados';
+
+export default function ProduccionRow({ capitulo: c, archivos }) {
+  const router = useRouter();
+  const guardar = useServerFn(guardarProduccion);
+  const publicar = useServerFn(publicarCapitulo);
+  const [form, setForm] = useState({ guion: c.guion, archivo_id: c.archivo_id, notas_produccion: c.notas_produccion });
+  const editable = !['aprobado', 'publicado'].includes(c.estado);
+  const mutation = useMutation({ mutationFn: accion => (accion === 'publicar' || accion === 'retirar' ? publicar({ data: { id: c.id, publicar: accion === 'publicar' } }) : guardar({ data: { id: c.id, ...form, enviar: accion === 'enviar' } })), onSuccess: () => router.invalidate() });
+  const btn = (accion, label, primary) => <button type="button" className={primary ? 'sb-primary' : 'sb-small-btn'} disabled={mutation.isPending} onClick={() => mutation.mutate(accion)}>{mutation.isPending && mutation.variables === accion && <Loader2 className="animate-spin" />}{label}</button>;
+  const field = key => ({ value: form[key], disabled: !editable, onChange: e => setForm({ ...form, [key]: e.target.value }) });
+  return <article className="sb-surface grid gap-3 p-4">
+    <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="sb-h3">{c.titulo} · {c.startup_nombre}</h2><span className="sb-chip">{estadoCapitulo(c.estado)}{c.version ? ` · v${c.version}` : ''}</span></div>
+    <dl className="grid gap-1 text-sm">{[['Objetivo', c.objetivo], ['Audiencia', c.audiencia], ['Mensajes', c.mensajes], ['Fuentes', c.fuentes], ['Comentario del titular', c.comentario_titular]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="inline text-muted-foreground">{k}: </dt><dd className="inline whitespace-pre-line">{v}</dd></div>)}</dl>
+    <label className="sb-field">Guion<textarea rows={6} maxLength={20000} {...field('guion')} /></label>
+    <div className="grid gap-3 md:grid-cols-2">
+      <label className="sb-field">Original de audio<select {...field('archivo_id')}><option value="">Sin asignar</option>{archivos.map(a => <option key={a.id} value={a.id}>{a.titulo}</option>)}</select></label>
+      <label className="sb-field">Nota para el titular<input maxLength={1500} {...field('notas_produccion')} /></label>
+    </div>
+    {mutation.error && <p className="text-sm text-destructive" role="alert">{mutation.error.message}</p>}
+    <div className="flex flex-wrap gap-2">
+      {editable && <>{btn('guardar', 'Guardar')}{btn('enviar', 'Enviar versión al titular', true)}</>}
+      {c.estado === 'aprobado' && btn('publicar', 'Publicar en el directorio', true)}
+      {c.estado === 'publicado' && btn('retirar', 'Retirar publicación')}
+    </div>
+  </article>;
+}
