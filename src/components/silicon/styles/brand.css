@@ -51,4 +51,13 @@
 .sb-el-grant a{color:hsl(var(--primary));text-decoration:none;border-bottom:1px solid hsl(var(--primary)/.4)}
 .sb-network>.sb-el-band{grid-column:1/-1;margin-top:clamp(10px,1.2vw,20px)}
 @media(max-width:1080px){.sb-el-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sb-el-mark-bg{display:none}}
+/* ElevenLabs Grants logotype: dark lettering, so it always sits on its own white plate. */
+.sb-el-mark{display:inline-flex;align-items:center;height:clamp(15px,1.1vw,19px);padding:.2em .45em;border-radius:.32em;background:hsl(0 0% 100%);flex:none}
+.sb-el-mark img{display:block;height:100%;width:auto}
+.sb-el-credit .sb-el-mark{height:clamp(13px,.92vw,17px)}
+.sb-el-credit.is-compact .sb-el-mark{height:clamp(11px,.78vw,14px)}
+.sb-el-chip .sb-el-mark{height:clamp(11px,.8vw,14px)}
+.sb-el-player .sb-el-mark{height:12px;padding:.16em .34em}
+.sb-el-lockup .sb-el-mark{height:clamp(16px,1.2vw,21px)}
+.sb-el-strip .sb-el-mark{height:clamp(14px,1.05vw,18px)}
 @media(max-width:640px){.sb-el-grid{grid-template-columns:minmax(0,1fr)}.sb-el-plats{margin-left:0}.sb-el-band-head{align-items:flex-start}}

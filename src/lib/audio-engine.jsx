@@ -49,6 +49,17 @@ export default function AudioEngine({ children }) {
     if (graph.current) graph.current.gain.gain.value = data.volume / 100;
     else if (el.current) el.current.volume = data.volume / 100;
   }, [data.volume]);
+  // Continuous emission without cuts: the next track of the grid is warmed in the browser cache while the current one
+  // plays, so handing over at the end is immediate instead of a fresh network load.
+  useEffect(() => {
+    const proxima = cola.lineal ? cola.items[cola.index + 1] : null;
+    if (status !== 'playing' || !proxima?.src) return;
+    const previo = new Audio();
+    previo.preload = 'auto';
+    previo.src = proxima.src;
+    previo.load();
+    return () => { previo.removeAttribute('src'); previo.load(); };
+  }, [status, cola.index, cola.lineal, cola.items]);
 
   const fallo = err => {
     if (err?.name === 'AbortError') return;
@@ -56,7 +67,7 @@ export default function AudioEngine({ children }) {
     setError(err?.name === 'NotAllowedError' ? 'El navegador bloqueó el inicio. Pulsa play otra vez.' : 'No se pudo iniciar la reproducción.');
   };
   const sonar = src => { el.current.src = src; el.current.play().catch(fallo); };
-  const iniciar = async (items, index, desde = 0, lineal = false) => {
+  const iniciar = async (items, index, desde = 0, lineal = false, conVoz = true) => {
     const pista = items[index];
     if (!pista) return;
     graph.current ??= conectarAnalizador(el.current, data.volume / 100);
@@ -67,11 +78,11 @@ export default function AudioEngine({ children }) {
     const yo = ++turno.current;
     setCola({ items, index, lineal }); setError(''); setTime(desde); setDuration(pista.duracion); setStatus('loading'); setLocucion(null);
     // ElevenLabs voice-over: introduces the track from the current program in the grid, then hands over to it.
-    if (pista.kind === 'archivo' && !desde && estacion.locutor && data.locutor !== false) {
+    if (conVoz && pista.kind === 'archivo' && !desde && estacion.locutor && data.locutor !== false) {
       // The voice-over must never hold the music back: if it takes too long, the track starts and the voice stays cached.
       const loc = await Promise.race([
         prepararLocucion({ data: { archivo_id: pista.id } }).catch(() => null),
-        new Promise(resolver => setTimeout(() => resolver(null), 4000)),
+        new Promise(resolver => setTimeout(() => resolver(null), 1500)),
       ]);
       if (yo !== turno.current) return;
       if (loc) { presentando.current = pista; setLocucion(loc.texto); return sonar(`/api/locucion/${loc.id}`); }
@@ -94,7 +105,7 @@ export default function AudioEngine({ children }) {
     if (!n) return;
     let i = cola.index + dir;
     if (i < 0 || i >= n) { if (!data.repeat && !cola.lineal) return; i = (i + n) % n; }
-    iniciar(cola.items, i, 0, cola.lineal);
+    iniciar(cola.items, i, 0, cola.lineal, false);
   };
   // Linear emission: each track end re-reads the grid, so the station follows the published block and never stops.
   const siguiente = () => {
@@ -103,7 +114,8 @@ export default function AudioEngine({ children }) {
     const pos = items.findIndex(p => p.id === current?.id);
     const i = pos < 0 ? 0 : (pos + 1) % items.length;
     if (i === 0) getRadioPublica().then(r => setEstacion({ ...r, lista: true, fallo: false })).catch(() => {});
-    iniciar(items, i, 0, true);
+    // No voice-over between tracks: the grid hands over from the warmed cache so the station never goes silent.
+    iniciar(items, i, 0, true, false);
   };
   const verificar = audio => {
     if (presentando.current || user?.role !== 'admin' || current?.kind !== 'archivo' || verificados.current.has(current.id)) return;
@@ -121,12 +133,23 @@ export default function AudioEngine({ children }) {
     onEnded: () => { if (presentando.current) return entregar(); if (cola.lineal) return siguiente(); if (cola.index < cola.items.length - 1 || data.repeat) step(1); else setStatus('ended'); },
     onError: e => {
       if (presentando.current) return entregar();
+      // A dropped connection mid-grid must not silence the station: retry once, then keep the emission going.
+      if (cola.lineal && e.currentTarget.error?.code === 2 && intentos.current < 1) {
+        intentos.current += 1;
+        setStatus('buffering');
+        setTimeout(() => { el.current.load(); el.current.play().catch(fallo); }, 1200);
+        return;
+      }
+      if (cola.lineal && e.currentTarget.error?.code === 2) return siguiente();
       if (current?.kind === 'senal' && intentos.current < 3) {
         const n = ++intentos.current;
         setStatus('buffering');
         setTimeout(() => { el.current.load(); el.current.play().catch(fallo); }, 1500 * 2 ** n);
         return;
       }
+      // If a configured external mount dies, the station keeps emitting from the cabin instead of falling silent.
+      const respaldo = colaEstacion(estacion);
+      if (current?.kind === 'senal' && respaldo.length) return iniciar(respaldo, 0, 0, true, false);
       setStatus('error');
       setError(ERRORES[e.currentTarget.error?.code] || 'No se pudo reproducir esta fuente.');
     },
