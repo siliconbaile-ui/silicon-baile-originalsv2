@@ -1,0 +1,176 @@
+{
+  "name": "ComponenteSilicon",
+  "title": "Componente de Silicon Baile",
+  "type": "object",
+  "properties": {
+    "codigo": {
+      "type": "string",
+      "description": "Identificador \u00fanico del componente, por ejemplo SB-C-01"
+    },
+    "nombre": {
+      "type": "string",
+      "description": "Nombre del componente"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "seccion",
+        "control",
+        "medio",
+        "marca",
+        "servicio",
+        "documento"
+      ],
+      "enumColors": [
+        "blue",
+        "purple",
+        "pink",
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "description": "Clase de componente"
+    },
+    "referencia_cabina": {
+      "type": "string",
+      "description": "Elemento visible de la cabina de referencia del que proviene"
+    },
+    "que_se_conserva": {
+      "type": "string",
+      "description": "Qu\u00e9 se conserva seg\u00fan el acta de fase 0"
+    },
+    "area_destino": {
+      "type": "string",
+      "enum": [
+        "Portada",
+        "DJ Astroturista",
+        "M\u00fasica",
+        "Reproductor",
+        "Originals",
+        "Podcasts",
+        "Orbital Radio",
+        "Studio",
+        "Grant Center",
+        "Universo"
+      ],
+      "description": "\u00c1rea de la nueva plataforma donde vivir\u00e1"
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "conservar",
+        "adaptar",
+        "descartar",
+        "pendiente"
+      ],
+      "enumColors": [
+        "green",
+        "blue",
+        "red",
+        "gray"
+      ],
+      "default": "pendiente"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "pendiente",
+        "en_diseno",
+        "en_desarrollo",
+        "en_revision",
+        "verificado",
+        "bloqueado"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "pendiente"
+    },
+    "prioridad": {
+      "type": "string",
+      "enum": [
+        "P0",
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "enumColors": [
+        "red",
+        "yellow",
+        "blue",
+        "gray"
+      ],
+      "default": "P1"
+    },
+    "condicion": {
+      "type": "string",
+      "description": "Condici\u00f3n que debe cumplirse antes de activarlo"
+    },
+    "derechos": {
+      "type": "string",
+      "enum": [
+        "no_aplica",
+        "sin_verificar",
+        "verificado",
+        "denegado"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "no_aplica",
+      "description": "Estado de derechos y licencias del material asociado"
+    },
+    "control_relacionado": {
+      "type": "string",
+      "description": "Tarea o prueba vinculada, por ejemplo F0-03 o QA-02"
+    },
+    "responsable": {
+      "type": "string",
+      "description": "Funci\u00f3n responsable de la siguiente evidencia"
+    },
+    "bloqueo": {
+      "type": "string",
+      "description": "Motivo del bloqueo, si existe"
+    },
+    "evidencia": {
+      "type": "string",
+      "description": "Referencia de la \u00faltima evidencia verificada"
+    }
+  },
+  "required": [
+    "codigo",
+    "nombre",
+    "tipo",
+    "estado"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
