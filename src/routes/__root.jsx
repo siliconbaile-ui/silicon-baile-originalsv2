@@ -1,4 +1,4 @@
-import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
+import { HeadContent, Outlet, Scripts, createRootRoute, useRouterState } from "@tanstack/react-router";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
 import { Toaster } from "@/components/ui/sonner";
@@ -27,10 +27,13 @@ export const Route = createRootRoute({
   component: RootComponent,
 });
 
+const AUTH_PATHS = ["/login", "/register", "/forgot-password", "/reset-password", "/mfa"];
+
 function RootComponent() {
+  const path = useRouterState({ select: (state) => state.location.pathname });
   return (
     <AuthProvider>
-      <SiliconShell><Outlet /></SiliconShell>
+      {AUTH_PATHS.includes(path) ? <Outlet /> : <SiliconShell><Outlet /></SiliconShell>}
       <Toaster />
     </AuthProvider>
   );
