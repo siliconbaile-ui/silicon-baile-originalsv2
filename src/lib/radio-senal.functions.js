@@ -3,13 +3,20 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
 import { ahoraIso, assertAdmin, firma } from '@/lib/admin.server';
 import { verificarYRegistrar } from '@/lib/radio-senal.server';
+import { ahoraChile, programaEn } from '@/lib/radio-constantes';
 
 const https = z.union([z.literal(''), z.string().trim().max(300).regex(/^https:\/\/[^\s]+$/, 'Usa una URL https://')]);
 
 export const getSenal = createServerFn({ method: 'GET' }).middleware([requireUser]).handler(async ({ context }) => {
-  if (context.user.role !== 'admin') return { forbidden: true, senal: null };
-  const [senal] = await context.getBase44().entities.SenalRadio.list('-updated_date', 1);
-  return { forbidden: false, senal: senal ?? null };
+  if (context.user.role !== 'admin') return { forbidden: true, senal: null, emision: null };
+  const sr = context.getBase44().asServiceRole;
+  const [senal, archivos, programas] = await Promise.all([
+    context.getBase44().entities.SenalRadio.list('-updated_date', 1).then(lista => lista[0] ?? null),
+    sr.entities.ArchivoAudio.filter({ derechos: 'autorizado', en_catalogo: true }, '-created_date', 200),
+    sr.entities.ProgramaRadio.filter({ estado: 'publicado' }, 'hora_inicio', 100),
+  ]);
+  const actual = programaEn(programas, ahoraChile().minuto);
+  return { forbidden: false, senal, emision: { pistas: archivos.length, ahora: actual?.nombre ?? '' } };
 });
 
 export const saveSenal = createServerFn({ method: 'POST' }).middleware([requireUser])

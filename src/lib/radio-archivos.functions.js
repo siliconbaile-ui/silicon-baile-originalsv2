@@ -65,7 +65,7 @@ export const registrarReproduccion = createServerFn({ method: 'POST' }).middlewa
       e.BitacoraEntrada.create({
         fecha: diaSantiago(), momento, tipo: previas.length ? 'avance' : 'hito', procedencia: 'prueba_realizada', origen: 'automatico', proyecto: 'siliconbaile-originals', actor, referencia: 'SB-C-03', detalle,
         titulo: previas.length ? `Reproducción verificada: ${archivo.titulo}` : `Primera reproducción verificable de un original autorizado: ${archivo.titulo}`,
-        siguiente_accion: previas.length ? '' : 'Integrar una señal común verificada para varios oyentes.',
+        siguiente_accion: previas.length ? '' : 'Publicar el bloque en la parrilla para que entre a la señal propia.',
       }),
     ]);
     return { registrada: true };

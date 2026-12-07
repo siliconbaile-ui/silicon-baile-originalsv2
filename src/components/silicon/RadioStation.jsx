@@ -12,7 +12,7 @@ export default function RadioStation({ data }) {
   const { escucharSenal, current, status, toggle } = useAudio();
   const alAire = !!current && ['playing', 'loading', 'buffering', 'paused'].includes(status);
   const estado = status === 'paused' && current ? 'En pausa · Orbital Radio'
-    : alAire ? `En el aire · ${current?.kind === 'senal' ? 'señal común' : 'Orbital Radio'}`
+    : alAire ? `En el aire · ${current?.kind === 'senal' ? 'señal propia' : 'Orbital Radio'}`
       : data.catalogo.length ? 'Emisión continua disponible' : 'Fuera del aire · sin material autorizado';
   return <section><header className="sb-radio-top"><div><h1 className="sb-h1">Orbital Radio</h1><p className="sb-lead">La estación latinoamericana de startups, tecnología y música.</p></div><span className="sb-status-off"><i className="sb-dot" aria-hidden="true" />{estado}</span></header>
     <div className="sb-radio-grid"><div className="min-w-0"><VinylScene large /><RadioPrograms programas={data.programas} /></div><RadioSidebar data={data} /></div>

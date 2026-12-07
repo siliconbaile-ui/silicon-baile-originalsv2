@@ -17,8 +17,11 @@ export const getRadioPublica = createServerFn({ method: 'GET' }).handler(async (
     programas: programas.map(p => ({ ...Object.fromEntries(CAMPOS_PROGRAMA.map(k => [k, p[k] ?? null])), archivos: (p.archivos || []).filter(id => ids.has(id)) })),
     catalogo,
     locutor: !!(locutor?.activo && locutor.voice_id),
+    // The station's own continuous stream is the signal: one URL, endless, built from the authorized catalog.
     senal: senal?.estado === 'verificada' && senal.publica && senal.url_stream
       ? { disponible: true, nombre: senal.nombre || 'Señal común de Orbital Radio', url: senal.url_stream }
-      : { disponible: false },
+      : catalogo.length
+        ? { disponible: true, propia: true, nombre: 'Señal de Orbital Radio', url: '/api/senal' }
+        : { disponible: false },
   };
 });

@@ -130,7 +130,13 @@ export default function AudioEngine({ children }) {
     onPlaying: () => { setStatus('playing'); setError(''); intentos.current = 0; },
     onWaiting: () => setStatus('buffering'),
     onPause: e => { if (!e.currentTarget.ended && !e.currentTarget.error) setStatus('paused'); },
-    onEnded: () => { if (presentando.current) return entregar(); if (cola.lineal) return siguiente(); if (cola.index < cola.items.length - 1 || data.repeat) step(1); else setStatus('ended'); },
+    onEnded: () => {
+      if (presentando.current) return entregar();
+      // A live signal should not end: reconnect instead of leaving the listener in silence.
+      if (current?.kind === 'senal') return setTimeout(() => iniciar(cola.items, 0, 0), 1500);
+      if (cola.lineal) return siguiente();
+      if (cola.index < cola.items.length - 1 || data.repeat) step(1); else setStatus('ended');
+    },
     onError: e => {
       if (presentando.current) return entregar();
       // A dropped connection mid-grid must not silence the station: retry once, then keep the emission going.

@@ -7,7 +7,7 @@ export default function ListenPanel({ senal, catalogo }) {
   const { status } = useAudio();
   const emitiendo = senal.disponible || catalogo.length > 0;
   const filas = [
-    ['Emisión', senal.disponible ? 'Señal común disponible' : emitiendo ? 'Parrilla continua desde la cabina' : 'En preparación', emitiendo],
+    ['Emisión', senal.disponible ? 'Señal propia al aire' : emitiendo ? 'Parrilla continua desde la cabina' : 'En preparación', emitiendo],
     ['A la carta', catalogo.length ? `${catalogo.length} ${catalogo.length === 1 ? 'original autorizado' : 'originales autorizados'}` : 'Sin archivos todavía', catalogo.length > 0],
     ['Tu reproductor', REPRODUCTOR[status], status === 'playing'],
   ];

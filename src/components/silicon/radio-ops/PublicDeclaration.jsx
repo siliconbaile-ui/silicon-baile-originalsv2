@@ -1,9 +1,9 @@
 // What the listener sees, stated next to the private indicators so both never get mixed.
-export default function PublicDeclaration({ senal }) {
-  const disponible = senal?.estado === 'verificada' && senal.publica && senal.url_stream;
+export default function PublicDeclaration({ pistas = 0 }) {
   const filas = [
-    ['Estado que ve el oyente', disponible ? 'Señal común disponible' : 'Fuera del aire · señal continua en preparación'],
-    ['Operación 24/7', 'No se anuncia: falta una emisión continua verificada de 72 horas.'],
+    ['Estado que ve el oyente', pistas ? 'Señal propia al aire' : 'Fuera del aire · sin material autorizado'],
+    ['Continuidad', 'Un solo flujo continuo: la señal no se detiene entre pistas.'],
+    ['Operación 24/7', 'No se anuncia hasta completar la prueba de continuidad de 72 horas.'],
     ['Indicadores técnicos', 'Solo en este centro. La página pública no muestra salud, automatización ni oyentes.'],
   ];
   return <section className="sb-surface grid gap-3 p-5">
