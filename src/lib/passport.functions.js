@@ -16,5 +16,8 @@ export const saveMyPassport = createServerFn({ method: 'POST' }).middleware([req
   .handler(async ({ data, context }) => {
     const table = context.getBase44().entities.StartupPassport;
     const current = await own(context);
-    return current ? table.update(current.id, data) : table.create(data);
+    const saved = current ? await table.update(current.id, data) : await table.create(data);
+    // Going back to private withdraws the approved directory card right away: the owner's consent rules.
+    if (current && data.visibilidad === 'privado') await context.getBase44().asServiceRole.entities.FichaDirectorio.updateMany({ passport_id: current.id, estado: 'publicada' }, { $set: { estado: 'retirada' } });
+    return saved;
   });

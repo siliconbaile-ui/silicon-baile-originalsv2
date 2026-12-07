@@ -1,0 +1,85 @@
+{
+  "name": "ConexionStartup",
+  "title": "Conexi\u00f3n entre startups",
+  "type": "object",
+  "properties": {
+    "de_ficha_id": {
+      "type": "string"
+    },
+    "para_ficha_id": {
+      "type": "string"
+    },
+    "de_user_id": {
+      "type": "string"
+    },
+    "para_user_id": {
+      "type": "string"
+    },
+    "de_nombre": {
+      "type": "string"
+    },
+    "para_nombre": {
+      "type": "string"
+    },
+    "mensaje": {
+      "type": "string"
+    },
+    "de_email": {
+      "type": "string",
+      "description": "Correo que el solicitante consiente compartir si se acepta"
+    },
+    "para_email": {
+      "type": "string",
+      "description": "Solo se guarda cuando el destinatario acepta"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "pendiente",
+        "aceptada",
+        "rechazada",
+        "retirada"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red",
+        "gray"
+      ],
+      "default": "pendiente"
+    },
+    "respondida_en": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "de_ficha_id",
+    "para_ficha_id",
+    "de_user_id",
+    "para_user_id",
+    "estado"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

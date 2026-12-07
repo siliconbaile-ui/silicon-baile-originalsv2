@@ -10,7 +10,7 @@ export default function SiliconShell({ children }) {
   const path = useRouterState({ select: state => state.location.pathname });
   const room = path.startsWith('/agent-connect') || path === '/the-club';
   const radio = path === '/orbital-radio' || path === '/a-la-carta';
-  const active = path === '/control' ? 'Control interno' : path === '/continuidad' ? 'Continuidad' : path.startsWith('/radio-ops') ? 'Radio Ops'
+  const active = path.startsWith('/control') ? 'Control interno' : path === '/continuidad' ? 'Continuidad' : path.startsWith('/radio-ops') ? 'Radio Ops'
     : room ? (path === '/the-club' ? 'The Club' : 'Agent Connect') : radio ? 'Orbital Radio' : 'Startup Connect';
   return <SiliconSession><AudioEngine><div className={`sb-shell ${room ? 'sb-room-mode' : path === '/orbital-radio' ? 'sb-radio-mode' : ''}`}>
     <a href="#contenido" className="sb-skip">Ir al contenido</a><Header mode={room ? 'room' : radio ? 'radio' : 'network'} />

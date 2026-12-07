@@ -1,0 +1,85 @@
+{
+  "name": "FichaDirectorio",
+  "title": "Ficha aprobada del directorio",
+  "type": "object",
+  "properties": {
+    "passport_id": {
+      "type": "string",
+      "description": "StartupPassport de origen"
+    },
+    "owner_id": {
+      "type": "string",
+      "description": "Usuario titular del Passport"
+    },
+    "nombre": {
+      "type": "string"
+    },
+    "pais": {
+      "type": "string"
+    },
+    "sector": {
+      "type": "string"
+    },
+    "etapa": {
+      "type": "string"
+    },
+    "actividad": {
+      "type": "string"
+    },
+    "busca": {
+      "type": "string"
+    },
+    "sitio_web": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "publicada",
+        "retirada"
+      ],
+      "enumColors": [
+        "green",
+        "gray"
+      ],
+      "default": "publicada"
+    },
+    "aprobada_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "aprobada_por": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "passport_id",
+    "owner_id",
+    "nombre",
+    "pais",
+    "actividad",
+    "estado"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
