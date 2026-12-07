@@ -13,7 +13,8 @@
         "estado",
         "fuente",
         "metodo",
-        "pendiente"
+        "pendiente",
+        "dossier"
       ],
       "enumColors": [
         "gray",
@@ -23,7 +24,8 @@
         "yellow",
         "green",
         "blue",
-        "red"
+        "red",
+        "purple"
       ]
     },
     "orden": {
@@ -56,6 +58,10 @@
     "contenido": {
       "type": "string",
       "description": "Cuerpo en Markdown"
+    },
+    "archivo_uri": {
+      "type": "string",
+      "description": "Archivo privado asociado"
     },
     "fecha_corte": {
       "type": "string",

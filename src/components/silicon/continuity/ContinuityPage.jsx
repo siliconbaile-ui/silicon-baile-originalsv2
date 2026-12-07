@@ -3,9 +3,10 @@ import Md from '@/components/silicon/continuity/Md';
 import ContinuitySection from '@/components/silicon/continuity/ContinuitySection';
 import ProjectMap from '@/components/silicon/continuity/ProjectMap';
 import SourcesTable from '@/components/silicon/continuity/SourcesTable';
+import DossierSection from '@/components/silicon/continuity/DossierSection';
 
 const card = 'sb-surface rounded-xl p-4 md:p-5';
-const sections = [['colaborar', 'Forma de colaborar'], ['mapa', 'Mapa inicial'], ['relaciones', 'Relaciones'], ['retomar', 'Estado para retomar'], ['procedencia', 'Procedencia'], ['registro', 'Cómo continuar'], ['pendiente', 'Cobertura pendiente']];
+const sections = [['colaborar', 'Forma de colaborar'], ['mapa', 'Mapa inicial'], ['relaciones', 'Relaciones'], ['retomar', 'Estado para retomar'], ['dossier', 'Dossier v4.1'], ['procedencia', 'Procedencia'], ['registro', 'Cómo continuar'], ['pendiente', 'Cobertura pendiente']];
 
 export default function ContinuityPage({ data }) {
   if (data.forbidden) return <section className="sb-empty flex items-center gap-3"><ShieldAlert className="h-5 w-5 text-primary" />El Centro de continuidad es solo para administración.</section>;
@@ -26,6 +27,7 @@ export default function ContinuityPage({ data }) {
     <ContinuitySection id="retomar" title="Estado para retomar" note="Cada ficha separa lo instruido, lo propuesto, lo observado y lo probado.">
       {of('estado').map(item => <article key={item.id} className={card}><div className="mb-3 flex flex-wrap items-baseline gap-3"><h3 className="font-heading text-xl">{item.titulo}</h3>{item.clave && <span className="font-mono text-xs text-primary">{item.clave}</span>}</div><Md>{item.contenido}</Md></article>)}
     </ContinuitySection>
+    <ContinuitySection id="dossier" title="Dossier ejecutivo v4.1" note="Documento de trabajo del 7 de diciembre de 2026."><DossierSection items={of('dossier')} /></ContinuitySection>
     <ContinuitySection id="procedencia" title="Procedencia y vigencia"><SourcesTable items={of('fuente')} /></ContinuitySection>
     <ContinuitySection id="registro" title="Cómo continuar el registro">{of('metodo').map(item => <Md key={item.id} className={card}>{item.contenido}</Md>)}</ContinuitySection>
     <ContinuitySection id="pendiente" title="Cobertura pendiente">{of('pendiente').map(item => <Md key={item.id} className={card}>{item.contenido}</Md>)}</ContinuitySection>
