@@ -25,7 +25,7 @@ export default function PodcastFactory() {
   return <div className="mx-auto grid max-w-6xl gap-6 pb-12">
     <header className="grid gap-2"><p className="sb-eyebrow">Podcast Factory</p><h1 className="sb-h1">La historia de tu empresa</h1>
       <p className="sb-lead max-w-3xl">Envía un brief. Producción prepara el guion y una versión con un original autorizado. Tú la apruebas antes de que se publique en el directorio.</p>
-      <p className="sb-note max-w-3xl">La voz sintética con ElevenLabs está bloqueada hasta que se autorice su consumo. Mientras tanto, las versiones usan grabaciones originales con derechos verificados.</p>
+      <p className="sb-note max-w-3xl">Cada versión usa una voz de ElevenLabs generada desde el guion o una grabación original, siempre con derechos verificados.</p>
     </header>{body}
   </div>;
 }

@@ -1,0 +1,40 @@
+import { secrets } from 'base44:runtime';
+
+const API = 'https://api.elevenlabs.io';
+export const claveElevenLabs = () => secrets.get('ELEVENLABS_API_KEY');
+
+async function el(path, init = {}) {
+  const res = await fetch(`${API}${path}`, { ...init, headers: { 'xi-api-key': claveElevenLabs(), 'content-type': 'application/json', ...init.headers } });
+  if (!res.ok) {
+    const body = await res.text();
+    let msg = body.slice(0, 300);
+    try { const j = JSON.parse(body); msg = j.detail?.message || j.detail?.[0]?.msg || (typeof j.detail === 'string' ? j.detail : msg); } catch { /* not json */ }
+    throw Object.assign(new Error(`ElevenLabs respondió ${res.status}: ${msg}`), { status: 502 });
+  }
+  return res;
+}
+
+export const cuentaElevenLabs = async () => (await el('/v1/user/subscription')).json();
+
+export async function vocesElevenLabs() {
+  const { voices = [] } = await (await el('/v2/voices?page_size=100')).json();
+  return voices.map(v => ({ id: v.voice_id, nombre: v.name, detalle: [v.labels?.accent, v.labels?.language, v.category].filter(Boolean).join(' · ') }));
+}
+
+export const vozElevenLabs = async ({ texto, voiceId, modelo }) =>
+  (await el(`/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, { method: 'POST', body: JSON.stringify({ text: texto, model_id: modelo }) })).arrayBuffer();
+
+export const musicaElevenLabs = async ({ prompt, segundos, instrumental, modelo }) =>
+  (await el('/v1/music?output_format=mp3_44100_128', { method: 'POST', body: JSON.stringify({ prompt, music_length_ms: segundos * 1000, force_instrumental: instrumental, model_id: modelo }) })).arrayBuffer();
+
+// Generated audio enters as an original: private file, SHA-256 fingerprint and rights state by account plan.
+export async function guardarGenerado(sr, buffer, { titulo, autoria, descripcion, nombre, tier, actor }) {
+  const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const { file_uri } = await sr.integrations.Core.UploadPrivateFile({ file: new File([buffer], nombre, { type: 'audio/mpeg' }) });
+  const pagado = tier && tier !== 'free';
+  return sr.entities.ArchivoAudio.create({
+    titulo, autoria, descripcion, coleccion: 'SiliconBaile Originals · ElevenLabs', file_uri, nombre_original: nombre, mime: 'audio/mpeg', tamano_bytes: buffer.byteLength, sha256,
+    derechos: pagado ? 'autorizado' : 'sin_verificar', en_catalogo: false, importado_por: actor,
+    evidencia_derechos: pagado ? `Generado con la cuenta ElevenLabs de SiliconBaile, plan ${tier}, que incluye uso comercial.` : 'Generado en plan gratuito de ElevenLabs: sin licencia comercial. Verificar antes de publicar.',
+  });
+}

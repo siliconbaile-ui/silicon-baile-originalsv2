@@ -1,0 +1,82 @@
+{
+  "name": "ConsumoProveedor",
+  "title": "Ledger de consumo de proveedores",
+  "type": "object",
+  "properties": {
+    "proveedor": {
+      "type": "string",
+      "enum": [
+        "elevenlabs"
+      ],
+      "default": "elevenlabs"
+    },
+    "producto": {
+      "type": "string",
+      "enum": [
+        "voz",
+        "musica"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ]
+    },
+    "modelo": {
+      "type": "string"
+    },
+    "unidades": {
+      "type": "number",
+      "description": "Caracteres para voz, segundos para m\u00fasica"
+    },
+    "mes": {
+      "type": "string",
+      "description": "AAAA-MM en America/Santiago"
+    },
+    "referencia": {
+      "type": "string",
+      "description": "Cap\u00edtulo u origen del consumo"
+    },
+    "archivo_id": {
+      "type": "string"
+    },
+    "detalle": {
+      "type": "string"
+    },
+    "actor": {
+      "type": "string"
+    },
+    "momento": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "proveedor",
+    "producto",
+    "unidades",
+    "mes",
+    "momento"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
