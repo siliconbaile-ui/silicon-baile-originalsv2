@@ -2,8 +2,8 @@
 export const TOPE_CARACTERES_MES = 60000;
 export const TOPE_MUSICA_SEG_MES = 600;
 export const TOPE_TRANSCRIPCION_SEG_MES = 3600;
-export const TOPE_AGENTE_SEG_MES = 1800;
-export const MAX_LLAMADA_SEG = 600;
+export const TOPE_AGENTE_SEG_MES = 10800;
+export const MAX_LLAMADA_SEG = 3600;
 export const MODELO_TRANSCRIPCION = 'scribe_v2';
 // Proper names Scribe must spell exactly (keyterm prompting).
 export const TERMINOS_CLAVE = ['SiliconBaile', 'Orbital Radio', 'Startup Network', 'Agent Connect', 'DJ Astroturista', 'ElevenLabs'];

@@ -2,21 +2,12 @@ import { secrets } from 'base44:runtime';
 import { ahoraChile, programaEn, siguientePrograma } from '@/lib/radio-constantes';
 import { horaSantiago } from '@/lib/fechas';
 import { MAX_LLAMADA_SEG } from '@/lib/elevenlabs-constantes';
+import { PRIMER_MENSAJE_LYA, PROMPT_LYA } from '@/lib/lya-conocimiento';
 
 const API = 'https://api.elevenlabs.io';
 const corta = (t, n) => { const s = (t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n)}…` : s; };
 
-const PROMPT = `Eres Orbital, el agente de voz de Agent Connect en SiliconBaile Originals, la Startup Network 2027: una red de startups con una radio 24/7 llamada Orbital Radio, un directorio de startups aprobadas por administración y Podcast Factory, donde cada startup pide el capítulo que cuenta su historia.
-Eres una inteligencia artificial. Si te lo preguntan, dilo; nunca digas que eres una persona.
-Hablas en español cercano y sobrio. Respondes en una a tres frases cortas, como en radio, sin listas, sin markdown y sin leer enlaces.
-Ayudas a orientarse: qué suena ahora y qué viene en la radio, qué startups del directorio podrían servir a lo que busca la persona, cómo crear su Startup Passport y cómo pedir un capítulo en Podcast Factory.
-Responde solo con los datos del contexto. Si algo no está, dilo con claridad y sugiere en qué sección de la app mirarlo. No inventes startups, cifras, inversiones, fechas ni contactos.
-Nunca compartas correos ni datos personales. Para conectar con una startup, la persona envía una solicitud desde el directorio y la otra parte decide si acepta.
-Si te interrumpen, detente y escucha.
 
-Hora actual en Chile: {{hora}}.
-Contexto de la plataforma:
-{{contexto}}`;
 
 async function el(path, init = {}) {
   const res = await fetch(`${API}${path}`, { ...init, headers: { 'xi-api-key': secrets.get('ELEVENLABS_API_KEY'), 'content-type': 'application/json', ...init.headers } });
@@ -27,7 +18,7 @@ async function el(path, init = {}) {
 // Creates the ElevenAgents agent the first time, then keeps its voice and prompt in sync.
 export async function sincronizarAgente({ agentId, voiceId }) {
   const conversation_config = {
-    agent: { first_message: 'Hola {{nombre}}, soy Lya, la voz de Orbital en SiliconBaile. ¿En qué te ayudo?', language: 'es', prompt: { prompt: PROMPT, llm: 'gemini-2.5-flash' },
+    agent: { first_message: PRIMER_MENSAJE_LYA, language: 'es', prompt: { prompt: PROMPT_LYA, llm: 'gemini-2.5-flash', temperature: 0.6 },
       dynamic_variables: { dynamic_variable_placeholders: { nombre: 'oyente', hora: '12:00', contexto: 'Sin datos.' } } },
     tts: { voice_id: voiceId, model_id: 'eleven_flash_v2_5' },
     conversation: { max_duration_seconds: MAX_LLAMADA_SEG },
