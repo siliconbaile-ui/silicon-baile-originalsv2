@@ -1,0 +1,46 @@
+{
+  "description": "Comprueba la se\u00f1al com\u00fan de Orbital Radio cada 15 minutos y abre una contingencia si la se\u00f1al p\u00fablica cae.",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/15 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Santiago",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "Vigilancia de la se\u00f1al",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "vigilancia_senal",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "comprobar_senal": {
+          "call": "invoke_server_route",
+          "with": {
+            "path": "/api/senal-vigilancia",
+            "method": "POST",
+            "body": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Comprobar la se\u00f1al",
+            "description": "Estado, montaje y CORS"
+          }
+        }
+      }
+    ]
+  }
+}

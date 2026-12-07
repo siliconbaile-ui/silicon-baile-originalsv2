@@ -29,6 +29,23 @@ async function probarMontaje(url) {
   return { ok: res.ok && /audio|ogg|mpeg|aac/.test(tipo), tipo, cors };
 }
 
+// Checks the signal and stores the result. Scheduled runs (soloCambios) log only when the state changes.
+export async function verificarYRegistrar(e, { actor, momento, soloCambios = false }) {
+  const [senal] = await e.SenalRadio.list('-updated_date', 1);
+  if (!senal || (!senal.url_stream && !senal.url_estado)) return null;
+  const r = await comprobarSenal(senal);
+  await e.SenalRadio.update(senal.id, { estado: r.estado, ultima_verificacion: momento, detalle_verificacion: r.detalle_verificacion, oyentes: r.oyentes ?? undefined, cors_ok: r.cors_ok, ahora_suena: r.ahora_suena, url_stream: r.url_stream });
+  const cambio = senal.estado !== r.estado;
+  if (!soloCambios || cambio) await e.EventoEstacion.create({
+    tipo: 'verificacion', titulo: r.estado === 'verificada' ? 'Señal común verificada' : 'La señal común no pasó la verificación', detalle: r.detalle_verificacion,
+    severidad: r.estado === 'verificada' ? 'info' : 'aviso', estado: 'registrada', momento, actor,
+  });
+  if (soloCambios && cambio && senal.publica && r.estado === 'sin_respuesta') await e.EventoEstacion.create({
+    tipo: 'contingencia', titulo: 'Señal pública sin respuesta', detalle: `La vigilancia automática detectó la caída. ${r.detalle_verificacion}`, severidad: 'critica', estado: 'abierta', momento, actor,
+  });
+  return { estado: r.estado, detalle: r.detalle_verificacion, cambio };
+}
+
 export async function comprobarSenal(senal) {
   const notas = [];
   let estado = { online: false, oyentes: null, ahora: '', stream: '' };

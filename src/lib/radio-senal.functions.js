@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
 import { ahoraIso, assertAdmin, firma } from '@/lib/admin.server';
-import { comprobarSenal } from '@/lib/radio-senal.server';
+import { verificarYRegistrar } from '@/lib/radio-senal.server';
 
 const https = z.union([z.literal(''), z.string().trim().max(300).regex(/^https:\/\/[^\s]+$/, 'Usa una URL https://')]);
 
@@ -27,15 +27,7 @@ export const saveSenal = createServerFn({ method: 'POST' }).middleware([requireU
 
 export const verificarSenal = createServerFn({ method: 'POST' }).middleware([requireUser]).handler(async ({ context }) => {
   assertAdmin(context);
-  const e = context.getBase44().entities;
-  const [senal] = await e.SenalRadio.list('-updated_date', 1);
-  if (!senal || (!senal.url_stream && !senal.url_estado)) throw new Error('Configura primero la URL de escucha o la API de estado.');
-  const r = await comprobarSenal(senal);
-  const momento = ahoraIso();
-  await e.SenalRadio.update(senal.id, { estado: r.estado, ultima_verificacion: momento, detalle_verificacion: r.detalle_verificacion, oyentes: r.oyentes ?? undefined, cors_ok: r.cors_ok, ahora_suena: r.ahora_suena, url_stream: r.url_stream });
-  await e.EventoEstacion.create({
-    tipo: 'verificacion', titulo: r.estado === 'verificada' ? 'Señal común verificada' : 'La señal común no pasó la verificación', detalle: r.detalle_verificacion,
-    severidad: r.estado === 'verificada' ? 'info' : 'aviso', estado: 'registrada', momento, actor: firma(context.user),
-  });
-  return { estado: r.estado, detalle: r.detalle_verificacion };
+  const r = await verificarYRegistrar(context.getBase44().entities, { actor: firma(context.user), momento: ahoraIso() });
+  if (!r) throw new Error('Configura primero la URL de escucha o la API de estado.');
+  return { estado: r.estado, detalle: r.detalle };
 });
