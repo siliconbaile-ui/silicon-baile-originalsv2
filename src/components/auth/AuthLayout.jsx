@@ -1,4 +1,6 @@
 // Full-screen card shared by the auth pages; it sets its own color tokens so it stays readable under any theme.
+import ElevenLabsLogo from '@/components/silicon/elevenlabs/ElevenLabsLogo';
+
 export function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8 text-foreground">
@@ -12,6 +14,7 @@ export function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
         </div>
         <div className="rounded-2xl border border-border bg-card p-8 text-card-foreground shadow-sm">{children}</div>
         {footer && <p className="mt-6 text-center text-sm text-muted-foreground">{footer}</p>}
+        <p className="mt-8 flex items-center justify-center gap-2.5 text-[10px] uppercase tracking-[0.2em] text-muted-foreground"><span>Voz y agentes</span><ElevenLabsLogo className="sb-el-word" /></p>
       </div>
     </div>
   );

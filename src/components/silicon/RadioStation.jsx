@@ -6,6 +6,7 @@ import RadioPrograms from '@/components/silicon/RadioPrograms';
 import RadioSidebar from '@/components/silicon/RadioSidebar';
 import ProgramSchedule from '@/components/silicon/ProgramSchedule';
 import Transport from '@/components/silicon/Transport';
+import ElevenLabsStrip from '@/components/silicon/elevenlabs/ElevenLabsStrip';
 
 export default function RadioStation({ data }) {
   const { escucharSenal, current, status } = useAudio();
@@ -15,5 +16,6 @@ export default function RadioStation({ data }) {
     <div className="sb-radio-grid"><div className="min-w-0"><VinylScene large /><RadioPrograms programas={data.programas} /></div><RadioSidebar data={data} /></div>
     <div className="sb-radio-actions"><Transport station /><div className="sb-radio-buttons"><button type="button" className="sb-primary" onClick={() => escucharSenal(data.senal)}><Radio />Escuchar la estación</button><Link to="/a-la-carta" className="sb-btn"><TvMinimal />A la carta (podcasts)</Link></div></div>
     <ProgramSchedule programas={data.programas} />
+    <ElevenLabsStrip texto="La locución, la música y la voz de los agentes de Orbital Radio se generan con ElevenLabs." />
   </section>;
 }

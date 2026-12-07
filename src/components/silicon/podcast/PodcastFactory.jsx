@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { listMisCapitulos } from '@/lib/podcast.functions';
 import BriefForm from '@/components/silicon/podcast/BriefForm';
 import CapituloCard from '@/components/silicon/podcast/CapituloCard';
+import ElevenLabsCredit from '@/components/silicon/elevenlabs/ElevenLabsCredit';
 
 export default function PodcastFactory() {
   const { user, isLoadingAuth, navigateToLogin } = useAuth();
@@ -26,6 +27,7 @@ export default function PodcastFactory() {
     <header className="grid gap-2"><p className="sb-eyebrow">Podcast Factory</p><h1 className="sb-h1">La historia de tu empresa</h1>
       <p className="sb-lead max-w-3xl">Envía un brief. Producción prepara el guion y una versión con un original autorizado. Tú la apruebas antes de que se publique en el directorio.</p>
       <p className="sb-note max-w-3xl">Cada versión usa una voz de ElevenLabs generada desde el guion o una grabación original, siempre con derechos verificados.</p>
+      <div><ElevenLabsCredit label="Producción de voz" /></div>
     </header>{body}
   </div>;
 }

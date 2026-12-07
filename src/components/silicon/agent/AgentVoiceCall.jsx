@@ -3,6 +3,7 @@ import { Loader2, LogIn, Mic, MicOff, PhoneCall, PhoneOff } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { useAgentCall } from '@/lib/agent-call';
 import ActaLlamada from '@/components/silicon/agent/ActaLlamada';
+import ElevenLabsCredit from '@/components/silicon/elevenlabs/ElevenLabsCredit';
 
 const ESTADO = { idle: 'Listo para llamar', conectando: 'Conectando con Lya…', en_llamada: 'En llamada', terminada: 'Llamada terminada', error: 'Sin conexión' };
 
@@ -15,7 +16,8 @@ export default function AgentVoiceCall() {
   return <section className="sb-surface grid gap-3 p-4" aria-labelledby="orbital-voz">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 id="orbital-voz" className="sb-h3">Habla con Lya</h2>
-      <span className="sb-chip" role="status"><i className={`sb-led ${call.estado === 'en_llamada' ? 'is-on' : ''}`} aria-hidden="true" />{call.estado === 'en_llamada' && call.hablando ? 'Lya está hablando' : ESTADO[call.estado]}</span>
+      <div className="flex flex-wrap items-center gap-2"><ElevenLabsCredit compact label="ElevenAgents" />
+        <span className="sb-chip" role="status"><i className={`sb-led ${call.estado === 'en_llamada' ? 'is-on' : ''}`} aria-hidden="true" />{call.estado === 'en_llamada' && call.hablando ? 'Lya está hablando' : ESTADO[call.estado]}</span></div>
     </div>
     <p className="sb-note">Lya, agente ejecutiva de voz con ElevenLabs. Explica la plataforma y la radio, propone campañas y borradores de acuerdos. Es una IA; cada llamada dura hasta 60 minutos, sigue activa aunque cambies de página y al colgar puedes descargar el acta.</p>
     {call.mensajes.length > 0 && <div ref={log} role="log" aria-live="polite" aria-label="Transcripción de la llamada" className="grid max-h-64 gap-2 overflow-auto text-sm">

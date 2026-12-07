@@ -3,6 +3,7 @@ import { Headphones, Play, Radio, Volume2 } from 'lucide-react';
 import { useAudio } from '@/lib/audio-engine';
 import { useSilicon } from '@/lib/silicon-session';
 import { duracion } from '@/lib/radio-constantes';
+import ElevenLabsStrip from '@/components/silicon/elevenlabs/ElevenLabsStrip';
 
 export default function PodcastLibrary({ catalogo }) {
   const { open } = useSilicon();
@@ -14,6 +15,7 @@ export default function PodcastLibrary({ catalogo }) {
       <button type="button" className="sb-primary" onClick={() => reproducir(catalogo, i)}>{current?.id === a.id && status === 'playing' ? <><Volume2 />Sonando</> : <><Play />Escuchar original</>}</button></article>)
       : <p className="sb-empty">Todavía no hay originales autorizados para escuchar a la carta.</p>}
     {!gala && <article className="sb-surface"><div className="sb-eyebrow">Archivo bajo demanda</div><h2 className="sb-h2">Gala de Arribo</h2><p>Máster documentado · 14:42</p><p className="sb-note">Pendiente de verificar el archivo y el permiso de distribución. El montaje V5 de 8:50 no sustituye al máster.</p><button type="button" className="sb-btn" onClick={() => open({ title: 'Gala de Arribo · sin audio disponible', description: 'La ficha documental no habilita la reproducción. No se ha cargado, sustituido ni publicado el máster.', items: ['Falta el original legible de 14:42 con su huella.', 'Falta la autorización de distribución y los consentimientos aplicables.'] })}><Headphones />Consultar disponibilidad</button></article>}
+    <ElevenLabsStrip texto="Las versiones habladas del catálogo se producen con ElevenCreative y su transcripción con ElevenAPI." />
     <Link to="/orbital-radio" className="sb-btn justify-self-start"><Radio />Volver a Orbital Radio</Link>
   </section>;
 }

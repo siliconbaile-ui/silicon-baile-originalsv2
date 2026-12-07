@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { PhoneCall } from 'lucide-react';
 import ActaCard from '@/components/silicon/meeting/ActaCard';
+import ElevenLabsStrip from '@/components/silicon/elevenlabs/ElevenLabsStrip';
 
 export default function MeetingStudio({ data }) {
   const { actas, esAdmin } = data;
@@ -13,5 +14,6 @@ export default function MeetingStudio({ data }) {
     {actas.length === 0
       ? <p className="sb-surface p-4 text-sm text-muted-foreground">Aún no hay actas. Llama a Lya y, al colgar, pulsa "Generar acta de la reunión".</p>
       : <div className="grid gap-3">{actas.map(a => <ActaCard key={a.id} acta={a} />)}</div>}
+    <ElevenLabsStrip texto="Cada reunión con Lya se sostiene con ElevenAgents y su acta se redacta desde la conversación." />
   </div>;
 }
