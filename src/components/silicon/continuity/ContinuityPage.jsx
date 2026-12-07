@@ -4,9 +4,10 @@ import ContinuitySection from '@/components/silicon/continuity/ContinuitySection
 import ProjectMap from '@/components/silicon/continuity/ProjectMap';
 import SourcesTable from '@/components/silicon/continuity/SourcesTable';
 import DossierSection from '@/components/silicon/continuity/DossierSection';
+import BitacoraSection from '@/components/silicon/continuity/BitacoraSection';
 
 const card = 'sb-surface rounded-xl p-4 md:p-5';
-const sections = [['colaborar', 'Forma de colaborar'], ['mapa', 'Mapa inicial'], ['relaciones', 'Relaciones'], ['retomar', 'Estado para retomar'], ['dossier', 'Dossier v4.1'], ['procedencia', 'Procedencia'], ['registro', 'Cómo continuar'], ['pendiente', 'Cobertura pendiente']];
+const sections = [['bitacora', 'Bitácora'], ['colaborar', 'Forma de colaborar'], ['mapa', 'Mapa inicial'], ['relaciones', 'Relaciones'], ['retomar', 'Estado para retomar'], ['dossier', 'Dossier v4.1'], ['procedencia', 'Procedencia'], ['registro', 'Cómo continuar'], ['pendiente', 'Cobertura pendiente']];
 
 export default function ContinuityPage({ data }) {
   if (data.forbidden) return <section className="sb-empty flex items-center gap-3"><ShieldAlert className="h-5 w-5 text-primary" />El Centro de continuidad es solo para administración.</section>;
@@ -19,6 +20,9 @@ export default function ContinuityPage({ data }) {
       <Md className="max-w-4xl text-base">{intro?.contenido}</Md>
       <nav aria-label="Secciones del índice" className="flex flex-wrap gap-2">{sections.map(([id, label]) => <a key={id} href={`#${id}`} className="rounded-full border border-border px-3 py-1 text-sm text-muted-foreground hover:border-primary/60 hover:text-foreground">{label}</a>)}</nav>
     </header>
+    <ContinuitySection id="bitacora" title="Bitácora" note="Se registra sola cada vez que cambia el estado de un componente o una capacidad. Hora de Santiago.">
+      <BitacoraSection key={`${data.bitacora.items[0]?.id ?? 'vacia'}-${data.bitacora.items.length}`} initial={data.bitacora} />
+    </ContinuitySection>
     <ContinuitySection id="colaborar" title="Forma de colaborar">{of('principio').map(item => <Md key={item.id} className={card}>{item.contenido}</Md>)}</ContinuitySection>
     <ContinuitySection id="mapa" title="Mapa inicial del trabajo"><ProjectMap items={of('proyecto')} /></ContinuitySection>
     <ContinuitySection id="relaciones" title="Relaciones que conviene conservar">

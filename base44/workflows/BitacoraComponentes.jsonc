@@ -1,0 +1,45 @@
+{
+  "name": "Bit\u00e1cora \u00b7 cambios de componentes",
+  "description": "Registra en la bit\u00e1cora de continuidad cada cambio de estado de un componente del inventario de SiliconBaile.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "ComponenteSilicon",
+      "events": [
+        "update"
+      ]
+    },
+    "condition": "${ .trigger.changed_fields | index(\"estado\") != null }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "bitacora_componentes",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "registrar_cambio": {
+          "call": "invoke_server_route",
+          "with": {
+            "path": "/api/bitacora-cambio",
+            "method": "POST",
+            "body": {
+              "entity_name": "ComponenteSilicon",
+              "entity_id": "${ .trigger.entity_id }",
+              "estado_anterior": "${ .trigger.old_data.estado }",
+              "estado_nuevo": "${ .trigger.data.estado }",
+              "campos": "${ .trigger.changed_fields }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Registrar en la bit\u00e1cora",
+            "description": "Cambio de estado del componente"
+          }
+        }
+      }
+    ]
+  }
+}

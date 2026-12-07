@@ -1,11 +1,13 @@
 export const ESTADOS = [['bloqueado', 'Bloqueado'], ['pendiente', 'Pendiente'], ['en_diseno', 'En diseño'], ['en_desarrollo', 'En desarrollo'], ['en_revision', 'En revisión'], ['verificado', 'Verificado']];
 export const ESTADO_KEYS = ESTADOS.map(([key]) => key);
 export const ESTADO_LABEL = Object.fromEntries(ESTADOS);
-export const ESTADO_TONE = {
-  bloqueado: 'border-destructive/70 text-destructive bg-destructive/10',
-  pendiente: 'border-border text-muted-foreground bg-muted/40',
-  en_diseno: 'border-lilac/60 text-lilac bg-lilac/10',
-  en_desarrollo: 'border-lilac/60 text-lilac bg-lilac/10',
-  en_revision: 'border-amber/60 text-amber bg-amber/10',
-  verificado: 'border-mint/60 text-mint bg-mint/10',
+// LED colour (background) plus glow (currentColor) for each status.
+export const ESTADO_DOT = {
+  bloqueado: 'bg-destructive text-destructive',
+  pendiente: 'bg-muted-foreground text-muted-foreground',
+  en_diseno: 'bg-lilac text-lilac',
+  en_desarrollo: 'bg-chart-4 text-chart-4',
+  en_revision: 'bg-amber text-amber',
+  verificado: 'bg-mint text-mint',
 };
+export const ESTADO_BAR = { bloqueado: 'bg-destructive', pendiente: 'bg-muted-foreground', en_diseno: 'bg-lilac', en_desarrollo: 'bg-chart-4', en_revision: 'bg-amber', verificado: 'bg-mint' };

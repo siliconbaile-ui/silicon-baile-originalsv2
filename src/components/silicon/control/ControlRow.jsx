@@ -1,20 +1,24 @@
-import { ESTADO_LABEL, ESTADO_TONE } from '@/lib/control-estados';
+import { ShieldAlert } from 'lucide-react';
+import { ESTADO_DOT, ESTADO_LABEL } from '@/lib/control-estados';
+import { fechaCorta } from '@/lib/fechas';
 import StatusEditor from '@/components/silicon/control/StatusEditor';
 
 export default function ControlRow({ item }) {
-  return <article className="sb-surface grid gap-4 rounded-xl p-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
-    <div className="min-w-0 space-y-2">
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-mono text-muted-foreground">{item.codigo}</span>
-        <span className={`rounded-full border px-2.5 py-0.5 font-semibold ${ESTADO_TONE[item.estado] ?? ''}`}>{ESTADO_LABEL[item.estado] ?? item.estado}</span>
-        {item.prioridad && <span className="rounded-full border border-border px-2.5 py-0.5">{item.prioridad}</span>}
-        {item.area_destino && <span className="text-muted-foreground">{item.area_destino}</span>}
-        {item.derechos && item.derechos !== 'no_aplica' && <span className="text-muted-foreground">Derechos: {item.derechos.replace('_', ' ')}</span>}
+  const meta = [item.area_destino, item.tipo, item.derechos && item.derechos !== 'no_aplica' && `Derechos ${item.derechos.replace('_', ' ')}`, item.updated_date && `Actualizado ${fechaCorta(item.updated_date)}`].filter(Boolean);
+  return <article className={`sb-ctl-row ${item.estado === 'bloqueado' ? 'is-blocked' : ''}`}>
+    <div className="sb-ctl-id">
+      <span className="font-mono text-xs text-muted-foreground">{item.codigo}</span>
+      {item.prioridad && <span className={`sb-ctl-prio ${item.prioridad === 'P0' ? 'is-p0' : ''}`}>{item.prioridad}</span>}
+    </div>
+    <div className="grid min-w-0 content-start gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <h2 className="font-heading text-xl leading-tight md:text-2xl">{item.nombre}</h2>
+        <span className="sb-ctl-state"><i className={`sb-led ${ESTADO_DOT[item.estado] ?? ''}`} aria-hidden="true" />{ESTADO_LABEL[item.estado] ?? item.estado}</span>
       </div>
-      <h2 className="font-heading text-2xl leading-tight">{item.nombre}</h2>
-      {item.bloqueo && <p className="text-sm text-destructive">Bloqueo: {item.bloqueo}</p>}
-      {item.condicion && <p className="text-sm text-muted-foreground">Condición: {item.condicion}</p>}
-      {item.evidencia && <p className="text-xs text-muted-foreground">Última evidencia: {item.evidencia}</p>}
+      <p className="text-xs uppercase tracking-wider text-muted-foreground">{meta.join(' · ')}</p>
+      {item.bloqueo && <p className="sb-ctl-callout"><ShieldAlert aria-hidden="true" />{item.bloqueo}</p>}
+      {item.condicion && <p className="text-sm text-muted-foreground"><span className="text-foreground/85">Para avanzar:</span> {item.condicion}</p>}
+      {item.evidencia && <p className="text-xs text-muted-foreground">Evidencia: {item.evidencia}</p>}
     </div>
     <StatusEditor item={item} />
   </article>;

@@ -1,0 +1,123 @@
+{
+  "name": "BitacoraEntrada",
+  "title": "Bit\u00e1cora de continuidad",
+  "type": "object",
+  "properties": {
+    "fecha": {
+      "type": "string",
+      "format": "date",
+      "description": "D\u00eda en America/Santiago"
+    },
+    "momento": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "decision",
+        "hito",
+        "avance",
+        "bloqueo",
+        "desbloqueo",
+        "correccion"
+      ],
+      "enumColors": [
+        "purple",
+        "green",
+        "blue",
+        "red",
+        "yellow",
+        "pink"
+      ]
+    },
+    "procedencia": {
+      "type": "string",
+      "enum": [
+        "instruccion_diego",
+        "propuesta_agente",
+        "implementacion_observada",
+        "prueba_realizada",
+        "registro_automatico"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "green",
+        "yellow",
+        "gray"
+      ]
+    },
+    "origen": {
+      "type": "string",
+      "enum": [
+        "automatico",
+        "manual"
+      ],
+      "enumColors": [
+        "gray",
+        "blue"
+      ]
+    },
+    "proyecto": {
+      "type": "string",
+      "default": "siliconbaile-originals"
+    },
+    "titulo": {
+      "type": "string"
+    },
+    "detalle": {
+      "type": "string",
+      "description": "Markdown: qu\u00e9 cambi\u00f3, motivo y alternativas descartadas"
+    },
+    "referencia": {
+      "type": "string",
+      "description": "C\u00f3digo relacionado, por ejemplo SB-001 o STA-01"
+    },
+    "entidad": {
+      "type": "string"
+    },
+    "estado_anterior": {
+      "type": "string"
+    },
+    "estado_nuevo": {
+      "type": "string"
+    },
+    "siguiente_accion": {
+      "type": "string"
+    },
+    "actor": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "fecha",
+    "momento",
+    "tipo",
+    "procedencia",
+    "origen",
+    "titulo"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

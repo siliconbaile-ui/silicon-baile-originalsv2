@@ -1,0 +1,45 @@
+{
+  "name": "Bit\u00e1cora \u00b7 avances de capacidades",
+  "description": "Registra en la bit\u00e1cora de continuidad cada cambio de estado de una de las 67 capacidades de la matriz.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "CapacidadSilicon",
+      "events": [
+        "update"
+      ]
+    },
+    "condition": "${ .trigger.changed_fields | index(\"estado\") != null }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "bitacora_capacidades",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "registrar_cambio": {
+          "call": "invoke_server_route",
+          "with": {
+            "path": "/api/bitacora-cambio",
+            "method": "POST",
+            "body": {
+              "entity_name": "CapacidadSilicon",
+              "entity_id": "${ .trigger.entity_id }",
+              "estado_anterior": "${ .trigger.old_data.estado }",
+              "estado_nuevo": "${ .trigger.data.estado }",
+              "campos": "${ .trigger.changed_fields }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Registrar en la bit\u00e1cora",
+            "description": "Cambio de estado de la capacidad"
+          }
+        }
+      }
+    ]
+  }
+}

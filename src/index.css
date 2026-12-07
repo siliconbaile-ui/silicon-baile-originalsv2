@@ -3,6 +3,7 @@
 @import './components/silicon/styles/radio.css';
 @import './components/silicon/styles/room.css';
 @import './components/silicon/styles/playback.css';
+@import './components/silicon/styles/control.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
