@@ -1,0 +1,92 @@
+{
+  "name": "ContinuidadRegistro",
+  "title": "Registro del Centro de continuidad",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "intro",
+        "principio",
+        "proyecto",
+        "relacion",
+        "estado",
+        "fuente",
+        "metodo",
+        "pendiente"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "pink",
+        "yellow",
+        "green",
+        "blue",
+        "red"
+      ]
+    },
+    "orden": {
+      "type": "number",
+      "description": "Orden de aparici\u00f3n dentro de su secci\u00f3n"
+    },
+    "clave": {
+      "type": "string",
+      "description": "Clave estable del proyecto o hito"
+    },
+    "titulo": {
+      "type": "string"
+    },
+    "alias": {
+      "type": "string",
+      "description": "Alias y nombres alternativos"
+    },
+    "punto_entrada": {
+      "type": "string",
+      "description": "Punto de entrada en Markdown"
+    },
+    "evidencia_estado": {
+      "type": "string",
+      "description": "Estado de la evidencia o lo que aporta la fuente"
+    },
+    "limite": {
+      "type": "string",
+      "description": "L\u00edmite de la fuente o evidencia"
+    },
+    "contenido": {
+      "type": "string",
+      "description": "Cuerpo en Markdown"
+    },
+    "fecha_corte": {
+      "type": "string",
+      "format": "date"
+    }
+  },
+  "required": [
+    "tipo",
+    "orden",
+    "titulo"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

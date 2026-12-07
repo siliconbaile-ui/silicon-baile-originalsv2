@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { House, Rocket, Bot, Puzzle, Mic, Video, Radar, Monitor, Gem, ShieldCheck } from 'lucide-react';
+import { House, Rocket, Bot, Puzzle, Mic, Video, Radar, Monitor, Gem, ShieldCheck, BookMarked } from 'lucide-react';
 import { useSilicon } from '@/lib/silicon-session';
 const entries = [
   ['Orbital Radio', House, '/orbital-radio'], ['Startup Connect', Rocket, '/'], ['Agent Connect', Bot, '/agent-connect'], ['The Club', Puzzle, '/the-club'],
@@ -9,6 +9,7 @@ const entries = [
   ['DJ Astroturista', Monitor],
   ['Sponsor Center', Gem, null, 'Propuesta de auspicio', 'Redacta una propuesta de ejemplo. No se contrata ni se emite publicidad.'],
   ['Control interno', ShieldCheck, '/control'],
+  ['Continuidad', BookMarked, '/continuidad'],
 ];
 export default function Navigation({ active }) {
   const { close, open } = useSilicon();
