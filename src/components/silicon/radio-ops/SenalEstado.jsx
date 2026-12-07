@@ -23,7 +23,7 @@ export default function SenalEstado({ senal }) {
       <button type="button" className="sb-btn text-sm" disabled={busy || estado === 'sin_configurar'} onClick={verificar}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Activity className="h-4 w-4" />}Verificar ahora</button>
     </div>
     {filas.length ? <dl className="grid gap-1.5 text-sm">{filas.map(([k, v]) => <div key={k} className="grid gap-1 sm:grid-cols-[13rem_1fr]"><dt className="text-muted-foreground">{k}</dt><dd>{String(v)}</dd></div>)}</dl>
-      : <p className="text-sm text-muted-foreground">Todavía no se ha verificado ninguna señal. Nada se ofrece a los oyentes hasta que una verificación real confirme audio y CORS.</p>}
+      : <p className="text-sm text-muted-foreground">Todavía no se ha verificado ninguna señal externa. La estación ya emite en continuo desde la cabina con la parrilla y el catálogo autorizado; este montaje solo agrega un servidor externo para muchos oyentes a la vez, y nada se ofrece hasta que una verificación real confirme audio y CORS.</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </section>;
 }
