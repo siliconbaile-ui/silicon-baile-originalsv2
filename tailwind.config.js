@@ -13,6 +13,8 @@ export default {
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		colors: {
+  		     copper: 'hsl(var(--sb-copper))', mint: 'hsl(var(--sb-mint))', lilac: 'hsl(var(--sb-lilac))', amber: 'hsl(var(--sb-amber))',
+  		     well: 'hsl(var(--sb-deep))', stroke: 'hsl(var(--sb-stroke))',
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {
