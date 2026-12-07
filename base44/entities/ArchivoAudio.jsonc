@@ -67,6 +67,20 @@
     },
     "importado_por": {
       "type": "string"
+    },
+    "transcripcion": {
+      "type": "string",
+      "description": "Texto de ElevenLabs Scribe del archivo original"
+    },
+    "transcripcion_idioma": {
+      "type": "string"
+    },
+    "transcrito_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "transcrito_por": {
+      "type": "string"
     }
   },
   "required": [

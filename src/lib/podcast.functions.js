@@ -12,7 +12,7 @@ const CAMPOS = ['id', 'titulo', 'startup_nombre', 'objetivo', 'audiencia', 'mens
 async function conArchivos(e, caps) {
   const ids = [...new Set(caps.map(c => c.archivo_id).filter(Boolean))];
   const archivos = ids.length ? await e.ArchivoAudio.filter({ id: { $in: ids }, derechos: 'autorizado' }, '-created_date', ids.length) : [];
-  const porId = new Map(archivos.map(a => [a.id, { id: a.id, titulo: a.titulo, autoria: a.autoria || '', duracion: a.duracion_seg || 0 }]));
+  const porId = new Map(archivos.map(a => [a.id, { id: a.id, titulo: a.titulo, autoria: a.autoria || '', duracion: a.duracion_seg || 0, transcripcion: a.transcripcion || '' }]));
   return caps.map(c => ({ ...Object.fromEntries(CAMPOS.map(k => [k, c[k] ?? ''])), ficha_id: c.ficha_id || '', archivo: porId.get(c.archivo_id) ?? null }));
 }
 

@@ -14,11 +14,13 @@
       "type": "string",
       "enum": [
         "voz",
-        "musica"
+        "musica",
+        "transcripcion"
       ],
       "enumColors": [
         "blue",
-        "purple"
+        "purple",
+        "green"
       ]
     },
     "modelo": {
@@ -26,7 +28,7 @@
     },
     "unidades": {
       "type": "number",
-      "description": "Caracteres para voz, segundos para m\u00fasica"
+      "description": "Caracteres para voz, segundos para m\u00fasica y transcripci\u00f3n"
     },
     "mes": {
       "type": "string",

@@ -1,10 +1,12 @@
 import { secrets } from 'base44:runtime';
+import { diaSantiago } from '@/lib/fechas';
 
 const API = 'https://api.elevenlabs.io';
 export const claveElevenLabs = () => secrets.get('ELEVENLABS_API_KEY');
 
 async function el(path, init = {}) {
-  const res = await fetch(`${API}${path}`, { ...init, headers: { 'xi-api-key': claveElevenLabs(), 'content-type': 'application/json', ...init.headers } });
+  const json = typeof init.body === 'string' ? { 'content-type': 'application/json' } : {};
+  const res = await fetch(`${API}${path}`, { ...init, headers: { 'xi-api-key': claveElevenLabs(), ...json, ...init.headers } });
   if (!res.ok) {
     const body = await res.text();
     let msg = body.slice(0, 300);
@@ -26,6 +28,21 @@ export const vozElevenLabs = async ({ texto, voiceId, modelo }) =>
 
 export const musicaElevenLabs = async ({ prompt, segundos, instrumental, modelo }) =>
   (await el('/v1/music?output_format=mp3_44100_128', { method: 'POST', body: JSON.stringify({ prompt, music_length_ms: segundos * 1000, force_instrumental: instrumental, model_id: modelo }) })).arrayBuffer();
+
+// Scribe reads the private original through a short-lived signed URL; nothing is re-uploaded.
+export async function transcribirElevenLabs({ url, modelo, terminos }) {
+  const form = new FormData();
+  form.append('model_id', modelo);
+  form.append('cloud_storage_url', url);
+  form.append('tag_audio_events', 'false');
+  for (const t of terminos) form.append('keyterms', t);
+  return (await el('/v1/speech-to-text', { method: 'POST', body: form })).json();
+}
+
+export async function usadoMes(e, producto) {
+  const { rows } = await e.ConsumoProveedor.aggregate({ query: { mes: diaSantiago().slice(0, 7), producto }, groupBy: 'producto', sum: ['unidades'] });
+  return rows[0]?.sum_unidades ?? 0;
+}
 
 // Generated audio enters as an original: private file, SHA-256 fingerprint and rights state by account plan.
 export async function guardarGenerado(sr, buffer, { titulo, autoria, descripcion, nombre, tier, actor }) {

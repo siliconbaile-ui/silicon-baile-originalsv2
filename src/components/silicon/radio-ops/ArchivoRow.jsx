@@ -4,6 +4,7 @@ import { useAudio } from '@/lib/audio-engine';
 import { DERECHO_DOT, DERECHO_LABEL, duracion, megas } from '@/lib/radio-constantes';
 import { fechaCorta } from '@/lib/fechas';
 import DerechosEditor from '@/components/silicon/radio-ops/DerechosEditor';
+import TranscripcionArchivo from '@/components/silicon/radio-ops/TranscripcionArchivo';
 
 export default function ArchivoRow({ archivo }) {
   const { reproducir, current, status } = useAudio();
@@ -28,6 +29,7 @@ export default function ArchivoRow({ archivo }) {
         <button type="button" className="sb-btn text-sm" disabled={!autorizado} onClick={() => reproducir([archivo], 0)}>{sonando ? <Volume2 className="h-4 w-4" /> : <Play className="h-4 w-4" />}{!autorizado ? 'Se reproduce al autorizar' : sonando ? 'Sonando' : 'Reproducir'}</button>
         <button type="button" className="sb-btn text-sm" onClick={abrir}><ExternalLink className="h-4 w-4" />Abrir original</button>
       </div>
+      <TranscripcionArchivo archivo={archivo} />
     </div>
     <DerechosEditor archivo={archivo} />
   </article>;

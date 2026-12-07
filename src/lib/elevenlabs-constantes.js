@@ -1,6 +1,10 @@
 // Monthly caps of the SiliconBaile ledger (America/Santiago month). Generation is refused beyond them.
 export const TOPE_CARACTERES_MES = 60000;
 export const TOPE_MUSICA_SEG_MES = 600;
+export const TOPE_TRANSCRIPCION_SEG_MES = 3600;
+export const MODELO_TRANSCRIPCION = 'scribe_v2';
+// Proper names Scribe must spell exactly (keyterm prompting).
+export const TERMINOS_CLAVE = ['SiliconBaile', 'Orbital Radio', 'Startup Network', 'Agent Connect', 'DJ Astroturista', 'ElevenLabs'];
 
 export const MODELOS_VOZ = [
   { id: 'eleven_v4', nombre: 'Eleven v4 · más expresivo', limite: 20000 },

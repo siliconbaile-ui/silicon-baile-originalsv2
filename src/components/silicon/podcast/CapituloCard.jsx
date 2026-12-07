@@ -11,6 +11,7 @@ export default function CapituloCard({ capitulo: c, onChange }) {
     <p className="text-sm text-muted-foreground">{c.objetivo}</p>
     {c.version > 0 && <p className="sb-note">Versión {c.version}</p>}
     {c.archivo && <button type="button" className="sb-small-btn justify-self-start" onClick={() => reproducir([c.archivo])}><Play />Escuchar la versión</button>}
+    {c.archivo?.transcripcion && <details><summary className="cursor-pointer text-sm text-primary">Leer la transcripción del audio</summary><p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{c.archivo.transcripcion}</p></details>}
     {c.guion && <details><summary className="cursor-pointer text-sm text-primary">Ver guion</summary><Md className="mt-2 text-sm">{c.guion}</Md></details>}
     {c.notas_produccion && <p className="text-sm"><span className="text-muted-foreground">Producción:</span> {c.notas_produccion}</p>}
     {c.estado === 'cambios_pedidos' && c.comentario_titular && <p className="text-sm"><span className="text-muted-foreground">Tus cambios:</span> {c.comentario_titular}</p>}
