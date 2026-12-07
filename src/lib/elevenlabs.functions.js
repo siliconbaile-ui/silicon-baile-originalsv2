@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
 import { ahoraIso, assertAdmin, firma } from '@/lib/admin.server';
 import { diaSantiago } from '@/lib/fechas';
-import { MODELO_MUSICA, MODELOS_VOZ, TOPE_CARACTERES_MES, TOPE_MUSICA_SEG_MES, TOPE_TRANSCRIPCION_SEG_MES } from '@/lib/elevenlabs-constantes';
+import { MODELO_MUSICA, MODELOS_VOZ, TOPE_CARACTERES_MES, TOPE_MUSICA_SEG_MES, TOPE_TRANSCRIPCION_SEG_MES, TOPE_AGENTE_SEG_MES } from '@/lib/elevenlabs-constantes';
 import { claveElevenLabs, cuentaElevenLabs, guardarGenerado, musicaElevenLabs, usadoMes, vocesElevenLabs, vozElevenLabs } from '@/lib/elevenlabs.server';
 
 const mesActual = () => diaSantiago().slice(0, 7);
@@ -13,12 +13,13 @@ export const estadoElevenLabs = createServerFn({ method: 'GET' }).middleware([re
   if (context.user.role !== 'admin') return { forbidden: true };
   if (!claveElevenLabs()) return { forbidden: false, configurada: false };
   const e = context.getBase44().entities;
-  const [cuenta, voces, voz, musica, transcripcion, recientes, [locutor], locuciones] = await Promise.all([cuentaElevenLabs(), vocesElevenLabs(), usadoMes(e, 'voz'), usadoMes(e, 'musica'), usadoMes(e, 'transcripcion'), e.ConsumoProveedor.list('-momento', 20), e.LocutorConfig.list('-updated_date', 1), e.Locucion.count({})]);
+  const [cuenta, voces, voz, musica, transcripcion, agenteSeg, recientes, [locutor], locuciones, [agente]] = await Promise.all([cuentaElevenLabs(), vocesElevenLabs(), usadoMes(e, 'voz'), usadoMes(e, 'musica'), usadoMes(e, 'transcripcion'), usadoMes(e, 'agente'), e.ConsumoProveedor.list('-momento', 20), e.LocutorConfig.list('-updated_date', 1), e.Locucion.count({}), e.AgenteConfig.list('-updated_date', 1)]);
   return {
     forbidden: false, configurada: true, voces, locuciones,
+    agente: agente ? { activo: agente.activo, agent_id: agente.agent_id, voice_id: agente.voice_id, actualizado_por: agente.actualizado_por } : null,
     locutor: locutor ? { activo: locutor.activo, voice_id: locutor.voice_id, modelo: locutor.modelo, actualizado_por: locutor.actualizado_por } : null,
     cuenta: { plan: cuenta.tier, usados: cuenta.character_count, limite: cuenta.character_limit, reinicio: cuenta.next_character_count_reset_unix },
-    mes: { voz, musica, transcripcion, topeVoz: TOPE_CARACTERES_MES, topeMusica: TOPE_MUSICA_SEG_MES, topeTranscripcion: TOPE_TRANSCRIPCION_SEG_MES },
+    mes: { voz, musica, transcripcion, agente: agenteSeg, topeVoz: TOPE_CARACTERES_MES, topeMusica: TOPE_MUSICA_SEG_MES, topeTranscripcion: TOPE_TRANSCRIPCION_SEG_MES, topeAgente: TOPE_AGENTE_SEG_MES },
     recientes: recientes.map(r => ({ id: r.id, producto: r.producto, modelo: r.modelo, unidades: r.unidades, detalle: r.detalle, actor: r.actor, momento: r.momento })),
   };
 });

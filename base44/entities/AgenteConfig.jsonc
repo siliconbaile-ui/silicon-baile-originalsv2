@@ -1,0 +1,49 @@
+{
+  "name": "AgenteConfig",
+  "title": "Configuraci\u00f3n de ElevenAgents \u00b7 Agent Connect",
+  "type": "object",
+  "properties": {
+    "activo": {
+      "type": "boolean",
+      "default": false
+    },
+    "agent_id": {
+      "type": "string",
+      "description": "ID del agente en ElevenLabs"
+    },
+    "voice_id": {
+      "type": "string"
+    },
+    "voz_nombre": {
+      "type": "string"
+    },
+    "actualizado_por": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "activo"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

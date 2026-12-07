@@ -15,12 +15,14 @@
       "enum": [
         "voz",
         "musica",
-        "transcripcion"
+        "transcripcion",
+        "agente"
       ],
       "enumColors": [
         "blue",
         "purple",
-        "green"
+        "green",
+        "pink"
       ]
     },
     "modelo": {
@@ -28,7 +30,7 @@
     },
     "unidades": {
       "type": "number",
-      "description": "Caracteres para voz, segundos para m\u00fasica y transcripci\u00f3n"
+      "description": "Caracteres para voz, segundos para m\u00fasica, transcripci\u00f3n y agente"
     },
     "mes": {
       "type": "string",
@@ -36,7 +38,7 @@
     },
     "referencia": {
       "type": "string",
-      "description": "Cap\u00edtulo u origen del consumo"
+      "description": "Cap\u00edtulo, archivo o conversaci\u00f3n de origen"
     },
     "archivo_id": {
       "type": "string"

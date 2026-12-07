@@ -14,11 +14,12 @@ export default function ConsumoResumen({ cuenta, mes }) {
   return <section className="grid gap-3" aria-labelledby="consumo-el">
     <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 id="consumo-el" className="sb-h3">ElevenLabs · plan {cuenta.plan}</h2><p className="sb-note">Créditos de la cuenta se reinician el {reinicio}</p></div>
     {cuenta.plan === 'free' && <p className="text-sm text-amber">El plan gratuito no incluye uso comercial: lo generado entra sin verificar y no se publica hasta revisar derechos.</p>}
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 md:grid-cols-3 2xl:grid-cols-5">
       <Medidor label="Cuenta ElevenLabs" usado={cuenta.usados} tope={cuenta.limite} unidad="créditos" />
       <Medidor label="Voz este mes (tope SiliconBaile)" usado={mes.voz} tope={mes.topeVoz} unidad="caracteres" />
       <Medidor label="Música este mes (tope SiliconBaile)" usado={mes.musica} tope={mes.topeMusica} unidad="segundos" />
       <Medidor label="Transcripción este mes (tope SiliconBaile)" usado={mes.transcripcion} tope={mes.topeTranscripcion} unidad="segundos" />
+      <Medidor label="Agente de voz este mes (tope SiliconBaile)" usado={mes.agente} tope={mes.topeAgente} unidad="segundos" />
     </div>
   </section>;
 }
