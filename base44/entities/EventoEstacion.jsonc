@@ -1,0 +1,102 @@
+{
+  "name": "EventoEstacion",
+  "title": "Evento de la estaci\u00f3n",
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "contingencia",
+        "emision",
+        "verificacion",
+        "prueba_reproduccion",
+        "mantenimiento"
+      ],
+      "enumColors": [
+        "red",
+        "green",
+        "blue",
+        "yellow",
+        "gray"
+      ]
+    },
+    "titulo": {
+      "type": "string"
+    },
+    "detalle": {
+      "type": "string"
+    },
+    "severidad": {
+      "type": "string",
+      "enum": [
+        "info",
+        "aviso",
+        "critica"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "red"
+      ],
+      "default": "info"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "abierta",
+        "resuelta",
+        "registrada"
+      ],
+      "enumColors": [
+        "red",
+        "green",
+        "gray"
+      ],
+      "default": "registrada"
+    },
+    "momento": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resuelta_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resolucion": {
+      "type": "string"
+    },
+    "referencia": {
+      "type": "string"
+    },
+    "actor": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tipo",
+    "titulo",
+    "momento"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

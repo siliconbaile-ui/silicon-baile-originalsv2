@@ -1,10 +1,13 @@
 import Artwork from '@/components/silicon/Artwork';
-import { schedule } from '@/lib/silicon-data';
+import useChileNow from '@/hooks/use-chile-now';
+import { fichaPrograma, programaEn, siguientePrograma } from '@/lib/radio-constantes';
 import { useSilicon } from '@/lib/silicon-session';
-export default function RadioPrograms() {
+
+export default function RadioPrograms({ programas }) {
   const { open } = useSilicon();
-  return <div className="sb-programs">{[1, 2].map((index, i) => {
-    const [time, name, about] = schedule[index];
-    return <button key={name} type="button" className={`sb-program ${i ? 'next' : ''}`} onClick={() => open({ title: name, description: about, items: [`Programación de ejemplo: ${time} a ${schedule[index + 1][0]} (America/Santiago).`, 'No se está emitiendo este programa.'] })}><Artwork kind={i ? 'latam' : 'agro'} /><span><small>{i ? 'A continuación · ejemplo' : 'Programa · ejemplo'}</small><strong>{name}</strong><span className="block text-[.84em]">{about}</span></span></button>;
-  })}</div>;
+  const now = useChileNow();
+  const tarjetas = [[now && programaEn(programas, now.minuto), 'Ahora según la parrilla', 'agro'], [now && siguientePrograma(programas, now.minuto), 'A continuación', 'latam']];
+  return <div className="sb-programs">{tarjetas.map(([p, etiqueta, arte], i) => <button key={etiqueta} type="button" className={`sb-program ${i ? 'next' : ''}`} disabled={!p} onClick={() => open(fichaPrograma(p))}>
+    <Artwork kind={arte} /><span><small>{etiqueta}</small><strong>{p ? p.nombre : now ? 'Sin programa publicado' : 'Hora de Chile…'}</strong><span className="block text-[.84em]">{p ? `${p.hora_inicio}–${p.hora_fin} · ${p.descripcion || ''}` : '\u00a0'}</span></span>
+  </button>)}</div>;
 }

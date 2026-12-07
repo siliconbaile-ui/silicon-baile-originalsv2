@@ -4,6 +4,7 @@
 @import './components/silicon/styles/room.css';
 @import './components/silicon/styles/playback.css';
 @import './components/silicon/styles/control.css';
+@import './components/silicon/styles/player.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

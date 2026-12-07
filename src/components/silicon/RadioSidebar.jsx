@@ -1,9 +1,10 @@
-import { Activity, Headphones } from 'lucide-react';
+import { Headphones } from 'lucide-react';
 import TrackQueue from '@/components/silicon/TrackQueue';
-const health = [['Estado:', 'Diseño (sin transmisión)'], ['Automatización:', 'Sin conectar'], ['Programación:', 'De ejemplo'], ['Contenido:', 'Sin audio verificado']];
-export default function RadioSidebar() {
-  return <aside className="sb-radio-aside" aria-label="Estado y cola de la estación">
-    <section className="sb-surface sb-side-panel"><h2 className="sb-panel-heading"><Activity />Salud de la señal</h2><ul className="sb-health">{health.map(([key, value]) => <li key={key}><i className="sb-dot" aria-hidden="true" /><span>{key}</span><span>{value}</span></li>)}</ul></section>
-    <section className="sb-surface sb-side-panel"><h2 className="sb-panel-heading"><Headphones />DJ Astroturista</h2><p className="my-2 text-muted-foreground">Cola programada (ejemplo)</p><TrackQueue /></section>
+import ListenPanel from '@/components/silicon/radio/ListenPanel';
+
+export default function RadioSidebar({ data }) {
+  return <aside className="sb-radio-aside" aria-label="Escucha y cola de la estación">
+    <ListenPanel senal={data.senal} catalogo={data.catalogo} />
+    <section className="sb-surface sb-side-panel"><h2 className="sb-panel-heading"><Headphones />DJ Astroturista</h2><p className="my-2 text-muted-foreground">Originales autorizados</p><TrackQueue catalogo={data.catalogo} /></section>
   </aside>;
 }

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { CircleUserRound, Menu } from 'lucide-react';
 import { useSilicon } from '@/lib/silicon-session';
-const captions = { network: ['Startup Network 2027', 'Radio · Startups · Agentes · Comunidad'], radio: ['Orbital Radio 24/7', 'Radio · Podcasts · Música · Startups'], room: ['Agent Connect / The Club', 'Personas y agentes colaborando por el ecosistema startup.'] };
+const captions = { network: ['Startup Network 2027', 'Radio · Startups · Agentes · Comunidad'], radio: ['Orbital Radio', 'Radio · Podcasts · Música · Startups'], room: ['Agent Connect / The Club', 'Personas y agentes colaborando por el ecosistema startup.'] };
 export default function Header({ mode }) {
   const { open } = useSilicon();
   return <header className="sb-mast">

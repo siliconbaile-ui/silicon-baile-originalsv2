@@ -1,0 +1,126 @@
+{
+  "name": "ProgramaRadio",
+  "title": "Programa de Orbital Radio",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "conduccion": {
+      "type": "string"
+    },
+    "dias": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "lun",
+          "mar",
+          "mie",
+          "jue",
+          "vie",
+          "sab",
+          "dom"
+        ]
+      },
+      "description": "D\u00edas de emisi\u00f3n, hora de Chile"
+    },
+    "hora_inicio": {
+      "type": "string",
+      "description": "HH:MM, America/Santiago"
+    },
+    "hora_fin": {
+      "type": "string",
+      "description": "HH:MM, America/Santiago. Si es anterior al inicio, cruza la medianoche"
+    },
+    "tono": {
+      "type": "string",
+      "enum": [
+        "deep",
+        "morning",
+        "founders",
+        "sessions",
+        "business",
+        "club",
+        "night"
+      ],
+      "default": "sessions"
+    },
+    "modalidad": {
+      "type": "string",
+      "enum": [
+        "musical",
+        "editorial",
+        "conversacion",
+        "en_vivo"
+      ],
+      "enumColors": [
+        "purple",
+        "blue",
+        "green",
+        "red"
+      ],
+      "default": "editorial"
+    },
+    "archivos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "IDs de ArchivoAudio autorizados del bloque"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "borrador",
+        "publicado",
+        "suspendido"
+      ],
+      "enumColors": [
+        "gray",
+        "green",
+        "red"
+      ],
+      "default": "borrador"
+    }
+  },
+  "required": [
+    "nombre",
+    "dias",
+    "hora_inicio",
+    "hora_fin",
+    "estado"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.estado": "publicado"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

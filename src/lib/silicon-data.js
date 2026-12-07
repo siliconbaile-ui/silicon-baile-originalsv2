@@ -32,4 +32,4 @@ export const headFor = (title) => () => ({ meta: [{ title: `${title} | SiliconBa
 export function networkSearch(input) {
   return Object.fromEntries(['empresa', 'pais', 'sector', 'etapa', 'q'].filter(key => typeof input[key] === 'string' && input[key].trim()).map(key => [key, input[key].slice(0, 100)]));
 }
-export const offline = { title: 'La estación está fuera del aire', description: 'Todavía no hay una señal de audio verificada. La parrilla es de ejemplo y el reproductor no simula una emisión.', items: ['Sin emisor ni sesión autorizados.', 'Sin señal comprobada en dos dispositivos ni prueba de continuidad de 72 horas.'] };
+export const offline = { title: 'La señal común aún no está disponible', description: 'Orbital Radio todavía no tiene una emisión continua verificada. Los originales autorizados se escuchan a la carta desde este mismo reproductor.', items: ['Sin señal común verificada para varios oyentes.', 'Sin prueba de continuidad de 72 horas: no se anuncia operación 24/7.'] };

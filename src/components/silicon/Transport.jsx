@@ -1,16 +1,17 @@
-import { Play, SkipBack, SkipForward, Repeat2 } from 'lucide-react';
-import { tracks, offline } from '@/lib/silicon-data';
+import { Loader2, Pause, Play, Repeat2, SkipBack, SkipForward } from 'lucide-react';
 import { useSilicon } from '@/lib/silicon-session';
+import { useAudio } from '@/lib/audio-engine';
+
 export default function Transport({ station = false }) {
-  const { data, update, open } = useSilicon();
-  const step = direction => update(old => {
-    const next = old.track < 0 ? (direction > 0 ? 0 : tracks.length - 1) : old.track + direction;
-    return { track: old.repeat ? (next + tracks.length) % tracks.length : Math.max(0, Math.min(tracks.length - 1, next)) };
-  });
+  const { data, update } = useSilicon();
+  const { status, toggle, step, cola } = useAudio();
+  const busy = status === 'loading' || status === 'buffering';
+  const activo = busy || status === 'playing';
+  const navegable = cola.items.length > 1 || (data.repeat && cola.items.length > 0);
   return <div className="sb-transport" aria-label="Controles del reproductor">
-    {station && <button type="button" className={`sb-icon ${data.repeat ? 'text-primary' : ''}`} aria-label="Repetir la cola de ejemplo al llegar al final" aria-pressed={data.repeat} onClick={() => update({ repeat: !data.repeat })}><Repeat2 /></button>}
-    <button type="button" className="sb-icon" aria-label="Ficha anterior de la cola" onClick={() => step(-1)}><SkipBack /></button>
-    <button type="button" className="sb-play" aria-label="Escuchar: consultar disponibilidad de la señal" onClick={() => open(data.track < 0 ? offline : { title: tracks[data.track][0], description: 'Esta pista de ejemplo no tiene un archivo verificado. La estación permanece fuera del aire.' })}><Play /></button>
-    <button type="button" className="sb-icon" aria-label="Ficha siguiente de la cola" onClick={() => step(1)}><SkipForward /></button>
+    {station && <button type="button" className={`sb-icon ${data.repeat ? 'text-primary' : ''}`} aria-label="Repetir la cola al llegar al final" aria-pressed={data.repeat} onClick={() => update({ repeat: !data.repeat })}><Repeat2 /></button>}
+    <button type="button" className="sb-icon disabled:opacity-40" aria-label="Pista anterior" disabled={!navegable} onClick={() => step(-1)}><SkipBack /></button>
+    <button type="button" className="sb-play" aria-label={activo ? 'Pausar' : 'Reproducir'} aria-busy={busy} onClick={toggle}>{busy ? <Loader2 className="animate-spin" /> : activo ? <Pause /> : <Play />}</button>
+    <button type="button" className="sb-icon disabled:opacity-40" aria-label="Pista siguiente" disabled={!navegable} onClick={() => step(1)}><SkipForward /></button>
   </div>;
 }

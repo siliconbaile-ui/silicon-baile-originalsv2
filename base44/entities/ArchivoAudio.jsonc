@@ -1,0 +1,100 @@
+{
+  "name": "ArchivoAudio",
+  "title": "Archivo original de audio",
+  "type": "object",
+  "properties": {
+    "titulo": {
+      "type": "string"
+    },
+    "autoria": {
+      "type": "string"
+    },
+    "coleccion": {
+      "type": "string",
+      "default": "SiliconBaile Originals"
+    },
+    "descripcion": {
+      "type": "string"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "Archivo privado, tal como fue entregado, sin regenerar"
+    },
+    "nombre_original": {
+      "type": "string"
+    },
+    "mime": {
+      "type": "string"
+    },
+    "tamano_bytes": {
+      "type": "number"
+    },
+    "duracion_seg": {
+      "type": "number"
+    },
+    "sha256": {
+      "type": "string",
+      "description": "Huella SHA-256 calculada en el navegador antes de subir"
+    },
+    "derechos": {
+      "type": "string",
+      "enum": [
+        "sin_verificar",
+        "autorizado",
+        "denegado"
+      ],
+      "enumColors": [
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "sin_verificar"
+    },
+    "evidencia_derechos": {
+      "type": "string"
+    },
+    "en_catalogo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Visible para oyentes en A la carta y en la cola"
+    },
+    "reproduccion_verificada_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reproduccion_detalle": {
+      "type": "string"
+    },
+    "importado_por": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "titulo",
+    "file_uri",
+    "sha256",
+    "derechos"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

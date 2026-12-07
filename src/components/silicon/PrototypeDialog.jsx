@@ -5,6 +5,7 @@ import Navigation from '@/components/silicon/Navigation';
 import LocalDraft from '@/components/silicon/LocalDraft';
 import TrackQueue from '@/components/silicon/TrackQueue';
 import ConnectionConsent from '@/components/silicon/ConnectionConsent';
+import ProgramaArchivos from '@/components/silicon/player/ProgramaArchivos';
 export default function PrototypeDialog({ active }) {
   const { modal, close } = useSilicon();
   const opener = useRef(null);
@@ -21,7 +22,8 @@ export default function PrototypeDialog({ active }) {
       {modal.kind === 'draft' && <LocalDraft key={modal.title} item={modal} />}
       {modal.kind === 'tracks' && <TrackQueue />}
       {modal.kind === 'request' && <ConnectionConsent company={modal.company} />}
-      {!modal.kind && <button type="button" onClick={close} className="sb-btn justify-self-end">Cerrar</button>}
+      {modal.kind === 'programa' && <ProgramaArchivos programa={modal.programa} />}
+      {(!modal.kind || modal.kind === 'programa') && <button type="button" onClick={close} className="sb-btn justify-self-end">Cerrar</button>}
     </DialogContent>}
   </Dialog>;
 }

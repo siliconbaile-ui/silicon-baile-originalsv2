@@ -1,0 +1,92 @@
+{
+  "name": "SenalRadio",
+  "title": "Se\u00f1al com\u00fan de Orbital Radio",
+  "type": "object",
+  "properties": {
+    "proveedor": {
+      "type": "string",
+      "enum": [
+        "azuracast",
+        "icecast"
+      ],
+      "enumColors": [
+        "purple",
+        "blue"
+      ],
+      "default": "azuracast"
+    },
+    "nombre": {
+      "type": "string"
+    },
+    "url_stream": {
+      "type": "string",
+      "description": "URL p\u00fablica https del montaje de escucha"
+    },
+    "url_estado": {
+      "type": "string",
+      "description": "API now playing de AzuraCast o status-json.xsl de Icecast"
+    },
+    "publica": {
+      "type": "boolean",
+      "default": false,
+      "description": "Ofrecer a oyentes solo cuando est\u00e9 verificada"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "sin_configurar",
+        "configurada",
+        "verificada",
+        "sin_respuesta"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "sin_configurar"
+    },
+    "ultima_verificacion": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "detalle_verificacion": {
+      "type": "string"
+    },
+    "oyentes": {
+      "type": "number"
+    },
+    "cors_ok": {
+      "type": "boolean"
+    },
+    "ahora_suena": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "proveedor"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
