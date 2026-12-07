@@ -1,25 +1,22 @@
 import { useEffect, useRef } from 'react';
 import { Loader2, LogIn, Mic, MicOff, PhoneCall, PhoneOff } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
-import { useAudio } from '@/lib/audio-engine';
-import { useElevenAgent } from '@/hooks/use-eleven-agent';
+import { useAgentCall } from '@/lib/agent-call';
 
 const ESTADO = { idle: 'Listo para llamar', conectando: 'Conectando con Orbital…', en_llamada: 'En llamada', terminada: 'Llamada terminada', error: 'Sin conexión' };
 
 export default function AgentVoiceCall() {
   const { user, isLoadingAuth, navigateToLogin } = useAuth();
-  const { status, toggle } = useAudio();
-  const call = useElevenAgent();
+  const call = useAgentCall();
   const log = useRef(null);
-  const activa = call.estado === 'conectando' || call.estado === 'en_llamada';
+  const { activa, empezar } = call;
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [call.mensajes.length]);
-  const empezar = () => { if (status === 'playing') toggle(); call.empezar(); };
   return <section className="sb-surface grid gap-3 p-4" aria-labelledby="orbital-voz">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 id="orbital-voz" className="sb-h3">Habla con Orbital</h2>
       <span className="sb-chip" role="status"><i className={`sb-led ${call.estado === 'en_llamada' ? 'is-on' : ''}`} aria-hidden="true" />{call.estado === 'en_llamada' && call.hablando ? 'Orbital está hablando' : ESTADO[call.estado]}</span>
     </div>
-    <p className="sb-note">Agente de voz de ElevenLabs. Conoce la parrilla de Orbital Radio y el directorio aprobado. Es una IA; cada llamada dura hasta 10 minutos.</p>
+    <p className="sb-note">Agente de voz de ElevenLabs. Conoce la parrilla de Orbital Radio y el directorio aprobado. Es una IA; cada llamada dura hasta 10 minutos y sigue activa aunque cambies de página.</p>
     {call.mensajes.length > 0 && <div ref={log} role="log" aria-live="polite" aria-label="Transcripción de la llamada" className="grid max-h-64 gap-2 overflow-auto text-sm">
       {call.mensajes.map((m, i) => <p key={i}><strong className={m.quien === 'agente' ? 'text-primary' : 'text-mint'}>{m.quien === 'agente' ? 'Orbital' : 'Tú'}:</strong> {m.texto}</p>)}
     </div>}

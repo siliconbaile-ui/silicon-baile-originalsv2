@@ -1,6 +1,8 @@
 import { useRouterState } from '@tanstack/react-router';
 import SiliconSession from '@/lib/silicon-session';
 import AudioEngine from '@/lib/audio-engine';
+import AgentCallProvider from '@/lib/agent-call';
+import AgentCallDock from '@/components/silicon/agent/AgentCallDock';
 import Header from '@/components/silicon/Header';
 import Navigation from '@/components/silicon/Navigation';
 import PlayerBar from '@/components/silicon/PlayerBar';
@@ -12,9 +14,9 @@ export default function SiliconShell({ children }) {
   const radio = path === '/orbital-radio' || path === '/a-la-carta';
   const active = path.startsWith('/control') ? 'Control interno' : path === '/podcast-factory' ? 'Podcast Factory' : path === '/continuidad' ? 'Continuidad' : path.startsWith('/radio-ops') ? 'Radio Ops'
     : room ? (path === '/the-club' ? 'The Club' : 'Agent Connect') : radio ? 'Orbital Radio' : 'Startup Connect';
-  return <SiliconSession><AudioEngine><div className={`sb-shell ${room ? 'sb-room-mode' : path === '/orbital-radio' ? 'sb-radio-mode' : ''}`}>
+  return <SiliconSession><AudioEngine><AgentCallProvider><div className={`sb-shell ${room ? 'sb-room-mode' : path === '/orbital-radio' ? 'sb-radio-mode' : ''}`}>
     <a href="#contenido" className="sb-skip">Ir al contenido</a><Header mode={room ? 'room' : radio ? 'radio' : 'network'} />
     <div className="sb-body"><aside className="sb-sidebar"><Navigation active={active} /></aside><main id="contenido" tabIndex={-1} className="sb-main">{children}</main></div>
-    <PlayerBar room={room} /><PrototypeDialog active={active} />
-  </div></AudioEngine></SiliconSession>;
+    <PlayerBar room={room} /><PrototypeDialog active={active} /><AgentCallDock />
+  </div></AgentCallProvider></AudioEngine></SiliconSession>;
 }
