@@ -20,7 +20,7 @@ export async function sincronizarAgente({ agentId, voiceId }) {
   const conversation_config = {
     agent: { first_message: PRIMER_MENSAJE_LYA, language: 'es', prompt: { prompt: PROMPT_LYA, llm: 'gemini-2.5-flash', temperature: 0.6 },
       dynamic_variables: { dynamic_variable_placeholders: { nombre: 'oyente', hora: '12:00', contexto: 'Sin datos.' } } },
-    tts: { voice_id: voiceId, model_id: 'eleven_flash_v2_5' },
+    tts: { voice_id: voiceId, model_id: 'eleven_flash_v2_5', speed: 0.85, stability: 0.6 },
     conversation: { max_duration_seconds: MAX_LLAMADA_SEG },
   };
   if (agentId) { await el(`/v1/convai/agents/${encodeURIComponent(agentId)}`, { method: 'PATCH', body: JSON.stringify({ conversation_config }) }); return agentId; }
