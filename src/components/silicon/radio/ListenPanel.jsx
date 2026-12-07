@@ -5,8 +5,9 @@ import { REPRODUCTOR } from '@/lib/radio-constantes';
 // Listener-facing status only. Technical health lives in the private Radio Operations Center.
 export default function ListenPanel({ senal, catalogo }) {
   const { status } = useAudio();
+  const emitiendo = senal.disponible || catalogo.length > 0;
   const filas = [
-    ['Señal común', senal.disponible ? 'Disponible' : 'En preparación', senal.disponible],
+    ['Emisión', senal.disponible ? 'Señal común disponible' : emitiendo ? 'Parrilla continua desde la cabina' : 'En preparación', emitiendo],
     ['A la carta', catalogo.length ? `${catalogo.length} ${catalogo.length === 1 ? 'original autorizado' : 'originales autorizados'}` : 'Sin archivos todavía', catalogo.length > 0],
     ['Tu reproductor', REPRODUCTOR[status], status === 'playing'],
   ];

@@ -55,5 +55,5 @@ export const megas = bytes => `${(bytes / 1048576).toFixed(1)} MB`;
 export const diasTexto = dias => (dias?.length === 7 ? 'Todos los días' : (dias || []).map(d => DIA_CORTO[d]).join(', '));
 export const fichaPrograma = p => ({
   kind: 'programa', programa: p, title: p.nombre, description: p.descripcion || 'Programa de Orbital Radio.',
-  items: [`${diasTexto(p.dias)} · ${p.hora_inicio}–${p.hora_fin} (hora de Chile)`, `Modalidad: ${MODALIDAD_LABEL[p.modalidad] ?? 'sin indicar'}${p.conduccion ? ` · Conduce ${p.conduccion}` : ''}`, 'Programación publicada: no confirma una emisión en directo.'],
+  items: [`${diasTexto(p.dias)} · ${p.hora_inicio}–${p.hora_fin} (hora de Chile)`, `Modalidad: ${MODALIDAD_LABEL[p.modalidad] ?? 'sin indicar'}${p.conduccion ? ` · Conduce ${p.conduccion}` : ''}`, 'Bloque de la emisión continua: sus pistas autorizadas suenan en ese horario.'],
 });
