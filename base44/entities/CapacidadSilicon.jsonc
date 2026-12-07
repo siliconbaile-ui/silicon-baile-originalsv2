@@ -1,0 +1,85 @@
+{
+  "name": "CapacidadSilicon",
+  "type": "object",
+  "properties": {
+    "codigo": {
+      "type": "string"
+    },
+    "modulo": {
+      "type": "string"
+    },
+    "requisito": {
+      "type": "string"
+    },
+    "dependencias": {
+      "type": "string"
+    },
+    "responsable": {
+      "type": "string"
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "Pendiente",
+        "Dise\u00f1ado",
+        "Implementado",
+        "Probado localmente",
+        "Verificado en integraci\u00f3n",
+        "Bloqueado",
+        "Aprobado",
+        "Publicado"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "blue",
+        "purple",
+        "purple",
+        "red",
+        "green",
+        "green"
+      ]
+    },
+    "criterio": {
+      "type": "string"
+    },
+    "evidencia": {
+      "type": "string"
+    },
+    "incremento": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "codigo",
+    "modulo",
+    "requisito",
+    "dependencias",
+    "responsable",
+    "estado",
+    "criterio",
+    "incremento"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
