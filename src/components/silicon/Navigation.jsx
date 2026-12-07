@@ -4,7 +4,7 @@ import { useSilicon } from '@/lib/silicon-session';
 const entries = [
   ['Orbital Radio', House, '/orbital-radio'], ['Startup Connect', Rocket, '/'], ['Agent Connect', Bot, '/agent-connect'], ['The Club', Puzzle, '/the-club'],
   ['Podcast Factory', Mic, '/podcast-factory'],
-  ['Meeting Studio', Video, null, 'Notas de la reunión', 'Acta de trabajo local, sin reunión real, grabación ni transcripción.'],
+  ['Meeting Studio', Video, '/meeting-studio'],
   ['Radar Editorial', Radar, null, 'Propuesta editorial', 'Anota un tema y su fuente para revisión. No se publica como noticia.'],
   ['DJ Astroturista', Monitor],
   ['Sponsor Center', Gem, null, 'Propuesta de auspicio', 'Redacta una propuesta de ejemplo. No se contrata ni se emite publicidad.'],

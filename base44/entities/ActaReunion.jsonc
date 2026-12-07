@@ -1,0 +1,84 @@
+{
+  "name": "ActaReunion",
+  "title": "Acta de reuni\u00f3n con Lya",
+  "type": "object",
+  "properties": {
+    "titulo": {
+      "type": "string"
+    },
+    "acta": {
+      "type": "string",
+      "description": "Acta en Markdown redactada desde la transcripci\u00f3n"
+    },
+    "transcripcion": {
+      "type": "string"
+    },
+    "participante": {
+      "type": "string"
+    },
+    "turnos": {
+      "type": "number"
+    },
+    "momento": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "titulo",
+    "acta",
+    "momento"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
