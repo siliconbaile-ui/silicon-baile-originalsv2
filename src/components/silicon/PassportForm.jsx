@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { Loader2 } from 'lucide-react';
 import { ETAPAS, saveMyPassport } from '@/lib/passport.functions';
+import PassportIA from '@/components/silicon/passport/PassportIA';
 
 const empty = { nombre: '', pais: '', sector: '', etapa: '', actividad: '', busca: '', sitio_web: '', visibilidad: 'privado' };
 export default function PassportForm({ passport, onSaved }) {
@@ -18,9 +19,11 @@ export default function PassportForm({ passport, onSaved }) {
       onSaved();
     } catch (err) { setStatus({ saving: false, message: '', error: err.message?.includes('url') ? 'Revisa el sitio web: debe empezar con https://' : 'No se pudo guardar. Inténtalo de nuevo.' }); }
   };
+  const aplicarBorrador = b => { setForm(f => ({ ...f, ...Object.fromEntries(Object.entries(b).filter(([k, v]) => k in empty && v)) })); setStatus({ saving: false, message: '', error: '' }); };
   return <form className="sb-form" onSubmit={submit}>
     <h2 className="sb-h2">Mi Startup Passport</h2>
     <p className="sb-note">{passport ? 'Tu ficha guardada. Los cambios se aplican al guardar.' : 'Crea la ficha de tu startup. Es privada hasta que pidas revisión para el directorio.'}</p>
+    <PassportIA sitioInicial={form.sitio_web} onBorrador={aplicarBorrador} />
     <label className="sb-field">Nombre de la startup<input required maxLength={60} {...field('nombre')} /></label>
     <div className="grid gap-3 sm:grid-cols-3">
       <label className="sb-field">País<input required maxLength={45} {...field('pais')} /></label>
