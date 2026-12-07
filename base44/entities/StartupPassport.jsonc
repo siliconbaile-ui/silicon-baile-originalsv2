@@ -1,0 +1,115 @@
+{
+  "name": "StartupPassport",
+  "title": "Startup Passport",
+  "type": "object",
+  "properties": {
+    "nombre": {
+      "type": "string",
+      "description": "Nombre de la startup"
+    },
+    "pais": {
+      "type": "string"
+    },
+    "sector": {
+      "type": "string"
+    },
+    "etapa": {
+      "type": "string",
+      "enum": [
+        "Idea",
+        "Pre-seed",
+        "Seed",
+        "Early",
+        "Growth"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "purple",
+        "yellow",
+        "green"
+      ]
+    },
+    "actividad": {
+      "type": "string",
+      "description": "Qu\u00e9 hace la startup"
+    },
+    "busca": {
+      "type": "string",
+      "description": "Qu\u00e9 busca: clientes, alianzas, inversi\u00f3n, pilotos"
+    },
+    "sitio_web": {
+      "type": "string"
+    },
+    "visibilidad": {
+      "type": "string",
+      "enum": [
+        "privado",
+        "revision_directorio"
+      ],
+      "enumColors": [
+        "gray",
+        "yellow"
+      ],
+      "default": "privado",
+      "description": "Privado o solicitud de revisi\u00f3n para aparecer en el directorio"
+    }
+  },
+  "required": [
+    "nombre",
+    "pais",
+    "actividad"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}
