@@ -1,15 +1,16 @@
-import { Loader2, Pause, Play, Repeat2, SkipBack, SkipForward } from 'lucide-react';
+import { Loader2, Mic, Pause, Play, Repeat2, SkipBack, SkipForward } from 'lucide-react';
 import { useSilicon } from '@/lib/silicon-session';
 import { useAudio } from '@/lib/audio-engine';
 
 export default function Transport({ station = false }) {
   const { data, update } = useSilicon();
-  const { status, toggle, step, cola } = useAudio();
+  const { status, toggle, step, cola, estacion } = useAudio();
   const busy = status === 'loading' || status === 'buffering';
   const activo = busy || status === 'playing';
   const navegable = cola.items.length > 1 || (data.repeat && cola.items.length > 0);
   return <div className="sb-transport" aria-label="Controles del reproductor">
     {station && <button type="button" className={`sb-icon ${data.repeat ? 'text-primary' : ''}`} aria-label="Repetir la cola al llegar al final" aria-pressed={data.repeat} onClick={() => update({ repeat: !data.repeat })}><Repeat2 /></button>}
+    {station && estacion.locutor && <button type="button" className={`sb-icon ${data.locutor !== false ? 'text-primary' : ''}`} aria-label="Locuciones entre pistas" aria-pressed={data.locutor !== false} onClick={() => update({ locutor: data.locutor === false })}><Mic /></button>}
     <button type="button" className="sb-icon disabled:opacity-40" aria-label="Pista anterior" disabled={!navegable} onClick={() => step(-1)}><SkipBack /></button>
     <button type="button" className="sb-play" aria-label={activo ? 'Pausar' : 'Reproducir'} aria-busy={busy} onClick={toggle}>{busy ? <Loader2 className="animate-spin" /> : activo ? <Pause /> : <Play />}</button>
     <button type="button" className="sb-icon disabled:opacity-40" aria-label="Pista siguiente" disabled={!navegable} onClick={() => step(1)}><SkipForward /></button>

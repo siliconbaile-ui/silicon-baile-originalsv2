@@ -8,3 +8,4 @@ export const MODELOS_VOZ = [
   { id: 'eleven_flash_v2_5', nombre: 'Flash v2.5 · rápido, mitad de costo', limite: 20000 },
 ];
 export const MODELO_MUSICA = 'music_v2_5';
+export const MODELOS_LOCUTOR = [['eleven_flash_v2_5', 'Flash v2.5 · baja latencia, mitad de costo'], ['eleven_v4_turbo', 'Eleven v4 Turbo · expresivo en tiempo real'], ['eleven_multilingual_v2', 'Multilingual v2 · estable']];

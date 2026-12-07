@@ -7,8 +7,8 @@ import Transport from '@/components/silicon/Transport';
 import Volume from '@/components/silicon/Volume';
 
 export default function PlayerBar({ room = false }) {
-  const { current, status, error, reintentar } = useAudio();
-  const linea = status === 'error' ? error : current ? [current.titulo, current.autoria].filter(Boolean).join(' · ') : 'Sin audio en reproducción';
+  const { current, status, error, reintentar, locucion } = useAudio();
+  const linea = status === 'error' ? error : locucion ? `Locución · ${locucion}` : current ? [current.titulo, current.autoria].filter(Boolean).join(' · ') : 'Sin audio en reproducción';
   return <footer className="sb-player" aria-label="Reproductor de SiliconBaile Originals">
     <div className="sb-now"><VinylScene /><div className="min-w-0"><strong>SILICONBAILE ORIGINALS</strong>
       <small aria-live="polite" className={status === 'error' ? '!text-destructive' : ''}>{linea}</small>

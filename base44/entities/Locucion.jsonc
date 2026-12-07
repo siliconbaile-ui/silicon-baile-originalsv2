@@ -1,0 +1,66 @@
+{
+  "name": "Locucion",
+  "title": "Locuci\u00f3n din\u00e1mica de Orbital Radio",
+  "type": "object",
+  "properties": {
+    "clave": {
+      "type": "string",
+      "description": "SHA-256 de texto, voz y modelo: una locuci\u00f3n se genera una sola vez"
+    },
+    "texto": {
+      "type": "string"
+    },
+    "programa_id": {
+      "type": "string"
+    },
+    "archivo_id": {
+      "type": "string",
+      "description": "Pista que presenta"
+    },
+    "file_uri": {
+      "type": "string"
+    },
+    "voice_id": {
+      "type": "string"
+    },
+    "modelo": {
+      "type": "string"
+    },
+    "caracteres": {
+      "type": "number"
+    },
+    "reproducciones": {
+      "type": "number",
+      "default": 0
+    }
+  },
+  "required": [
+    "clave",
+    "texto",
+    "file_uri",
+    "voice_id",
+    "modelo"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@ import { useSilicon } from '@/lib/silicon-session';
 import { offline } from '@/lib/silicon-data';
 import { getRadioPublica } from '@/lib/radio-publica.functions';
 import { registrarReproduccion } from '@/lib/radio-archivos.functions';
+import { prepararLocucion } from '@/lib/locutor.functions';
 import { conectarAnalizador, segundosReproducidos } from '@/lib/audio-graph';
 
 const Engine = createContext(null);
@@ -20,6 +21,9 @@ export default function AudioEngine({ children }) {
   const intentos = useRef(0);
   const salto = useRef(0);
   const verificados = useRef(new Set());
+  const presentando = useRef(null);
+  const turno = useRef(0);
+  const [locucion, setLocucion] = useState(null);
   const [estacion, setEstacion] = useState({ catalogo: [], senal: { disponible: false }, programas: [], lista: false, fallo: false });
   const [cola, setCola] = useState({ items: [], index: -1 });
   const [status, setStatus] = useState('idle');
@@ -41,17 +45,26 @@ export default function AudioEngine({ children }) {
     setStatus('error');
     setError(err?.name === 'NotAllowedError' ? 'El navegador bloqueó el inicio. Pulsa play otra vez.' : 'No se pudo iniciar la reproducción.');
   };
-  const iniciar = (items, index, desde = 0) => {
+  const sonar = src => { el.current.src = src; el.current.play().catch(fallo); };
+  const iniciar = async (items, index, desde = 0) => {
     const pista = items[index];
     if (!pista) return;
     graph.current ??= conectarAnalizador(el.current, data.volume / 100);
     graph.current?.ctx.resume();
     intentos.current = 0;
     salto.current = desde;
-    setCola({ items, index }); setError(''); setTime(desde); setDuration(pista.duracion); setStatus('loading');
-    el.current.src = pista.src;
-    el.current.play().catch(fallo);
+    presentando.current = null;
+    const yo = ++turno.current;
+    setCola({ items, index }); setError(''); setTime(desde); setDuration(pista.duracion); setStatus('loading'); setLocucion(null);
+    // ElevenLabs voice-over: introduces the track from the current program in the grid, then hands over to it.
+    if (pista.kind === 'archivo' && !desde && estacion.locutor && data.locutor !== false) {
+      const loc = await prepararLocucion({ data: { archivo_id: pista.id } }).catch(() => null);
+      if (yo !== turno.current) return;
+      if (loc) { presentando.current = pista; setLocucion(loc.texto); return sonar(`/api/locucion/${loc.id}`); }
+    }
+    sonar(pista.src);
   };
+  const entregar = () => { const p = presentando.current; presentando.current = null; setLocucion(null); setTime(0); setDuration(p.duracion); sonar(p.src); };
   const toggle = () => {
     if (!current) {
       if (estacion.senal.disponible) return iniciar([pistaDeSenal(estacion.senal)], 0);
@@ -69,7 +82,7 @@ export default function AudioEngine({ children }) {
     iniciar(cola.items, i);
   };
   const verificar = audio => {
-    if (user?.role !== 'admin' || current?.kind !== 'archivo' || verificados.current.has(current.id)) return;
+    if (presentando.current || user?.role !== 'admin' || current?.kind !== 'archivo' || verificados.current.has(current.id)) return;
     const segundos = segundosReproducidos(audio.played);
     if (segundos < 15) return;
     verificados.current.add(current.id);
@@ -81,8 +94,9 @@ export default function AudioEngine({ children }) {
     onPlaying: () => { setStatus('playing'); setError(''); intentos.current = 0; },
     onWaiting: () => setStatus('buffering'),
     onPause: e => { if (!e.currentTarget.ended && !e.currentTarget.error) setStatus('paused'); },
-    onEnded: () => { if (cola.index < cola.items.length - 1 || data.repeat) step(1); else setStatus('ended'); },
+    onEnded: () => { if (presentando.current) return entregar(); if (cola.index < cola.items.length - 1 || data.repeat) step(1); else setStatus('ended'); },
     onError: e => {
+      if (presentando.current) return entregar();
       if (current?.kind === 'senal' && intentos.current < 3) {
         const n = ++intentos.current;
         setStatus('buffering');
@@ -94,8 +108,8 @@ export default function AudioEngine({ children }) {
     },
   };
   const value = {
-    current, cola, status, time, duration, error, estacion, toggle, step,
-    seek: s => { if (current?.kind === 'archivo') { el.current.currentTime = s; setTime(s); } },
+    current, cola, status, time, duration, error, estacion, toggle, step, locucion,
+    seek: s => { if (current?.kind === 'archivo' && !presentando.current) { el.current.currentTime = s; setTime(s); } },
     reproducir: (items, i = 0) => iniciar(items.map(pistaDeArchivo), i),
     escucharSenal: (senal = estacion.senal) => (senal?.disponible ? iniciar([pistaDeSenal(senal)], 0) : open(offline)),
     reintentar: () => iniciar(cola.items, cola.index, current?.kind === 'archivo' ? time : 0),

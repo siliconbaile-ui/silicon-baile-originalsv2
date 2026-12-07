@@ -18,9 +18,10 @@ export const estadoElevenLabs = createServerFn({ method: 'GET' }).middleware([re
   if (context.user.role !== 'admin') return { forbidden: true };
   if (!claveElevenLabs()) return { forbidden: false, configurada: false };
   const e = context.getBase44().entities;
-  const [cuenta, voces, voz, musica, recientes] = await Promise.all([cuentaElevenLabs(), vocesElevenLabs(), usadoMes(e, 'voz'), usadoMes(e, 'musica'), e.ConsumoProveedor.list('-momento', 20)]);
+  const [cuenta, voces, voz, musica, recientes, [locutor], locuciones] = await Promise.all([cuentaElevenLabs(), vocesElevenLabs(), usadoMes(e, 'voz'), usadoMes(e, 'musica'), e.ConsumoProveedor.list('-momento', 20), e.LocutorConfig.list('-updated_date', 1), e.Locucion.count({})]);
   return {
-    forbidden: false, configurada: true, voces,
+    forbidden: false, configurada: true, voces, locuciones,
+    locutor: locutor ? { activo: locutor.activo, voice_id: locutor.voice_id, modelo: locutor.modelo, actualizado_por: locutor.actualizado_por } : null,
     cuenta: { plan: cuenta.tier, usados: cuenta.character_count, limite: cuenta.character_limit, reinicio: cuenta.next_character_count_reset_unix },
     mes: { voz, musica, topeVoz: TOPE_CARACTERES_MES, topeMusica: TOPE_MUSICA_SEG_MES },
     recientes: recientes.map(r => ({ id: r.id, producto: r.producto, modelo: r.modelo, unidades: r.unidades, detalle: r.detalle, actor: r.actor, momento: r.momento })),

@@ -1,0 +1,49 @@
+{
+  "name": "LocutorConfig",
+  "title": "Configuraci\u00f3n del locutor ElevenLabs",
+  "type": "object",
+  "properties": {
+    "activo": {
+      "type": "boolean",
+      "default": false
+    },
+    "voice_id": {
+      "type": "string"
+    },
+    "voz_nombre": {
+      "type": "string"
+    },
+    "modelo": {
+      "type": "string",
+      "default": "eleven_flash_v2_5"
+    },
+    "actualizado_por": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "activo"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
