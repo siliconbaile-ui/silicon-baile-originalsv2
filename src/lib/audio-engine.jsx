@@ -12,8 +12,7 @@ const Engine = createContext(null);
 const ERRORES = { 2: 'Se cortó la red al cargar el audio.', 3: 'El navegador no pudo decodificar el archivo.', 4: 'La fuente no está disponible o su formato no es compatible.' };
 export const pistaDeArchivo = a => ({ id: a.id, kind: 'archivo', titulo: a.titulo, autoria: a.autoria || '', duracion: a.duracion ?? a.duracion_seg ?? 0, src: `/api/audio/${a.id}` });
 const pistaDeSenal = s => ({ id: 'senal', kind: 'senal', titulo: s.nombre, autoria: 'Señal común', duracion: 0, src: s.url });
-// Orbital Radio's own continuous emission: the block on air now first, then the rest of the authorized catalog,
-// so the station keeps playing between programs instead of going silent.
+// The browser player can queue the block scheduled for now first, then the rest of the authorized catalog.
 export function colaEstacion({ programas = [], catalogo = [] } = {}) {
   const actual = programaEn(programas, ahoraChile().minuto);
   const bloque = actual?.archivos || [];
@@ -49,8 +48,7 @@ export default function AudioEngine({ children }) {
     if (graph.current) graph.current.gain.gain.value = data.volume / 100;
     else if (el.current) el.current.volume = data.volume / 100;
   }, [data.volume]);
-  // Continuous emission without cuts: the next track of the grid is warmed in the browser cache while the current one
-  // plays, so handing over at the end is immediate instead of a fresh network load.
+  // Local playback continuity: warm the next scheduled track in this browser's cache to avoid a fresh network load.
   useEffect(() => {
     const proxima = cola.lineal ? cola.items[cola.index + 1] : null;
     if (status !== 'playing' || !proxima?.src) return;
@@ -107,7 +105,7 @@ export default function AudioEngine({ children }) {
     if (i < 0 || i >= n) { if (!data.repeat && !cola.lineal) return; i = (i + n) % n; }
     iniciar(cola.items, i, 0, cola.lineal, false);
   };
-  // Linear emission: each track end re-reads the grid, so the station follows the published block and never stops.
+  // Local linear playlist: each track end re-reads the grid so this player follows the published block.
   const siguiente = () => {
     const items = colaEstacion(estacion);
     if (!items.length) return setStatus('ended');

@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 
 const CAMPOS_PROGRAMA = ['id', 'nombre', 'descripcion', 'conduccion', 'dias', 'hora_inicio', 'hora_fin', 'tono', 'modalidad'];
 
-// What a listener may see: the published grid, the authorized catalog and a verified common signal. No technical indicators.
+// What a listener may see: the published grid, the authorized catalog and a playable source. Availability is not 24/7 certification.
 export const getRadioPublica = createServerFn({ method: 'GET' }).handler(async ({ context }) => {
   const sr = context.getBase44().asServiceRole;
   const [programas, archivos, [senal], [locutor]] = await Promise.all([
@@ -17,7 +17,7 @@ export const getRadioPublica = createServerFn({ method: 'GET' }).handler(async (
     programas: programas.map(p => ({ ...Object.fromEntries(CAMPOS_PROGRAMA.map(k => [k, p[k] ?? null])), archivos: (p.archivos || []).filter(id => ids.has(id)) })),
     catalogo,
     locutor: !!(locutor?.activo && locutor.voice_id),
-    // The station's own continuous stream is the signal: one URL, endless, built from the authorized catalog.
+    // The app-owned endpoint chains authorized files for each player session; this does not certify a shared broadcast.
     senal: senal?.estado === 'verificada' && senal.publica && senal.url_stream
       ? { disponible: true, nombre: senal.nombre || 'Señal común de Orbital Radio', url: senal.url_stream }
       : catalogo.length

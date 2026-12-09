@@ -10,13 +10,16 @@ import ElevenLabsStrip from '@/components/silicon/elevenlabs/ElevenLabsStrip';
 
 export default function RadioStation({ data }) {
   const { escucharSenal, current, status, toggle } = useAudio();
-  const alAire = !!current && ['playing', 'loading', 'buffering', 'paused'].includes(status);
-  const estado = status === 'paused' && current ? 'En pausa · Orbital Radio'
-    : alAire ? `En el aire · ${current?.kind === 'senal' ? 'señal propia' : 'Orbital Radio'}`
-      : data.catalogo.length ? 'Emisión continua disponible' : 'Fuera del aire · sin material autorizado';
+  const escuchaActiva = !!current && ['playing', 'loading', 'buffering', 'paused'].includes(status);
+  const estado = status === 'paused' && current ? 'En pausa en este dispositivo'
+    : status === 'playing' && current ? `Reproduciendo ${current.kind === 'senal' ? 'la señal' : 'un original'} en este dispositivo`
+      : ['loading', 'buffering'].includes(status) && current ? 'Conectando con el audio…'
+        : status === 'error' && current ? 'No se pudo reproducir el audio'
+          : data.catalogo.length ? 'Catálogo autorizado disponible · señal 24/7 pendiente de certificación'
+            : 'Fuera del aire · sin material autorizado';
   return <section><header className="sb-radio-top"><div><h1 className="sb-h1">Orbital Radio</h1><p className="sb-lead">La estación latinoamericana de startups, tecnología y música.</p></div><span className="sb-status-off"><i className="sb-dot" aria-hidden="true" />{estado}</span></header>
     <div className="sb-radio-grid"><div className="min-w-0"><VinylScene large /><RadioPrograms programas={data.programas} /></div><RadioSidebar data={data} /></div>
-    <div className="sb-radio-actions"><Transport station /><div className="sb-radio-buttons"><button type="button" className="sb-primary" onClick={() => (alAire ? toggle() : escucharSenal(data.senal))}><Radio />{status === 'paused' && current ? 'Reanudar la estación' : alAire ? 'Pausar la estación' : 'Escuchar la estación'}</button><Link to="/a-la-carta" className="sb-btn"><TvMinimal />A la carta (podcasts)</Link></div></div>
+    <div className="sb-radio-actions"><Transport station /><div className="sb-radio-buttons"><button type="button" className="sb-primary" onClick={() => (escuchaActiva ? toggle() : escucharSenal(data.senal))}><Radio />{status === 'paused' && current ? 'Reanudar escucha' : escuchaActiva ? 'Pausar escucha' : 'Escuchar programación'}</button><Link to="/a-la-carta" className="sb-btn"><TvMinimal />A la carta (podcasts)</Link></div></div>
     <ProgramSchedule programas={data.programas} />
     <ElevenLabsStrip texto="La locución, la música y la voz de los agentes de Orbital Radio se generan con ElevenLabs." />
   </section>;

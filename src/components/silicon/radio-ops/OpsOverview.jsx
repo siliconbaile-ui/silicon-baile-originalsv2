@@ -11,8 +11,8 @@ export default function OpsOverview({ data }) {
   const { conteos, programas } = data;
   const actual = now && programaEn(programas, now.minuto);
   const tarjetas = [
-    { label: 'Emisión propia', value: conteos.en_catalogo ? 'En el aire' : 'Sin material', tone: conteos.en_catalogo ? 'ok' : 'idle', to: '/radio-ops/senal',
-      detail: actual ? `Bloque al aire: ${actual.nombre}` : `${conteos.en_catalogo} originales autorizados en la señal` },
+    { label: 'Catálogo de emisión', value: conteos.en_catalogo ? 'Disponible para escuchar' : 'Sin material autorizado', tone: conteos.en_catalogo ? 'warn' : 'idle', to: '/radio-ops/senal',
+      detail: actual ? `Bloque programado ahora: ${actual.nombre}` : `${conteos.en_catalogo} originales autorizados · señal 24/7 pendiente de certificación` },
     { label: 'Parrilla publicada', value: `${programas.length} ${programas.length === 1 ? 'programa' : 'programas'}`, tone: programas.length ? 'ok' : 'idle', to: '/radio-ops/programas',
       detail: actual ? `Ahora según la parrilla: ${actual.nombre}` : `${conteos.borradores} en borrador · ${conteos.suspendidos} suspendidos` },
     { label: 'Archivos originales', value: `${conteos.autorizados} de ${conteos.archivos} autorizados`, tone: conteos.reproducidos ? 'ok' : conteos.archivos ? 'warn' : 'idle', to: '/radio-ops/archivos',
