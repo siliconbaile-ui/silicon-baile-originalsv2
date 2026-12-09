@@ -26,7 +26,7 @@ export const guardarAgente = createServerFn({ method: 'POST' }).middleware([requ
 
 // Signed-in members only: each call spends ElevenLabs minutes. The context is built here from published records.
 export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requireUser])
-  .inputValidator(z.object({ aceptado: z.literal(true), version: z.literal(VERSION_CONSENTIMIENTO_LLAMADA) }))
+  .validator(z.object({ aceptado: z.literal(true), version: z.literal(VERSION_CONSENTIMIENTO_LLAMADA) }))
   .handler(async ({ context }) => {
   const sr = context.getBase44().asServiceRole;
   const c = await config(sr);
