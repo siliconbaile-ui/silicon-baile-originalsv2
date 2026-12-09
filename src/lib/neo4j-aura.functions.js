@@ -26,5 +26,5 @@ export const comprobarNeo4jAura = createServerFn({ method: 'POST' }).middleware(
     password: secrets.get('NEO4J_PASSWORD'),
   };
   if (!estaConfigurada(Object.values(credentials))) return { configurada: false, conectada: false };
-  return { configurada: true, conectada: await probarConexionAura(credentials) };
+  return { configurada: true, ...(await probarConexionAura(credentials)) };
 });

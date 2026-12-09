@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { secrets } from 'base44:runtime';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
 import { ahoraIso, assertAdmin, firma } from '@/lib/admin.server';
@@ -32,7 +33,17 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
   const c = await config(sr);
   if (!c?.activo || !c.agent_id || !claveElevenLabs()) return { disponible: false, motivo: 'El agente de voz está apagado por ahora.' };
   if (await usadoMes(sr.entities, 'agente') >= TOPE_AGENTE_SEG_MES) return { disponible: false, motivo: 'Se usaron todos los minutos del agente de este mes.' };
-  const [signed_url, { contexto, hora }] = await Promise.all([urlFirmada(c.agent_id), contextoAgente(sr)]);
+  const neo4jCredentials = {
+    uri: secrets.get('NEO4J_URI'),
+    database: secrets.get('NEO4J_DATABASE'),
+    username: secrets.get('NEO4J_USERNAME'),
+    password: secrets.get('NEO4J_PASSWORD'),
+  };
+  const auraConfigurada = Object.values(neo4jCredentials).every(value => typeof value === 'string' && value.trim());
+  const [signed_url, { contexto, hora }] = await Promise.all([
+    urlFirmada(c.agent_id),
+    contextoAgente(sr, auraConfigurada ? neo4jCredentials : null),
+  ]);
   const consentimiento = await sr.entities.ConsentimientoLlamada.create({
     user_id: context.user.id,
     finalidad: 'llamada_privada_lya',

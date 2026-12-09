@@ -18,6 +18,17 @@ export default function Neo4jAuraPanel({ data }) {
   }
 
   const conectado = resultado?.conectada;
+  const estado = resultado === null
+    ? 'La prueba no se ejecuta hasta que presiones el botón.'
+    : conectado
+      ? resultado.hayHechos === true
+        ? 'Conexión establecida. Lya puede leer hechos públicos aprobados y vigentes.'
+        : resultado.hayHechos === false
+          ? 'Conexión establecida. Aún no hay hechos públicos aprobados y vigentes para Lya.'
+          : 'Conexión establecida; no se pudo comprobar la disponibilidad de hechos.'
+      : resultado.configurada
+        ? 'No se pudo conectar. Revisa el estado de Aura y las credenciales de la aplicación.'
+        : 'Faltan secretos de conexión en Base44.';
   return <section className="sb-surface grid gap-3 p-5" aria-labelledby="neo4j-aura-title">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="grid gap-2">
@@ -31,8 +42,8 @@ export default function Neo4jAuraPanel({ data }) {
       {comprobando ? <Loader2 className="animate-spin" /> : <Database />}{comprobando ? 'Comprobando…' : 'Probar conexión'}
     </button>
     <p className="sb-note" role="status" aria-live="polite">
-      {resultado === null ? 'La prueba no se ejecuta hasta que presiones el botón.' : conectado ? 'Conexión establecida. La prueba solo leyó el valor de control.' : resultado.configurada ? 'No se pudo conectar. Revisa el estado de Aura y las credenciales de la aplicación.' : 'Faltan secretos de conexión en Base44.'}
+      {estado}
     </p>
-    <p className="text-xs text-muted-foreground">Consulta de solo lectura: <code>RETURN 1 AS conectado</code>. No importa ni modifica datos.</p>
+    <p className="text-xs text-muted-foreground">La prueba solo comprueba la conexión y si existe algún hecho apto. Lya leerá hasta seis hechos aprobados, públicos y vigentes al iniciar una llamada. No importa ni modifica datos de Neo4j.</p>
   </section>;
 }
