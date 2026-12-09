@@ -1,7 +1,7 @@
 import { Outlet, createFileRoute, useRouterState } from '@tanstack/react-router';
 import PageTabs from '@/components/silicon/PageTabs';
 
-const TABS = [['Salud', '/radio-ops'], ['Programas', '/radio-ops/programas'], ['Archivos', '/radio-ops/archivos'], ['Señal', '/radio-ops/senal'], ['Emisiones y contingencias', '/radio-ops/contingencias'], ['ElevenLabs', '/radio-ops/elevenlabs']];
+const TABS = [['Salud', '/radio-ops'], ['Programas', '/radio-ops/programas'], ['Archivos', '/radio-ops/archivos'], ['Señal', '/radio-ops/senal'], ['Emisiones y contingencias', '/radio-ops/contingencias'], ['Integraciones', '/radio-ops/integraciones'], ['ElevenLabs', '/radio-ops/elevenlabs']];
 
 export const Route = createFileRoute('/_authed/radio-ops')({ component: RadioOpsLayout });
 
