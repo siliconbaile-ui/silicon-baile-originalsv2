@@ -1,0 +1,52 @@
+{
+  "name": "ConsentimientoLlamada",
+  "title": "Consentimiento de llamada privada con Lya",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "description": "Cuenta autenticada que aceptó el aviso"
+    },
+    "finalidad": {
+      "type": "string",
+      "enum": ["llamada_privada_lya"]
+    },
+    "version": {
+      "type": "string",
+      "description": "Versión inmutable del texto de consentimiento"
+    },
+    "texto": {
+      "type": "string",
+      "description": "Texto que la persona aceptó antes de abrir el micrófono"
+    },
+    "aceptado": {
+      "type": "boolean"
+    },
+    "proveedor": {
+      "type": "string",
+      "enum": ["elevenlabs"]
+    },
+    "momento": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": ["user_id", "finalidad", "version", "texto", "aceptado", "momento"],
+  "rls": {
+    "read": {
+      "$or": [
+        { "data.user_id": "{{user.id}}" },
+        { "user_condition": { "role": "admin" } }
+      ]
+    },
+    "create": {
+      "user_condition": { "role": "admin" }
+    },
+    "update": {
+      "user_condition": { "role": "admin" }
+    },
+    "delete": {
+      "user_condition": { "role": "admin" }
+    }
+  }
+}
