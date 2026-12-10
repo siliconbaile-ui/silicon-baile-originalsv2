@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { AudioLines, Disc3, Pause, Play, RotateCcw, Square } from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { AudioLines, Disc3, Loader2, Pause, Play, Radio, RotateCcw, Square } from 'lucide-react';
+import { useRouter } from '@tanstack/react-router';
+import { useAuth } from '@/lib/AuthContext';
+import { useAudio } from '@/lib/audio-engine';
+import { agregarSetDjAParrilla } from '@/lib/radio-dj.functions';
 
 const tiempo = segundos => {
   const n = Number.isFinite(segundos) ? Math.max(0, Math.floor(segundos)) : 0;
@@ -45,7 +51,11 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
   </article>;
 }
 
-export default function DjBooth({ catalogo = [] }) {
+export default function DjBooth({ catalogo = [], programaActual = null }) {
+  const { user } = useAuth();
+  const { refrescarEstacion } = useAudio();
+  const router = useRouter();
+  const agregarSet = useServerFn(agregarSetDjAParrilla);
   const audioA = useRef(null);
   const audioB = useRef(null);
   const mezclaRef = useRef(null);
@@ -55,6 +65,13 @@ export default function DjBooth({ catalogo = [] }) {
   const [decks, setDecks] = useState({
     a: { estado: 'lista', actual: 0, duracion: 0 },
     b: { estado: 'lista', actual: 0, duracion: 0 },
+  });
+  const publicacion = useMutation({
+    mutationFn: () => agregarSet({ data: { programa_id: programaActual.id, archivos: [pistaA.id, pistaB.id] } }),
+    onSuccess: async () => {
+      await refrescarEstacion();
+      await router.invalidate();
+    },
   });
   useEffect(() => {
     if (!catalogo.length) return;
@@ -160,12 +177,14 @@ export default function DjBooth({ catalogo = [] }) {
   const pistaB = catalogo.find(pista => pista.id === seleccion.b);
   const porcentajeA = Math.round((1 - mezcla) * 50);
   const porcentajeB = 100 - porcentajeA;
+  const admin = user?.role === 'admin';
+  const puedePublicar = admin && programaActual?.id && pistaA?.id && pistaB?.id && pistaA.id !== pistaB.id;
   return <section id="cabina-dj" className="sb-surface grid scroll-mt-24 gap-5 p-4 md:p-6" aria-labelledby="cabina-dj-titulo">
     <header className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-start">
       <div className="grid gap-2">
         <p className="sb-eyebrow flex items-center gap-2"><AudioLines className="h-4 w-4" />DJ Astroturista · Cabina A/B</p>
         <h2 id="cabina-dj-titulo" className="sb-h2">Prepara la mezcla</h2>
-        <p className="sb-note max-w-3xl">Dos tornamesas para preescuchar y combinar originales con derechos autorizados. La mezcla suena solo en este dispositivo: todavía no se envía al playout compartido ni a Orbital Radio.</p>
+        <p className="sb-note max-w-3xl">Preescucha y combina dos originales con derechos autorizados. Como admin puedes sumar la secuencia A → B a la parrilla del playout propio. El crossfader sigue siendo local y no se emite como mezcla central.</p>
       </div>
       <span className="sb-chip justify-self-start">Vista previa local</span>
     </header>
@@ -184,6 +203,14 @@ export default function DjBooth({ catalogo = [] }) {
           <div className="flex flex-wrap items-center justify-between gap-2"><div><label htmlFor="dj-crossfader" className="sb-h3 flex items-center gap-2"><RotateCcw className="h-4 w-4 text-primary" />Crossfader</label><p className="sb-note">Equilibra el volumen entre ambas pistas.</p></div><span className="sb-chip">A {porcentajeA}% · B {porcentajeB}%</span></div>
           <div className="grid gap-1"><input id="dj-crossfader" type="range" min="-1" max="1" step="0.01" value={mezcla} onChange={e => actualizarMezcla(Number(e.target.value))} aria-valuetext={`Deck A ${porcentajeA} por ciento, Deck B ${porcentajeB} por ciento`} className="w-full accent-orange-500" /><div className="flex justify-between text-xs text-muted-foreground"><span>Deck A</span><span>Centro</span><span>Deck B</span></div></div>
         </div>
+        {admin && <div className="grid gap-2 rounded-xl border border-border p-4">
+          <p className="sb-note">{programaActual ? `Programa al aire: ${programaActual.nombre}. El set se agregará al final de su secuencia para oyentes que inicien o reconecten la señal.` : 'No hay un programa publicado al aire. La parrilla no se puede modificar desde la cabina en este momento.'}</p>
+          <button type="button" className="sb-primary justify-self-start" disabled={!puedePublicar || publicacion.isPending} onClick={() => {
+            if (window.confirm(`¿Agregar Deck A y luego Deck B al final de la parrilla pública de «${programaActual.nombre}»?`)) publicacion.mutate();
+          }}>{publicacion.isPending ? <Loader2 className="animate-spin" /> : <Radio />}Enviar secuencia A → B al playout propio</button>
+          {publicacion.isSuccess && <p className="sb-chip justify-self-start" role="status">Secuencia agregada a «{publicacion.data.programa}». La emisión por oyente se actualizará al iniciar o reconectar.</p>}
+          {publicacion.error && <p className="text-sm text-destructive" role="alert">{publicacion.error.message || 'No se pudo agregar el set a la parrilla.'}</p>}
+        </div>}
       </>}
     <audio ref={audioA} preload="none" hidden onLoadedMetadata={e => actualizar('a', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('a', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('a', { estado: 'reproduciendo' })} onPause={e => actualizar('a', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('a')} onError={() => actualizar('a', { estado: 'error' })} />
     <audio ref={audioB} preload="none" hidden onLoadedMetadata={e => actualizar('b', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('b', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('b', { estado: 'reproduciendo' })} onPause={e => actualizar('b', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('b')} onError={() => actualizar('b', { estado: 'error' })} />
