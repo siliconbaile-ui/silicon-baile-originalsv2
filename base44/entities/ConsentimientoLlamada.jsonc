@@ -26,6 +26,10 @@
       "type": "boolean",
       "description": "Indica si recuerdos que la cuenta guardó manualmente se incluyeron en el contexto de esta llamada"
     },
+    "incluyo_agent_connect": {
+      "type": "boolean",
+      "description": "Indica si mensajes de Agent Connect consentidos por sus autores se incluyeron en el contexto de esta llamada"
+    },
     "proveedor": {
       "type": "string",
       "enum": ["elevenlabs"]

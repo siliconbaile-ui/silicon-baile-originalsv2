@@ -46,6 +46,7 @@ export default function AgentMemoryPanel() {
     },
   });
 
+  if (!user) return <p className="sb-note">Inicia sesión para administrar tu memoria personal de Lya.</p>;
   if (query.isPending) return <p className="sb-note" role="status">Revisando tu configuración privada de memoria…</p>;
   if (query.isError) return <p className="text-sm text-destructive" role="alert">No pudimos consultar tu memoria personal.</p>;
   const data = query.data;

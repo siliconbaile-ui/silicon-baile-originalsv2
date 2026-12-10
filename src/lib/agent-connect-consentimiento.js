@@ -1,0 +1,2 @@
+export const VERSION_CONSENTIMIENTO_MENSAJE_AGENT_CONNECT = 'agent-connect-message-v1';
+export const TEXTO_CONSENTIMIENTO_MENSAJE_AGENT_CONNECT = 'Autorizo que este mensaje se comparta con las personas de Agent Connect, se guarde en la aplicación y en Neo4j, y que Lya pueda usarlo solo si quien inicia una llamada privada activa el contexto de la mesa para esa llamada. No autorizo grabar ni emitir mi voz. Puedo borrar mi aporte.';

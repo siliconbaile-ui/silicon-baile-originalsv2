@@ -1,0 +1,27 @@
+{
+  "name": "TurnoAgentConnect",
+  "title": "Turno moderado de Agent Connect",
+  "type": "object",
+  "properties": {
+    "sala_id": { "type": "string" },
+    "turno_id": { "type": "string" },
+    "passport_id": { "type": "string" },
+    "user_id": { "type": "string" },
+    "startup": { "type": "string" },
+    "sector": { "type": "string" },
+    "etapa": { "type": "string" },
+    "interes": { "type": "string" },
+    "estado": { "type": "string", "enum": ["pendiente", "en_turno", "completado", "retirado"] },
+    "momento": { "type": "string", "format": "date-time" },
+    "iniciado_en": { "type": "string", "format": "date-time" },
+    "finalizado_en": { "type": "string", "format": "date-time" },
+    "moderado_por": { "type": "string" }
+  },
+  "required": ["sala_id", "turno_id", "passport_id", "user_id", "startup", "estado", "momento"],
+  "rls": {
+    "read": { "user_condition": { "role": "admin" } },
+    "create": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}
