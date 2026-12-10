@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Link } from '@tanstack/react-router';
-import { CircleCheck, Loader2, LogIn, ShieldCheck } from 'lucide-react';
+import { Loader2, LogIn, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { miElegibilidadClub } from '@/lib/club.functions';
 import MeetingRoom from '@/components/silicon/MeetingRoom';
@@ -28,7 +28,7 @@ function AccesoPendiente({ estado }) {
   </section>;
 }
 
-export default function ClubAccessGate() {
+export default function ClubAccessGate({ tab }) {
   const { user, isLoadingAuth, navigateToLogin } = useAuth();
   const cargar = useServerFn(miElegibilidadClub);
   const query = useQuery({ queryKey: ['club-eligibility', user?.id], queryFn: () => cargar(), enabled: !!user, staleTime: 30_000 });
@@ -39,9 +39,5 @@ export default function ClubAccessGate() {
   const esModerador = query.data?.estado === 'moderador';
   if (query.data?.estado !== 'aprobado' && !esModerador) return <AccesoPendiente estado={query.data?.estado} />;
 
-  return <div className="grid gap-3">
-    <p className="sb-chip justify-self-start" role="status"><CircleCheck className="h-4 w-4" />{esModerador ? 'Moderación de The Club' : `Acceso aprobado por administración · ${query.data.startup}`}</p>
-    <p className="sb-note">{esModerador ? 'El modo de administración permite moderar la cola y los turnos de texto.' : 'La aprobación de acceso no valida identidad legal. Los turnos y mensajes de texto se comparten entre personas aprobadas; no hay canal de voz, grabación ni emisión de audio.'}</p>
-    <MeetingRoom club />
-  </div>;
+  return <MeetingRoom club tab={tab} accessLabel={esModerador ? 'Acceso de moderación' : `Acceso aprobado · ${query.data.startup}`} />;
 }

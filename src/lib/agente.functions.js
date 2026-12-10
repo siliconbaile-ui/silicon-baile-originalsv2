@@ -6,14 +6,30 @@ import { ahoraIso, assertAdmin, firma } from '@/lib/admin.server';
 import { diaSantiago } from '@/lib/fechas';
 import { TOPE_AGENTE_SEG_MES } from '@/lib/elevenlabs-constantes';
 import { claveElevenLabs, usadoMes } from '@/lib/elevenlabs.server';
-import { contextoAgente, conversacion, sincronizarAgente, urlFirmada } from '@/lib/agente.server';
-import { TEXTO_CONSENTIMIENTO_LLAMADA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
+import { agenteLyaPrueba, contextoAgente, conversacion, prepararAgenteLyaPrueba, sincronizarAgente, urlFirmada } from '@/lib/agente.server';
+import { TEXTO_CONSENTIMIENTO_LLAMADA, TEXTO_PRUEBA_LYA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
 import { VERSION_CONSENTIMIENTO_MEMORIA } from '@/lib/memoria-lya-consentimiento';
 import { leerMemoriasPersonalesAura } from '@/lib/neo4j-aura.server';
 import { contextoAgentConnectParaLya } from '@/lib/agent-connect.server';
 
 const config = async sr => (await sr.entities.AgenteConfig.list('-updated_date', 1))[0] ?? null;
 const espera = ms => new Promise(r => setTimeout(r, ms));
+
+export const prepararPruebaLya = createServerFn({ method: 'POST' }).middleware([requireUser])
+  .handler(async ({ context }) => {
+    assertAdmin(context);
+    const c = await config(context.getBase44().asServiceRole);
+    if (!c?.voice_id || !claveElevenLabs()) return { ok: false, mensaje: 'Configura la voz de Lya y la clave de ElevenLabs.' };
+    try {
+      const id = await prepararAgenteLyaPrueba(c.voice_id);
+      if (!id) return { ok: false, mensaje: 'ElevenLabs no devolvió el identificador del agente de prueba.' };
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, mensaje: error.proveedorStatus
+        ? `No se pudo preparar Lya. ElevenLabs respondió ${error.proveedorStatus}.`
+        : 'No se pudo preparar la versión de prueba de Lya.' };
+    }
+  });
 
 export const guardarAgente = createServerFn({ method: 'POST' }).middleware([requireUser])
   .inputValidator(z.object({ activo: z.boolean(), voice_id: z.string().min(1).max(64), voz_nombre: z.string().max(120) }))
@@ -30,12 +46,15 @@ export const guardarAgente = createServerFn({ method: 'POST' }).middleware([requ
 
 // Signed-in members only: each call spends ElevenLabs minutes. The context is built here from published records.
 export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requireUser])
-  .validator(z.object({ aceptado: z.literal(true), version: z.literal(VERSION_CONSENTIMIENTO_LLAMADA), usar_memoria: z.boolean().default(false), usar_agent_connect: z.boolean().default(false) }))
+  .validator(z.object({ aceptado: z.literal(true), version: z.literal(VERSION_CONSENTIMIENTO_LLAMADA), usar_memoria: z.boolean().default(false), usar_agent_connect: z.boolean().default(false), probar_herramientas: z.boolean().default(false) }))
   .handler(async ({ data, context }) => {
   const sr = context.getBase44().asServiceRole;
   const c = await config(sr);
   if (!c?.activo || !c.agent_id || !claveElevenLabs()) return { disponible: false, motivo: 'El agente de voz está apagado por ahora.' };
   if (await usadoMes(sr.entities, 'agente') >= TOPE_AGENTE_SEG_MES) return { disponible: false, motivo: 'Se usaron todos los minutos del agente de este mes.' };
+  if (data.probar_herramientas) assertAdmin(context);
+  const agente = data.probar_herramientas ? await agenteLyaPrueba().catch(() => null) : c.agent_id;
+  if (!agente) return { disponible: false, motivo: 'Prepara la versión de prueba de Lya antes de llamar.' };
   const neo4jCredentials = {
     uri: secrets.get('NEO4J_URI'),
     database: secrets.get('NEO4J_DATABASE'),
@@ -45,7 +64,7 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
   const auraConfigurada = Object.values(neo4jCredentials).every(value => typeof value === 'string' && value.trim());
   let memoriasPersonales = [];
   let mensajesAgentConnect = [];
-  if (data.usar_memoria && auraConfigurada) {
+  if (!data.probar_herramientas && data.usar_memoria && auraConfigurada) {
     const [consentimiento] = await sr.entities.ConsentimientoMemoriaLya.filter({ user_id: context.user.id }, '-momento', 1);
     if (consentimiento?.aceptado && consentimiento.version === VERSION_CONSENTIMIENTO_MEMORIA) {
       memoriasPersonales = await leerMemoriasPersonalesAura(neo4jCredentials, context.user.id, 6) || [];
@@ -53,12 +72,12 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
       if (!vigente?.aceptado || vigente.version !== VERSION_CONSENTIMIENTO_MEMORIA) memoriasPersonales = [];
     }
   }
-  if (data.usar_agent_connect && auraConfigurada) {
+  if (!data.probar_herramientas && data.usar_agent_connect && auraConfigurada) {
     const mensajes = await contextoAgentConnectParaLya(context, neo4jCredentials);
     mensajesAgentConnect = Array.isArray(mensajes) ? mensajes : [];
   }
   const [signed_url, contextoInicial] = await Promise.all([
-    urlFirmada(c.agent_id),
+    urlFirmada(agente),
     contextoAgente(sr, auraConfigurada ? neo4jCredentials : null, memoriasPersonales, mensajesAgentConnect),
   ]);
   let { contexto, hora } = contextoInicial;
@@ -77,18 +96,18 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
       ({ contexto, hora } = await contextoAgente(sr, auraConfigurada ? neo4jCredentials : null, memoriasPersonales, mensajesAgentConnect));
     }
   }
-  const consentimiento = await sr.entities.ConsentimientoLlamada.create({
+  await sr.entities.ConsentimientoLlamada.create({
     user_id: context.user.id,
     finalidad: 'llamada_privada_lya',
     version: VERSION_CONSENTIMIENTO_LLAMADA,
-    texto: TEXTO_CONSENTIMIENTO_LLAMADA,
+    texto: data.probar_herramientas ? `${TEXTO_CONSENTIMIENTO_LLAMADA} ${TEXTO_PRUEBA_LYA}` : TEXTO_CONSENTIMIENTO_LLAMADA,
     aceptado: true,
     incluyo_memoria_personal: memoriasPersonales.length > 0,
     incluyo_agent_connect: mensajesAgentConnect.length > 0,
     proveedor: 'elevenlabs',
     momento: ahoraIso(),
   });
-  return { disponible: true, signed_url, variables: { nombre: (context.user.full_name || 'oyente').split(' ')[0], hora, contexto } };
+  return { disponible: true, signed_url, herramientas: data.probar_herramientas, variables: { nombre: (context.user.full_name || 'oyente').split(' ')[0], hora, contexto } };
 });
 
 // Records the real duration reported by ElevenLabs, once per conversation of our own agent.
@@ -105,7 +124,10 @@ export const cerrarAgente = createServerFn({ method: 'POST' }).middleware([requi
       if (conv?.metadata?.call_duration_secs) break;
       await espera(2500);
     }
-    if (!conv || conv.agent_id !== c?.agent_id) return { segundos: 0 };
+    if (!conv) return { segundos: 0 };
+    if (conv.agent_id !== c?.agent_id) {
+      if (context.user.role !== 'admin' || conv.agent_id !== await agenteLyaPrueba().catch(() => null)) return { segundos: 0 };
+    }
     const segundos = Math.ceil(conv.metadata?.call_duration_secs || 0);
     await sr.entities.ConsumoProveedor.create({ proveedor: 'elevenlabs', producto: 'agente', modelo: 'elevenagents', unidades: segundos, mes: diaSantiago().slice(0, 7), referencia: data.conversation_id, detalle: 'Llamada con Orbital · Agent Connect', actor: firma(context.user), momento: ahoraIso() });
     return { segundos };
