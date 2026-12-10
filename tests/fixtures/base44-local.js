@@ -1,5 +1,8 @@
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
+import { respuestaEnsayo } from '../../src/lib/orbital-senal-ensayo.js';
+import { crearWav } from '../../src/lib/orbital-wav.js';
+import { firmarManifiesto, REFERENCIA_MANIFIESTO } from '../../src/lib/orbital-manifiesto.js';
 import { publicado, borrador, original, privado } from './escucha.js';
 
 // MPEG-1 Layer III, 128 kbps, 44.1 kHz mono. Empty granules carry silence.
@@ -21,7 +24,25 @@ export async function abrirFixture() {
       { id: 'programaprivado', nombre: 'Parrilla privada', estado: 'borrador', dias: ['lun'], hora_inicio: '00:00', hora_fin: '24:00' },
     ], LocutorConfig: [],
   };
-  const pruebas = { ...tablas, CapituloPodcast: [], ArchivoAudio: [] };
+  const ahora = Math.floor(Date.now() / 2000) * 2000;
+  const tonos = await Promise.all([0,1,2,3,4,5].map(async i => {
+    const r = respuestaEnsayo(String(i), i * 2000);
+    return Buffer.from(await r.arrayBuffer()).subarray(44);
+  }));
+  const primWav = crearWav(Buffer.concat(tonos.slice(0,3)));
+  const reservaWav = crearWav(Buffer.concat(tonos.slice(3,6)));
+  const medio = (id, titulo, bytes) => ({ id, titulo, mime:'audio/wav', derechos:'autorizado', en_catalogo:false,
+    tamano_bytes:bytes.length, sha256:createHash('sha256').update(bytes).digest('hex'), file_uri:'private://' + id });
+  const prim = medio('editorial01', 'Principal del fixture', primWav);
+  const respaldo = medio('reserva01', 'Reserva del fixture', reservaWav);
+  const ref = a => ({ id:a.id, title:a.titulo, sha256:a.sha256 });
+  const config = await firmarManifiesto({ stationId:'orbital', revision:'fixture-local', policyRevision:'qa', slots:[
+    { id:'ventana', startsAt:new Date(ahora-100_000).toISOString(), endsAt:new Date(ahora+1_000_000).toISOString(),
+      primary:ref(prim), standby:ref(respaldo) },
+  ] });
+  const pruebas = { ...tablas, CapituloPodcast: [], ArchivoAudio: [prim, respaldo], EventoEstacion: [
+    { tipo:'mantenimiento', estado:'registrada', referencia:REFERENCIA_MANIFIESTO, detalle:JSON.stringify(config) },
+  ] };
   const inesperadas = [];
   let origin;
   const server = createServer(async (req, res) => {
@@ -47,8 +68,16 @@ export async function abrirFixture() {
     if (req.method === 'POST' && url.pathname.endsWith('/Core/CreateFileSignedUrl')) {
       const body = [];
       for await (const part of req) body.push(part);
-      if (JSON.parse(Buffer.concat(body)).file_uri !== master.file_uri) return json(403, {});
+      const uri = JSON.parse(Buffer.concat(body)).file_uri;
+      if (uri === prim.file_uri) return json(200, { signed_url: origin + '/media/prim.wav' });
+      if (uri === respaldo.file_uri) return json(200, { signed_url: origin + '/media/reserva.wav' });
+      if (uri !== master.file_uri) return json(403, {});
       return json(200, { signed_url: origin + '/media/original.mp3' });
+    }
+    if (req.method === 'GET' && ['/media/prim.wav','/media/reserva.wav'].includes(url.pathname)) {
+      const bytes = url.pathname === '/media/prim.wav' ? primWav : reservaWav;
+      res.writeHead(200, { 'content-type':'audio/wav', 'content-length': bytes.length });
+      return res.end(bytes);
     }
     if (req.method === 'GET' && url.pathname === '/media/original.mp3') {
       const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
@@ -63,5 +92,5 @@ export async function abrirFixture() {
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   origin = 'http://127.0.0.1:' + server.address().port;
-  return { origin, inesperadas, prepararCatalogoDev: () => { pruebas.ArchivoAudio = [{ ...master, id: 'desarrollo01', titulo: 'Tonos de prueba', en_catalogo: true }]; }, close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }) };
+  return { origin, inesperadas, prepararCatalogoDev: () => { pruebas.ArchivoAudio.push({ ...master, id: 'desarrollo01', titulo: 'Tonos de prueba', en_catalogo: true }); }, close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }) };
 }

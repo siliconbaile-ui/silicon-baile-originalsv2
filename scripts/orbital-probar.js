@@ -12,6 +12,7 @@ async function leer() {
   const estado = await (await get(url)).json();
   const segmento = new URL(url);
   segmento.searchParams.set('segmento', estado.sequence);
+  if (estado.manifestHash) segmento.searchParams.set('sesion', estado.sessionId);
   return [estado, await get(segmento)];
 }
 try {

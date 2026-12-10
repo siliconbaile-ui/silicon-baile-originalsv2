@@ -34,5 +34,6 @@ export async function observarAudio(primero, resPrimero, segundo, resSegundo, ah
   const fresh = Number.isFinite(age) && age >= 0 && age <= MAX_DELAY && segundo.heartbeat > primero.heartbeat;
   const hasAudio = a.rms > 0.005 && b.rms > 0.005;
   return { healthy: decodable && sourceMatches && positionAdvanced && fresh && hasAudio, decodable, sourceMatches,
-    positionAdvanced, fresh, hasAudio, sequence: segundo.sequence, observedAt: new Date(ahora).toISOString() };
+    positionAdvanced, fresh, hasAudio, sequence: segundo.sequence, observedAt: new Date(ahora).toISOString(),
+    source: segundo.source ?? 'ensayo', sessionId: segundo.sessionId, manifestHash: segundo.manifestHash ?? null, digest: b.hash ?? null };
 }

@@ -2,18 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Headphones, Radio, Square } from 'lucide-react';
 import { useAudio } from '@/lib/audio-engine';
 import { useAgentCall } from '@/lib/agent-call';
-import { observarAudio } from '@/lib/orbital-sonda';
+import { estadoOrbitalEnsayo, leerSegmentoOrbital, sondearOrbital } from '@/lib/orbital-cliente';
+import RegistroOrbital from '@/components/silicon/radio/RegistroOrbital';
 import { SEGMENTO_MS } from '@/lib/orbital-senal-ensayo';
 
-const endpoint = '/api/radio/ensayo';
-const LEER = { cache: 'no-store' };
-async function pedir(url, signal) {
-  const res = await fetch(url, { ...LEER, signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) });
-  if (!res.ok) throw new Error('El origen de ensayo no respondió.');
-  return res;
-}
-const estado = async signal => (await pedir(endpoint, signal)).json();
-const segmento = (sequence, signal) => pedir(endpoint + '?segmento=' + sequence, signal);
 
 export default function EnsayoOrbital() {
   const { status, toggle } = useAudio();
@@ -22,6 +14,7 @@ export default function EnsayoOrbital() {
   const medida = useRef(null);
   const [escucha, setEscucha] = useState(null);
   const [sonda, setSonda] = useState(null);
+  const [fallo, setFallo] = useState('');
   const [error, setError] = useState('');
 
   function parar() {
@@ -51,7 +44,7 @@ export default function EnsayoOrbital() {
     setError('');
     setEscucha({ title: 'Sincronizando…' });
     const ctx = new AudioContext();
-    const actual = { ctx, abort: new AbortController(), timer: null, next: null };
+    const actual = { ctx, abort: new AbortController(), timer: null, next: null, session: null, nodos: new Set() };
     player.current = actual;
     const signal = actual.abort.signal;
     let offset = 0;
@@ -61,13 +54,19 @@ export default function EnsayoOrbital() {
       if (signal.aborted) return;
       try {
         const inicio = Date.now();
-        const m = await estado(signal);
+        const m = await estadoOrbitalEnsayo(signal, fallo);
+        if (m.sessionId !== actual.session) {
+          for (const nodo of actual.nodos) nodo.stop();
+          actual.nodos.clear();
+          actual.session = m.sessionId;
+          actual.next = null;
+        }
         offset = m.serverTime - (inicio + Date.now()) / 2;
         const now = Date.now() + offset;
         const vigente = Math.floor((now + 250) / SEGMENTO_MS);
         const seq = Math.max(vigente, actual.next ?? vigente);
         if (seq <= m.sequence + 1) {
-          const res = await segmento(seq, signal);
+          const res = await leerSegmentoOrbital(seq, m.sessionId, signal, fallo);
           if (res.headers.get('x-orbital-session') !== m.sessionId || res.headers.get('x-orbital-sequence') !== String(seq)) throw new Error('El segmento no corresponde a la sesión.');
           const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
           if (signal.aborted) return;
@@ -76,6 +75,8 @@ export default function EnsayoOrbital() {
             const nodo = ctx.createBufferSource();
             nodo.buffer = buffer;
             nodo.connect(ctx.destination);
+            actual.nodos.add(nodo);
+            nodo.onended = () => actual.nodos.delete(nodo);
             nodo.start(ctx.currentTime + Math.max(0, espera), Math.max(0, -espera));
           }
           actual.next = seq + 1;
@@ -101,21 +102,15 @@ export default function EnsayoOrbital() {
     const signal = controlador.signal;
     setSonda({ pending: true });
     try {
-      const a = await estado(signal);
-      const resA = await segmento(a.sequence, signal);
-      await new Promise(resolve => setTimeout(resolve, SEGMENTO_MS + 250));
-      const b = await estado(signal);
-      const recibido = performance.now();
-      const resB = await segmento(b.sequence, signal);
-      const resultado = await observarAudio(a, resA, b, resB, b.serverTime + Math.round(performance.now() - recibido));
+      const resultado = await sondearOrbital(signal, fallo);
       if (!signal.aborted) setSonda(resultado);
-    } catch { if (!signal.aborted) setSonda({ healthy: false }); }
+    } catch (e) { if (!signal.aborted) setSonda({ healthy: false, code: e.code }); }
     finally { medida.current = null; }
   }
 
   return <section className="sb-surface mt-6 grid gap-3 p-5" aria-labelledby="ensayo-orbital">
     <h2 className="sb-h2" id="ensayo-orbital">Señal común de ensayo</h2>
-    <p className="sb-note">Audio sintético sincronizado por el reloj de Orbital. Disponible en Datos de prueba de esta rama.</p>
+    <p className="sb-note">El manifiesto de ensayo selecciona el medio por ventana UTC y verifica su autorización. El reloj de Orbital sincroniza los tramos.</p>
     <div className="flex flex-wrap gap-2">
       <button type="button" className="sb-primary" disabled={llamada}
         onClick={() => escucha ? (parar(), setEscucha(null)) : iniciar()}>
@@ -123,12 +118,19 @@ export default function EnsayoOrbital() {
       </button>
       <button type="button" className="sb-btn" disabled={sonda?.pending} onClick={verificar}><Radio />Verificar señal</button>
     </div>
+    <label className="sb-note flex flex-wrap items-center gap-2">Ejercicio local de contingencia
+      <select className="sb-input" value={fallo} onChange={e => { parar(); setEscucha(null); setSonda(null); setFallo(e.target.value); }} disabled={sonda?.pending}>
+        <option value="">Origen editorial</option><option value="primary">Simular caída del principal</option><option value="all">Simular caída de ambos medios</option>
+      </select>
+    </label>
     {llamada && <p className="sb-note">La llamada privada tiene el audio de este dispositivo.</p>}
-    {escucha && <p className="sb-note">{escucha.title}{escucha.sequence !== undefined && ' · Segmento ' + escucha.sequence}</p>}
+    {escucha && <p className="sb-note">{escucha.title}{escucha.source === 'contingencia' && ' · Reserva autorizada'}{escucha.sequence !== undefined && ' · Segmento ' + escucha.sequence}</p>}
     {sonda && <p role="status" className="sb-note">{sonda.pending ? 'Midiendo dos tramos consecutivos…' : sonda.expired
       ? 'La medición venció. Puedes verificar de nuevo.' : sonda.healthy
-        ? 'Sonda conforme · audio decodificable, señal audible y reloj en avance.'
-        : 'Sonda sin conformidad · no se pudo comprobar audio vigente.'}</p>}
+        ? (sonda.source === 'contingencia' ? 'Sonda conforme · reserva autorizada en reproducción.' : 'Sonda conforme · audio editorial y reloj en avance.')
+        : sonda.code === 'SIN_MEDIO_AUTORIZADO' ? 'Ensayo suspendido · principal y reserva sin disponibilidad.'
+          : 'Sonda sin conformidad · no se pudo comprobar audio vigente.'}</p>}
     {error && <p role="alert" className="sb-note">{error}</p>}
+    <RegistroOrbital />
   </section>;
 }

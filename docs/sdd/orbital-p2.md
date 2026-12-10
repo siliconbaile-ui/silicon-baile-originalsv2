@@ -15,7 +15,7 @@ La parrilla editorial reutiliza los registros `ProgramaRadio` ya publicados. Se 
 
 El transporte de ensayo usa WAV PCM mono en segmentos de dos segundos numerados por UTC. La repetición de tonos es una fuente sintética de la rama. El panel de Base44 exige una URL de vista previa de rama y Datos de prueba. El proceso de referencia solo escucha en loopback. La sonda se ejecuta como consumidor HTTP independiente del proceso de origen.
 
-Este corte verifica la proyección de la parrilla y el transporte común de ensayo. Para playout editorial continuo quedan por conectar las versiones autorizadas con un manifiesto persistente, confirmación de recepción del origen, contingencia y registro de incidentes. El ensayo de 72 horas, dos redes y la autorización editorial son condiciones para plantear el paso a emisión pública. El contrato de ingreso de observaciones queda para el momento en que haya un principal de servicio y almacenamiento con protección contra repetición.
+La iteración editorial resuelve por reloj el manifiesto persistente de ensayo. Antes de abrir un medio, el origen comprueba las autorizaciones vigentes, la huella del derivado PCM y la del original cuando existe. Una reserva independiente entra en otra sesión. Sin una fuente autorizada o sin ventana, el origen responde 503. Para playout público quedan pendientes la operación del origen independiente, la coordinación de los cambios de sesión entre réplicas y el registro de incidentes. El ensayo de 72 horas, dos redes y la autorización editorial son condiciones para plantear el paso a emisión pública. El contrato de ingreso de observaciones queda para el momento en que haya un principal de servicio y almacenamiento con protección contra repetición.
 
 ## Reproducción de la evidencia
 
