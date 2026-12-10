@@ -131,8 +131,13 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
       const doc = document.scrollingElement;
       const panel = document.querySelector('.sb-orbital').getBoundingClientRect();
       const player = document.querySelector('.sb-player').getBoundingClientRect();
+      const marcas = document.querySelector('.sb-stack-footer').getBoundingClientRect();
       return doc.scrollWidth <= innerWidth + 1 && doc.scrollHeight <= innerHeight + 1
-        && panel.bottom <= player.top + 1 && panel.height > 0;
+        && panel.bottom <= player.top + 1 && panel.height > 0
+        && [...document.querySelectorAll('.sb-stack-marca img')].every(logo => {
+          const marca = logo.getBoundingClientRect();
+          return marca.width > 0 && marca.left >= marcas.left - 1 && marca.right <= marcas.right + 1;
+        });
     }), `Orbital debe caber en ${width} × ${height}`);
     assert.ok(await page.locator('.sb-orbital-listen').isVisible(), 'La acción de escucha sigue visible');
     await cabina.click();

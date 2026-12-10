@@ -69,11 +69,13 @@
   padding-inline: clamp(.45rem, 1.65vw, 1.5rem);
 }
 .sb-stack-marcas {
-  display: flex;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) repeat(3, minmax(0, 1fr));
+  inline-size: min(100%, 23rem);
   gap: clamp(.15rem, .65vw, .65rem);
   margin: 0;
 }
+.sb-stack-marcas li { min-inline-size: 0; }
 .sb-stack-marca {
   display: flex;
   align-items: center;
@@ -87,11 +89,12 @@
 .sb-stack-marca:is(:hover, :focus-visible) { opacity: 1; }
 .sb-stack-marca > img {
   display: block;
-  inline-size: clamp(47px, 15vw, 84px);
+  inline-size: 100%;
   block-size: clamp(12px, 1.2vw, 16px);
   object-fit: contain;
 }
-.sb-stack-marca .sb-el-mark { height: 13px; padding: 2px 4px; }
+.sb-stack-marca .sb-el-mark { inline-size: min(100%, 109px); height: 13px; padding: 2px 4px; }
+.sb-stack-marca .sb-el-mark img { inline-size: 100%; block-size: 100%; object-fit: contain; }
 .sb-stack-orbital {
   grid-area: credits;
   justify-content: center;
