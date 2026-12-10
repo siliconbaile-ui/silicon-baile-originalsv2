@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { ahoraChile, programaEn } from '@/lib/radio-constantes';
 
-// Orbital Radio's own signal: a single endless MP3 stream served by this app from the authorized catalog, in the
-// order of the published grid. A listener tunes in to one URL, so the station never stops between tracks.
+// App-owned listener stream: one request chains the authorized catalog in the order of the published grid.
+// Each listener receives its own response; this is not a shared broadcast output or a 24/7 uptime check.
 export const Route = createFileRoute('/api/senal')({
   server: {
     handlers: {

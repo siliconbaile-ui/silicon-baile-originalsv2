@@ -16,9 +16,9 @@ export default function AgentCallProvider({ children }) {
     if (!activa && reanudar.current) { reanudar.current = false; if (status !== 'playing') toggle(); }
   }, [activa]);
 
-  const empezar = () => {
+  const empezar = consentimiento => {
     if (status === 'playing') { reanudar.current = true; toggle(); }
-    call.empezar();
+    call.empezar(consentimiento);
   };
 
   return <Ctx.Provider value={{ ...call, activa, empezar }}>{children}</Ctx.Provider>;

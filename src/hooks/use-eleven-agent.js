@@ -21,12 +21,12 @@ export function useElevenAgent() {
     setHablando(false); setEstado(final);
   };
 
-  const empezar = async () => {
+  const empezar = async consentimiento => {
     if (sesion.current) return;
     setEstado('conectando'); setError(''); setMensajes([]); setMuted(false);
     const s = {}; sesion.current = s;
     try {
-      const r = await iniciar();
+      const r = await iniciar({ data: consentimiento });
       if (!r.disponible) { sesion.current = null; setError(r.motivo); return setEstado('error'); }
       s.mic = await abrirMicrofono(chunk => { if (s.ws?.readyState === 1 && s.listo) s.ws.send(JSON.stringify({ user_audio_chunk: aBase64(chunk) })); });
       if (sesion.current !== s) return s.mic.cerrar();

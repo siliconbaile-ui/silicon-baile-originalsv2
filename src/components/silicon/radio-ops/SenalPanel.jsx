@@ -8,7 +8,7 @@ export default function SenalPanel({ data }) {
     <EmisionPropia emision={data.emision} />
     <section className="sb-surface grid content-start gap-2 p-5">
       <h2 className="sb-panel-heading"><Radio />Cómo suena</h2>
-      <p className="text-sm text-muted-foreground">El bloque publicado que está al aire abre la emisión y luego sigue el resto del catálogo autorizado, en bucle. La voz de DJ Astroturista presenta al sintonizar y las pistas se encadenan desde la caché del navegador, sin silencios entre una y otra.</p>
+      <p className="text-sm text-muted-foreground">El endpoint propio prioriza los archivos del bloque programado y luego recorre el resto del catálogo autorizado por sesión. Esta ruta no inserta locuciones entre pistas ni demuestra una señal central continua.</p>
       <p className="text-sm text-muted-foreground">Para sumar material, impórtalo en Archivos y publícalo en la parrilla desde Programas. Lo que no esté autorizado y en catálogo nunca entra a la señal.</p>
     </section>
   </div>;
