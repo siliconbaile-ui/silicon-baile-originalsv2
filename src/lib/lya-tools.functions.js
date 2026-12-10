@@ -1,0 +1,26 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { requireUser } from '@/lib/auth-middleware';
+import { assertAdmin } from '@/lib/admin.server';
+import { LYA_OPERACIONES, LYA_TOOL } from '@/lib/lya-tools';
+import { buscarWebLya, calcularLya, comunicacionesLya } from '@/lib/lya-tools.server';
+
+const numero = z.number().finite().min(-1e15).max(1e15);
+const peticion = z.discriminatedUnion('nombre', [
+  z.object({ nombre: z.literal(LYA_TOOL.web), parametros: z.object({ consulta: z.string().trim().min(3).max(140) }) }),
+  z.object({ nombre: z.literal(LYA_TOOL.datos), parametros: z.object({ dias: z.number().int().min(1).max(365) }) }),
+  z.object({ nombre: z.literal(LYA_TOOL.numeros), parametros: z.object({ operacion: z.enum(LYA_OPERACIONES), a: numero, b: numero }) }),
+]);
+
+export const ejecutarHerramientaLya = createServerFn({ method: 'POST' }).middleware([requireUser])
+  .validator(peticion)
+  .handler(async ({ context, data }) => {
+    assertAdmin(context);
+    try {
+      if (data.nombre === LYA_TOOL.web) return await buscarWebLya(data.parametros.consulta);
+      if (data.nombre === LYA_TOOL.numeros) return calcularLya(data.parametros);
+      return await comunicacionesLya(context.getBase44().asServiceRole.entities, context.user.id, data.parametros.dias);
+    } catch {
+      return { ok: false, mensaje: 'La fuente no respondió. Intenta nuevamente.' };
+    }
+  });
