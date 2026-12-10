@@ -15,7 +15,7 @@ export default function ClubTurnControls() {
   });
   if (room.isPending) return <p className="sb-note" role="status">Cargando la cola de turnos…</p>;
   if (room.isError) return <p className="text-sm text-destructive" role="alert">No pudimos consultar la mesa.</p>;
-  if (room.data.moderador) return <p className="sb-note">Estás en modo moderación. Los turnos de participantes se gestionan en “Cola de invitados”.</p>;
+  if (room.data.moderador) return null;
   const turno = room.data.turnos.find(item => item.id === room.data.miTurno);
   return <div className="grid gap-2">
     {!turno && <button type="button" className="sb-primary" disabled={mutation.isPending} onClick={() => mutation.mutate({})}>{mutation.isPending ? <Loader2 className="animate-spin" /> : <Hand />}Solicitar turno de texto</button>}

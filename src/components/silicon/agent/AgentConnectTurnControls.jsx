@@ -15,11 +15,11 @@ export default function AgentConnectTurnControls() {
     mutationFn: ({ id }) => id ? retirar({ data: { id } }) : solicitar(),
     onSuccess: () => cache.invalidateQueries({ queryKey: ['agent-connect-room'] }),
   });
-  if (!user) return <p className="sb-note">Inicia sesión y publica tu ficha de Startup Passport para solicitar un turno moderado.</p>;
+  if (!user) return null;
   if (room.isPending) return <p className="sb-note" role="status">Consultando tu acceso a Agent Connect…</p>;
   if (room.isError) return <p className="text-sm text-destructive" role="alert">No pudimos consultar la cola de Agent Connect.</p>;
-  if (room.data.moderador) return <p className="sb-note">Tu cuenta administra la cola; los turnos se gestionan en “Cola de invitados”.</p>;
-  if (room.data.elegibilidad !== 'aprobado') return <p className="sb-note">Para participar, tu Startup Passport debe tener una ficha aprobada y vigente en el directorio. La aprobación no verifica identidad legal.</p>;
+  if (room.data.moderador) return <span className="sb-room-access"><Hand aria-hidden="true" />Acceso de moderación</span>;
+  if (room.data.elegibilidad !== 'aprobado') return null;
   const turno = room.data.turnos.find(item => item.id === room.data.miTurno);
   return <div className="grid gap-2">
     {!turno && <button type="button" className="sb-primary" disabled={mutation.isPending} onClick={() => mutation.mutate({})}>{mutation.isPending ? <Loader2 className="animate-spin" /> : <Hand />}Solicitar turno de texto</button>}

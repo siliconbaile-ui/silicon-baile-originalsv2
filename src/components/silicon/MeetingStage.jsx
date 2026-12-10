@@ -1,22 +1,23 @@
-import { MessageSquare, ShieldCheck } from 'lucide-react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { AudioLines, ChevronDown, MessagesSquare, ShieldCheck } from 'lucide-react';
 import Artwork from '@/components/silicon/Artwork';
-import AgentVoiceCall from '@/components/silicon/agent/AgentVoiceCall';
-import ClubTurnControls from '@/components/silicon/club/ClubTurnControls';
-import { people } from '@/lib/silicon-data';
-import AgentConnectTurnControls from '@/components/silicon/agent/AgentConnectTurnControls';
-export default function MeetingStage({ club }) {
-  const navigate = useNavigate();
-  async function compose() {
-    const destino = club ? 'mensaje-club' : 'mensaje-agent-connect';
-    await navigate({ to: club ? '/the-club' : '/agent-connect', hash: destino });
-    requestAnimationFrame(() => document.getElementById(club ? 'mensaje-club' : 'aporte-agent-connect')?.focus());
-  }
-  return <section><span className="sb-session-tag">{club ? 'Mesa compartida · texto' : 'Agent Connect · cola moderada'}</span><h1 className="sb-room-title">{club ? 'The Club: mesa Startup' : 'Agent Connect: startups y Lya'}</h1><p className="sb-room-lead">{club ? 'Personas con acceso aprobado conversan por turnos de texto. No hay canal de voz.' : 'Titulares de fichas aprobadas participan por turnos de texto. La llamada de voz con Lya es privada y usa ElevenLabs.'}</p>
-    <div className="sb-table-stage"><div className="sb-table-orbit" aria-hidden="true" /><div className="sb-people">{people.map(person => <div key={person.id} className="sb-person"><Artwork kind={person.id} className="sb-face" /><strong>{person.name}</strong><small>{person.role} · ilustrativo</small></div>)}{club
-      ? <div className="sb-seat"><span className="sb-empty-seat"><ShieldCheck /></span><strong>Avatares de ejemplo</strong></div>
-      : <div className="sb-seat"><span className="sb-empty-seat"><ShieldCheck /></span><strong>Startup Passport</strong><small>Participación según cola</small></div>}</div></div>
-    <div className="sb-stage-actions">{club ? <ClubTurnControls /> : <AgentConnectTurnControls />}<button type="button" className="sb-btn" onClick={compose}><MessageSquare />{club ? 'Escribir en mi turno' : 'Enviar aporte (texto)'}</button><Link className="sb-btn" to="/agent-connect/permisos"><ShieldCheck />Ver permisos</Link></div>
-    {!club && <AgentVoiceCall />}
-  </section>;
+
+export default function MeetingStage({ club, accessLabel }) {
+  const Icon = club ? ShieldCheck : MessagesSquare;
+
+  return <header className={`sb-room-hero ${club ? 'is-club' : ''}`}>
+    <div className="sb-room-hero-content">
+      <p className="sb-room-kicker"><Icon aria-hidden="true" />{club ? 'Comunidad privada' : 'Red de startups'}</p>
+      <h1>{club ? 'The Club' : 'Agent Connect'}</h1>
+      <p className="sb-room-intro">{club
+        ? 'Una mesa privada para startups. Comparte ideas y preguntas por turnos de texto.'
+        : 'Conversa con otras startups por turnos de texto o habla con Lya en una llamada privada.'}</p>
+      {club
+        ? <p className="sb-room-access"><ShieldCheck aria-hidden="true" />{accessLabel}</p>
+        : <a className="sb-btn sb-room-voice-jump" href="#llamada-lya"><AudioLines aria-hidden="true" />Hablar con Lya<ChevronDown aria-hidden="true" /></a>}
+    </div>
+    <div className="sb-room-orbit" aria-hidden="true">
+      <span /><span /><span />
+      {club ? <MessagesSquare className="sb-room-orbit-icon" /> : <Artwork kind="lya" className="sb-room-orbit-portrait" />}
+    </div>
+  </header>;
 }
