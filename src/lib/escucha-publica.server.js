@@ -2,9 +2,9 @@ const ID = /^[A-Za-z0-9_-]{6,64}$/;
 const NO_CACHE = { 'cache-control': 'private, no-store' };
 
 function errorPublico(status) {
-  const retryable = status === 503;
+  const retryable = status === 503 || status === 429;
   return Response.json({
-    code: retryable ? 'UNAVAILABLE' : 'NOT_FOUND',
+    code: status === 429 ? 'RATE_LIMITED' : retryable ? 'UNAVAILABLE' : 'NOT_FOUND',
     message: retryable ? 'Reintenta en unos momentos.' : 'No disponible.',
     correlationId: crypto.randomUUID(),
     retryable,
@@ -43,6 +43,42 @@ export function tieneFichaPublica(cap, a) {
     && Number.isSafeInteger(a.tamano_bytes) && a.tamano_bytes > 0 && Number.isFinite(a.duracion_seg)
     && Math.round(a.duracion_seg * 1000) > 0 && /^[a-f0-9]{64}$/.test(a.sha256)
     && Number.isSafeInteger(cap.version) && cap.version > 0 && Number.isFinite(Date.parse(cap.publicado_en));
+}
+
+// Scan a bounded number of batches. Advance past ineligible rows even when the public page is short.
+export async function paginaEpisodios(e, { cursor = null, limit = 25 } = {}) {
+  const items = [];
+  for (let batch = 0; batch < 5; batch += 1) {
+    const filtro = { estado: 'publicado', ...(cursor && { id: { $lt: cursor } }) };
+    const caps = await e.CapituloPodcast.filter(filtro, '-id', 101, 0,
+      ['id', 'titulo', 'estado', 'archivo_id', 'version', 'publicado_en']);
+    const lote = caps.slice(0, 100);
+    const ids = [...new Set(lote.map(c => c.archivo_id).filter(Boolean))];
+    const archivos = ids.length
+      ? await e.ArchivoAudio.filter({ id: { $in: ids }, derechos: 'autorizado' }, null, ids.length, 0,
+        ['id', 'derechos', 'mime', 'tamano_bytes', 'duracion_seg', 'sha256'])
+      : [];
+    const porId = new Map(archivos.map(a => [a.id, a]));
+    for (const [index, cap] of lote.entries()) {
+      if (!tieneFichaPublica(cap, porId.get(cap.archivo_id))) continue;
+      items.push({ id: cap.id, title: cap.titulo, slug: cap.id });
+      if (items.length === limit) {
+        return { items, nextCursor: index + 1 < caps.length ? cap.id : null };
+      }
+    }
+    if (caps.length <= 100) return { items, nextCursor: null };
+    cursor = lote.at(-1).id;
+  }
+  return { items, nextCursor: cursor };
+}
+
+export async function respuestaListaEpisodios(e, params) {
+  const cursor = params.get('cursor');
+  const limit = params.get('limit') ?? '25';
+  if ((cursor !== null && !ID.test(cursor)) || !/^(?:[1-9][0-9]?|100)$/.test(limit)) return errorPublico(404);
+  try {
+    return Response.json(await paginaEpisodios(e, { cursor, limit: Number(limit) }), { headers: NO_CACHE });
+  } catch (e) { return errorPublico(e.status === 429 ? 429 : 503); }
 }
 
 export async function respuestaEpisodio(e, slug, origen) {

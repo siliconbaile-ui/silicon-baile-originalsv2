@@ -12,21 +12,34 @@ const master = { ...original, duracion_seg: frames * 1152 / 44100, tamano_bytes:
   sha256: createHash('sha256').update(audio).digest('hex') };
 
 export async function abrirFixture() {
-  const tablas = { CapituloPodcast: [publicado, borrador], ArchivoAudio: [master, privado], ProgramaRadio: [], LocutorConfig: [] };
+  const tablas = {
+    CapituloPodcast: [publicado, { ...publicado, id: 'episodio03', titulo: 'Segundo episodio de prueba' },
+      { ...publicado, id: 'episodio04', titulo: 'Episodio retirado', archivo_id: 'revocado01' }, borrador],
+    ArchivoAudio: [master, privado, { ...master, id: 'revocado01', derechos: 'denegado' }],
+    ProgramaRadio: [], LocutorConfig: [],
+  };
+  const pruebas = { ...tablas, CapituloPodcast: [], ArchivoAudio: [] };
   const inesperadas = [];
   let origin;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, origin);
     const json = (status, data) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
     const match = /^\/api\/apps\/[^/]+\/entities\/([^/]+)(?:\/([^/]+))?$/.exec(url.pathname);
-    if (req.method === 'GET' && match && tablas[match[1]]) {
-      const filas = tablas[match[1]];
+    const entorno = req.headers['x-data-env'] === 'dev' ? pruebas : tablas;
+    if (req.method === 'GET' && match && entorno[match[1]]) {
+      const filas = entorno[match[1]];
       if (match[2]) {
         const row = filas.find(f => f.id === match[2]);
         return json(row ? 200 : 404, row || {});
       }
       const filtro = JSON.parse(url.searchParams.get('q') || '{}');
-      return json(200, filas.filter(f => Object.entries(filtro).every(([k,v]) => v?.$in ? v.$in.includes(f[k]) : f[k] === v)));
+      const coinciden = filas.filter(f => Object.entries(filtro).every(([key, value]) => {
+        if (value?.$in) return value.$in.includes(f[key]);
+        if (value?.$lt) return f[key] < value.$lt;
+        return f[key] === value;
+      }));
+      if (url.searchParams.get('sort') === '-id') coinciden.sort((a,b) => b.id.localeCompare(a.id));
+      return json(200, coinciden.slice(0, Number(url.searchParams.get('limit') || coinciden.length)));
     }
     if (req.method === 'POST' && url.pathname.endsWith('/Core/CreateFileSignedUrl')) {
       const body = [];
@@ -47,5 +60,5 @@ export async function abrirFixture() {
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   origin = 'http://127.0.0.1:' + server.address().port;
-  return { origin, inesperadas, close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }) };
+  return { origin, inesperadas, prepararCatalogoDev: () => { pruebas.ArchivoAudio = [{ ...master, id: 'desarrollo01', titulo: 'Tonos de prueba', en_catalogo: true }]; }, close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }) };
 }

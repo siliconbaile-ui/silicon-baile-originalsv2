@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
 import { getRequest } from '@tanstack/react-start/server';
-import { respuestaEpisodio, tieneFichaPublica } from '@/lib/escucha-publica.server';
+import { paginaEpisodios, respuestaEpisodio, tieneFichaPublica } from '@/lib/escucha-publica.server';
 import { ahoraIso, assertAdmin } from '@/lib/admin.server';
 
 const Id = z.string().min(1).max(64);
@@ -24,6 +24,10 @@ export const leerEpisodioPublico = createServerFn({ method: 'GET' }).validator(z
   if (!res.ok) throw new Error('No se pudo cargar el episodio.');
   return res.json();
 });
+
+export const cargarPaginaEpisodios = createServerFn({ method: 'GET' })
+  .validator(z.object({ cursor: z.string().regex(/^[A-Za-z0-9_-]{6,64}$/).optional() }))
+  .handler(({ context, data }) => paginaEpisodios(context.getBase44().asServiceRole.entities, data));
 
 export const listCapitulosPublicados = createServerFn({ method: 'GET' }).handler(async ({ context }) => {
   const e = context.getBase44().asServiceRole.entities;

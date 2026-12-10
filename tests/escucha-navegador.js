@@ -15,6 +15,34 @@ test('P1 · escucha anónima en el Worker local con catálogo y borrador aislado
     assert.equal(res.status, 404, path);
     assert.ok(!(await res.text()).includes('Borrador privado'));
   }
+  const leerBiblioteca = async env => {
+    const res = await fetch(worker + '/a-la-carta', { headers: { ...headers, 'X-Data-Env': env } });
+    assert.equal(res.status, 200);
+    return res.text();
+  };
+  const vacio = await leerBiblioteca('dev');
+  assert.ok(vacio.includes('Este catálogo de prueba está vacío.'), 'Estado vacío específico del entorno de prueba');
+  assert.ok(!vacio.includes('Primer episodio de prueba'), 'Los episodios de producción quedan fuera de dev');
+  fixture.prepararCatalogoDev();
+  const poblado = await leerBiblioteca('dev');
+  assert.ok(poblado.includes('Catálogo de prueba') && poblado.includes('Tonos de prueba'));
+  assert.ok(!poblado.includes('Este catálogo de prueba está vacío.'));
+  const produccion = await leerBiblioteca('prod');
+  assert.ok(produccion.includes('Primer episodio de prueba') && !produccion.includes('Tonos de prueba'));
+  assert.ok(!produccion.includes('Catálogo de prueba'));
+  const rutaPrueba = worker + '/api/audio/desarrollo01';
+  assert.equal((await fetch(rutaPrueba, { headers })).status, 404);
+  const enDev = await fetch(rutaPrueba, { headers: { ...headers, 'X-Data-Env': 'dev', range: 'bytes=0-2' } });
+  assert.equal(enDev.status, 206);
+  assert.deepEqual([...new Uint8Array(await enDev.arrayBuffer())], [255, 251, 144]);
+  const consultar = url => fetch(worker + '/api/public/episodes' + url, { headers });
+  const p1 = await (await consultar('?limit=1')).json();
+  assert.deepEqual(p1, { items: [{ id: 'episodio03', slug: 'episodio03', title: 'Segundo episodio de prueba' }], nextCursor: 'episodio03' });
+  const p2 = await (await consultar('?limit=1&cursor=' + p1.nextCursor)).json();
+  assert.deepEqual(p2, { items: [{ id: 'episodio01', slug: 'episodio01', title: 'Primer episodio de prueba' }], nextCursor: null });
+  assert.equal((await consultar('?limit=101')).status, 404);
+  assert.equal((await consultar('?cursor=')).status, 404);
+  assert.deepEqual(await (await consultar('')).json(), { items: [...p1.items, ...p2.items], nextCursor: null });
   const ep = await fetch(worker + '/api/public/episodes/episodio01', { headers }).then(r => r.json());
   const bytes = await fetch(ep.enclosureUrl, { headers: { ...headers, range: 'bytes=0-2' } });
   assert.equal(bytes.status, 206);

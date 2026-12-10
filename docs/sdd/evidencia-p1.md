@@ -15,4 +15,6 @@
 
 **Cómo reproducir.** Los comandos y el fixture están en [la historia de escucha](escucha.md). Resultado de este corte: diez pruebas de servidor, contrato y trazabilidad aprobadas, más un recorrido de navegador aprobado. El fixture sirvió material sintético en loopback. Solicitudes a proveedores de voz en esa prueba: 0.
 
+**Iteración posterior · catálogo de prueba y DST-01.** La captura se reprodujo con Datos de prueba activo. Base44 tenía cero originales autorizados en prueba y ocho en producción. Se registró una pista MP3 de tonos sintéticos de 12,04 s en prueba y se comprobó una respuesta 206 desde su archivo privado. La consulta posterior dio una muestra en prueba y cero en producción. La biblioteca identifica el modo de prueba y agrega el listado paginado de episodios. El ensayo local comprueba catálogo vacío, separación por entorno, reproducción, paginación y exclusión de borradores o derechos retirados.
+
 **Integración pendiente de aceptación.** Recuperación de datos de plataforma, recorrido con cuentas distintas en Base44, accesibilidad completa del shell y certificación de 72 horas con dos dispositivos. La aprobación editorial, la fusión y la publicación corresponden al responsable del proyecto.

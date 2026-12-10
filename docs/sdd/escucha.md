@@ -22,6 +22,14 @@ P2 requiere manifiesto aprobado, reloj y sesión independientes del navegador, c
 
 El esquema OpenAPI aplicable está en [openapi-escucha.json](openapi-escucha.json). La proyección contiene duración y tamaño medidos disponibles. El idioma desconocido usa `und`. Un capítulo antiguo sin metadatos suficientes conserva la escucha autorizada en el directorio. Para la ficha contractual necesita los datos faltantes. La escucha privada se autoriza en servidor para el titular del archivo asociado o el administrador y usa un enlace temporal.
 
+### RAD-05 · Catálogo en la vista previa de Base44
+
+Al abrir A la carta con datos de prueba, el visitante debe poder identificar el entorno y escuchar la pista de prueba cuando esté cargada. Si está vacío, debe ver el motivo y cómo acceder al catálogo real desde el selector del editor. La consulta y el audio respetan el entorno que seleccionó Base44. En producción se muestran exclusivamente sus propios registros autorizados. La estación mantiene su estado independiente.
+
+### DST-01 · Listado paginado de episodios
+
+`GET /api/public/episodes` devuelve solo ID, título y slug para cada episodio visible. Ordena por ID descendente y acepta un cursor de continuación. Cada solicitud comprueba el estado editorial, los derechos y la ficha de la versión. Un cursor sigue funcionando si se retira el episodio que lo originó. «A la carta» usa la misma consulta y enlaza las páginas de episodios. Los originales del catálogo conservan su lista y su reproducción independiente.
+
 ## Trazabilidad y pruebas
 
 [mapa.json](mapa.json) relaciona los 67 requisitos con sus pruebas y los 19 contratos objetivo. Los dos contratos anteriores tienen implementación en este corte. El caso de navegador abarca partes de QA-02, QA-04, QA-05, QA-06, QA-07 y QA-30. Las pruebas de versión y permisos cubren casos de QA-08 y QA-11. Los casos negativos de estación aportan evidencia parcial a QA-29 y QA-62. La aceptación completa conserva los criterios del paquete maestro.

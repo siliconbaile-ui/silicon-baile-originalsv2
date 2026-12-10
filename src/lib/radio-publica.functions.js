@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { getRequest } from '@tanstack/react-start/server';
 import { estadoOrbital } from '@/lib/escucha-publica.server';
 
 const CAMPOS_PROGRAMA = ['id', 'nombre', 'descripcion', 'conduccion', 'dias', 'hora_inicio', 'hora_fin', 'tono', 'modalidad'];
@@ -15,6 +16,7 @@ export const getRadioPublica = createServerFn({ method: 'GET' }).handler(async (
   return {
     programas: programas.map(p => ({ ...Object.fromEntries(CAMPOS_PROGRAMA.map(k => [k, p[k] ?? null])), archivos: (p.archivos || []).filter(id => ids.has(id)) })),
     catalogo,
+    datosDePrueba: getRequest().headers.get('X-Data-Env') === 'dev',
     locutor: Boolean(locutor?.activo && locutor.voice_id),
     senal: { ...estadoOrbital(), disponible: false },
   };
