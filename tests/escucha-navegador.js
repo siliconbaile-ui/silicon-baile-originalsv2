@@ -50,9 +50,9 @@ test('P1 · escucha anónima en el Worker local con catálogo y borrador aislado
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'overflow en ' + width);
   }
   assert.equal(await page.evaluate(() => window.solicitudesMic), 0);
-  await page.waitForFunction(() => document.querySelector('audio[hidden]')?.currentTime >= 3);
+  await page.waitForFunction(() => window.reproductorInicial?.isConnected && window.reproductorInicial.currentTime >= 3);
   await page.getByRole('contentinfo').getByRole('button', { name: 'Pausar', exact: true }).click();
-  const pausado = await page.locator('audio[hidden]').evaluate(a => a.currentTime);
+  const pausado = await page.evaluate(() => window.reproductorInicial.currentTime);
   await page.goto(worker + '/episodios/episodio01');
   await play.waitFor();
   assert.ok(await page.locator('audio[hidden]').evaluate(a => a.paused && !a.currentSrc));
