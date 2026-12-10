@@ -64,6 +64,9 @@ test('RAD-04 · el ensayo requiere el sandbox de rama y datos de prueba', () => 
   assert.ok(!esEnsayoOrbital(new Request('https://siliconbaileoriginals.base44.app', { headers })));
   assert.ok(!esEnsayoOrbital(new Request(branch, { headers: { ...headers, 'x-data-env': 'prod' } })));
   assert.ok(!esEnsayoOrbital(new Request('https://preview-sandbox--' + id + '.base44.app', { headers })));
+  const version = 'branch:' + 'a'.repeat(24);
+  assert.ok(esEnsayoOrbital(new Request('https://worker.internal', { headers }), version));
+  assert.ok(!esEnsayoOrbital(new Request('https://worker.internal', { headers: { ...headers, 'x-data-env': 'prod' } }), version));
 });
 
 test('RAD-02 · el origen avanza sin oyentes y rechaza heartbeat vencido', async t => {
