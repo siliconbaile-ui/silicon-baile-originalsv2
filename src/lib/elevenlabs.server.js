@@ -54,12 +54,12 @@ export async function usadoMes(e, producto) {
 }
 
 // Generated audio enters as an original: private file, SHA-256 fingerprint and rights state by account plan.
-export async function guardarGenerado(sr, buffer, { titulo, autoria, descripcion, nombre, tier, actor }) {
+export async function guardarGenerado(sr, buffer, { titulo, autoria, descripcion, nombre, tier, actor, duracion_seg }) {
   const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))].map(b => b.toString(16).padStart(2, '0')).join('');
   const { file_uri } = await sr.integrations.Core.UploadPrivateFile({ file: new File([buffer], nombre, { type: 'audio/mpeg' }) });
   const pagado = tier && tier !== 'free';
   return sr.entities.ArchivoAudio.create({
-    titulo, autoria, descripcion, coleccion: 'SiliconBaile Originals · ElevenLabs', file_uri, nombre_original: nombre, mime: 'audio/mpeg', tamano_bytes: buffer.byteLength, sha256,
+    titulo, autoria, descripcion, coleccion: 'SiliconBaile Originals · ElevenLabs', file_uri, nombre_original: nombre, mime: 'audio/mpeg', tamano_bytes: buffer.byteLength, sha256, duracion_seg,
     derechos: pagado ? 'autorizado' : 'sin_verificar', en_catalogo: false, importado_por: actor,
     evidencia_derechos: pagado ? `Generado con la cuenta ElevenLabs de SiliconBaile, plan ${tier}, que incluye uso comercial.` : 'Generado en plan gratuito de ElevenLabs: sin licencia comercial. Verificar antes de publicar.',
   });

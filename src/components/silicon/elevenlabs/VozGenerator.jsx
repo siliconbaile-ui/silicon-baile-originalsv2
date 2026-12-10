@@ -6,6 +6,7 @@ import { AudioLines, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { generarVozCapitulo } from '@/lib/elevenlabs.functions';
 import { MODELOS_VOZ } from '@/lib/elevenlabs-constantes';
+import ElevenLabsCredit from '@/components/silicon/elevenlabs/ElevenLabsCredit';
 
 export default function VozGenerator({ capitulo, voces, guionGuardado }) {
   const router = useRouter();
@@ -13,12 +14,18 @@ export default function VozGenerator({ capitulo, voces, guionGuardado }) {
   const [voz, setVoz] = useState(voces[0]?.id ?? '');
   const [modelo, setModelo] = useState(MODELOS_VOZ[0].id);
   const mutation = useMutation({
-    mutationFn: () => send({ data: { id: capitulo.id, voice_id: voz, voz_nombre: voces.find(v => v.id === voz)?.nombre ?? '', model_id: modelo } }),
-    onSuccess: r => { toast.success(r.autorizado ? 'Voz generada y asignada a esta versión.' : 'Voz generada. Plan gratuito: revisa sus derechos en Archivos antes de asignarla.'); router.invalidate(); },
+    mutationFn: () => send({ data: { id: capitulo.id, revision: capitulo.updated_date, voice_id: voz, voz_nombre: voces.find(v => v.id === voz)?.nombre ?? '', model_id: modelo } }),
+    onSuccess: r => {
+      if (r.asignado) toast.success('Voz validada y asignada a esta versión.');
+      else if (r.autorizado) toast.info('Voz guardada en Archivos. El capítulo cambió durante la generación.');
+      else toast.info('Voz guardada en Archivos. Revisa sus derechos antes de asignarla.');
+      router.invalidate();
+    },
   });
   if (!voces.length) return null;
   return <fieldset className="grid gap-2 rounded-lg border border-border p-3">
-    <legend className="px-1 text-sm text-primary">Voz ElevenLabs desde el guion guardado</legend>
+    <legend className="px-1 text-sm text-primary">Voz desde el guion guardado</legend>
+    <div><ElevenLabsCredit compact label="ElevenCreative" /></div>
     <div className="grid gap-3 md:grid-cols-2">
       <label className="sb-field">Voz<select value={voz} onChange={e => setVoz(e.target.value)}>{voces.map(v => <option key={v.id} value={v.id}>{v.nombre}{v.detalle ? ` · ${v.detalle}` : ''}</option>)}</select></label>
       <label className="sb-field">Modelo<select value={modelo} onChange={e => setModelo(e.target.value)}>{MODELOS_VOZ.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select></label>

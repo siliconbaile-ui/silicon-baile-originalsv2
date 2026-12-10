@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
 import { ahoraIso, assertAdmin, firma } from '@/lib/admin.server';
+import { actualizarSolicitud, contactoCompartido } from '@/lib/conexion-consentimiento';
 
 const Id = z.string().min(1).max(64);
 const PUBLICOS = ['id', 'nombre', 'pais', 'sector', 'etapa', 'actividad', 'busca', 'sitio_web'];
@@ -27,7 +28,7 @@ export const getMiRed = createServerFn({ method: 'GET' }).middleware([requireUse
   const vista = enviada => c => ({
     id: c.id, estado: c.estado, mensaje: c.mensaje || '', fecha: c.created_date, enviada,
     otra: { ficha_id: enviada ? c.para_ficha_id : c.de_ficha_id, nombre: (enviada ? c.para_nombre : c.de_nombre) || 'Startup' },
-    contacto: c.estado === 'aceptada' ? (enviada ? c.para_email : c.de_email) || '' : '',
+    contacto: contactoCompartido(c, uid),
   });
   return {
     ficha: ficha ? { id: ficha.id, nombre: ficha.nombre } : null,
@@ -57,16 +58,15 @@ export const solicitarConexion = createServerFn({ method: 'POST' }).middleware([
   });
 
 export const responderConexion = createServerFn({ method: 'POST' }).middleware([requireUser])
-  .inputValidator(z.object({ id: Id, decision: z.enum(['aceptada', 'rechazada', 'retirada']) }))
+  .inputValidator(z.object({ id: Id, decision: z.enum(['aceptada', 'rechazada', 'retirada', 'revocar']) }))
   .handler(async ({ data, context }) => {
-    const e = context.getBase44().asServiceRole.entities;
-    const c = await e.ConexionStartup.get(data.id).catch(no404);
-    const uid = context.user.id;
-    const permitido = c && c.estado === 'pendiente' && (data.decision === 'retirada' ? c.de_user_id === uid : c.para_user_id === uid);
-    if (!permitido) throw new Error('Esta solicitud ya no admite esa acción.');
-    await e.ConexionStartup.update(c.id, { estado: data.decision, respondida_en: ahoraIso(), ...(data.decision === 'aceptada' ? { para_email: context.user.email } : {}) });
-    return { id: c.id, estado: data.decision };
+    const tabla = context.getBase44().asServiceRole.entities.ConexionStartup;
+    const conexion = await tabla.get(data.id).catch(no404);
+    const siguiente = await actualizarSolicitud(tabla, conexion, context.user, data.decision, ahoraIso());
+    if (!siguiente) throw new Error('Esta solicitud ya no admite esa acción.');
+    return siguiente;
   });
+
 
 export const listRevision = createServerFn({ method: 'GET' }).middleware([requireUser]).handler(async ({ context }) => {
   if (context.user.role !== 'admin') return { forbidden: true, items: [] };

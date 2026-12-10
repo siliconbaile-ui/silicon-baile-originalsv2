@@ -10,6 +10,10 @@ export default function RealRelations({ requests }) {
   const { navigateToLogin } = useAuth();
   if (isLoadingAuth || (user && query.isPending)) return <p className="sb-note mt-3" role="status">Cargando tus conexiones…</p>;
   if (!user) return <div className="sb-empty mt-3"><p>Inicia sesión para ver tus solicitudes y conexiones reales.</p><button type="button" className="sb-small-btn mt-3" onClick={() => navigateToLogin()}><LogIn />Iniciar sesión</button></div>;
+  if (query.isError) return <div className="sb-empty mt-3" role="alert">
+    <p>No pudimos cargar tus conexiones.</p>
+    <button type="button" className="sb-small-btn mt-3" onClick={() => query.refetch()}>Reintentar</button>
+  </div>;
   const all = query.data.conexiones;
   const groups = requests
     ? [['Recibidas', all.filter(c => !c.enviada && c.estado === 'pendiente')], ['Enviadas', all.filter(c => c.enviada && c.estado === 'pendiente')]]

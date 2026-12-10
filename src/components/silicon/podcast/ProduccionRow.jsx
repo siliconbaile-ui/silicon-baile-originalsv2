@@ -12,8 +12,8 @@ export default function ProduccionRow({ capitulo: c, archivos, voces }) {
   const guardar = useServerFn(guardarProduccion);
   const publicar = useServerFn(publicarCapitulo);
   const [form, setForm] = useState({ guion: c.guion, archivo_id: c.archivo_id, notas_produccion: c.notas_produccion });
-  const editable = !['aprobado', 'publicado'].includes(c.estado);
-  const mutation = useMutation({ mutationFn: accion => (accion === 'publicar' || accion === 'retirar' ? publicar({ data: { id: c.id, publicar: accion === 'publicar' } }) : guardar({ data: { id: c.id, ...form, enviar: accion === 'enviar' } })), onSuccess: () => router.invalidate() });
+  const { editable } = c;
+  const mutation = useMutation({ mutationFn: accion => (accion === 'publicar' || accion === 'retirar' ? publicar({ data: { id: c.id, revision: c.updated_date, publicar: accion === 'publicar' } }) : guardar({ data: { id: c.id, revision: c.updated_date, ...form, enviar: accion === 'enviar' } })), onSuccess: () => router.invalidate() });
   const btn = (accion, label, primary) => <button type="button" className={primary ? 'sb-primary' : 'sb-small-btn'} disabled={mutation.isPending} onClick={() => mutation.mutate(accion)}>{mutation.isPending && mutation.variables === accion && <Loader2 className="animate-spin" />}{label}</button>;
   const field = key => ({ value: form[key], disabled: !editable, onChange: e => setForm({ ...form, [key]: e.target.value }) });
   return <article className="sb-surface grid gap-3 p-4">
@@ -26,9 +26,11 @@ export default function ProduccionRow({ capitulo: c, archivos, voces }) {
       <label className="sb-field">Nota para el titular<input maxLength={1500} {...field('notas_produccion')} /></label>
     </div>
     {mutation.error && <p className="text-sm text-destructive" role="alert">{mutation.error.message}</p>}
+    {c.estado === 'en_revision' && <p className="sb-note">El titular tiene la versión. Si solicita cambios podrás editarla de nuevo.</p>}
+    {c.estado === 'aprobado' && !editable && !c.puedePublicar && <p className="sb-note">Otra cuenta administradora debe publicar la versión aprobada.</p>}
     <div className="flex flex-wrap gap-2">
       {editable && <>{btn('guardar', 'Guardar')}{btn('enviar', 'Enviar versión al titular', true)}</>}
-      {c.estado === 'aprobado' && btn('publicar', 'Publicar en el directorio', true)}
+      {c.puedePublicar && btn('publicar', 'Publicar en el directorio', true)}
       {c.estado === 'publicado' && btn('retirar', 'Retirar publicación')}
     </div>
   </article>;

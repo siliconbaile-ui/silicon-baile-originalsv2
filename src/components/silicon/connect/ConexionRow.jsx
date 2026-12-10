@@ -14,6 +14,7 @@ export default function ConexionRow({ conexion: c, refresh }) {
     <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="sb-h3">{c.otra.nombre}</h3><span className="sb-note">{c.enviada ? 'Enviada' : 'Recibida'} el {fecha(c.fecha)}</span></div>
     {c.mensaje && <p className="text-sm leading-relaxed">«{c.mensaje}»</p>}
     {c.estado === 'aceptada' && c.contacto && <a className="sb-small-btn justify-self-start" href={`mailto:${c.contacto}`}><Mail />{c.contacto}</a>}
+    {c.estado === 'aceptada' && <div className="flex">{boton('revocar', X, 'Retirar consentimiento')}</div>}
     {c.estado === 'pendiente' && <div className="flex flex-wrap gap-2">
       {c.enviada ? boton('retirada', X, 'Retirar solicitud') : <>{boton('aceptada', Check, 'Aceptar y compartir mi correo', true)}{boton('rechazada', X, 'Rechazar')}</>}
     </div>}

@@ -1,10 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-import { abrirFixture } from './fixtures/base44-local.js';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { ensayarPodcast } from '../scripts/podcast-ensayo.js';
+import { abrirFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
 
 const worker = 'http://127.0.0.1:8796';
-test('P1 · escucha anónima en el Worker local con catálogo y borrador aislados', { timeout: 90000 }, async t => {
+test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout: 90000 }, async t => {
   const fixture = await abrirFixture();
   t.after(fixture.close);
   const headers = { 'Base44-App-Id': 'fixture-sdd-local', 'Base44-Service-Authorization': 'Bearer fixture-local', 'Base44-Api-Url': fixture.origin };
@@ -60,6 +64,24 @@ test('P1 · escucha anónima en el Worker local con catálogo y borrador aislado
     navigator.mediaDevices.getUserMedia = async () => { window.solicitudesMic++; throw new Error('Micrófono bloqueado en QA'); };
   });
   const page = await ctx.newPage();
+  await page.goto(worker + '/?pais=Chile&sector=Mar&interes=pilotos');
+  const fichas = page.getByRole('list', { name: 'Fichas aprobadas' }).getByRole('listitem');
+  await page.getByText('14 fichas aprobadas', { exact: true }).waitFor();
+  assert.equal(await fichas.count(), 12);
+  await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await page.getByText('Página 2 de 2', { exact: true }).waitFor();
+  assert.equal(await fichas.count(), 2);
+  await page.getByRole('searchbox', { name: 'Interés declarado' }).fill('inexistente');
+  await page.getByText('Ninguna ficha aprobada coincide con los filtros.').waitFor();
+  await page.getByRole('button', { name: 'Limpiar filtros' }).click();
+  await page.getByText('15 fichas aprobadas', { exact: true }).waitFor();
+  assert.equal(await page.getByText('Retirada QA', { exact: true }).count(), 0);
+  assert.equal(await page.getByText('qa-titular-privado', { exact: true }).count(), 0);
+  const marcas = page.getByRole('region', { name: 'Tecnología y programas' });
+  await marcas.scrollIntoViewIfNeeded();
+  assert.deepEqual(await marcas.getByRole('img').evaluateAll(logos => logos.map(logo => logo.alt)),
+    ['ElevenLabs Grants', 'Neo4j®', 'Base44', 'GitHub']);
+  await page.waitForFunction(() => [...document.querySelectorAll('.sb-stack-logo img')].every(logo => logo.complete && logo.naturalWidth));
   await page.goto(worker + '/a-la-carta');
   await page.getByRole('link', { name: 'Primer episodio de prueba' }).click();
   const play = page.getByRole('button', { name: 'Escuchar episodio' });
@@ -73,10 +95,30 @@ test('P1 · escucha anónima en el Worker local con catálogo y borrador aislado
   assert.ok(await page.evaluate(() => window.reproductorInicial === document.querySelector('audio[hidden]') && !window.reproductorInicial.paused));
   await page.getByRole('link', { name: 'Volver a Orbital Radio' }).click();
   await page.getByText('Fuera del aire', { exact: true }).waitFor();
-  for (const width of [390,768,1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'overflow en ' + width);
+  for (const [width, height] of [[1440, 900], [1280, 720], [1024, 600], [768, 800], [390, 844], [360, 640], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    const cabina = page.getByRole('tab', { name: 'Cabina', exact: true });
+    assert.ok(await page.evaluate(() => {
+      const doc = document.scrollingElement;
+      const panel = document.querySelector('.sb-orbital').getBoundingClientRect();
+      const player = document.querySelector('.sb-player').getBoundingClientRect();
+      return doc.scrollWidth <= innerWidth + 1 && doc.scrollHeight <= innerHeight + 1
+        && panel.bottom <= player.top + 1 && panel.height > 0;
+    }), `Orbital debe caber en ${width} × ${height}`);
+    assert.ok(await page.locator('.sb-orbital-listen').isVisible(), 'La acción de escucha sigue visible');
+    await cabina.click();
+    await page.getByRole('heading', { name: 'Prepara la mezcla' }).waitFor();
+    assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1));
+    await page.getByRole('tab', { name: 'Radio', exact: true }).click();
   }
+  const radioTab = page.getByRole('tab', { name: 'Radio', exact: true });
+  await radioTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('heading', { name: 'Originales autorizados' }).waitFor();
+  await page.getByRole('tab', { name: 'Parrilla', exact: true }).click();
+  await page.getByRole('heading', { name: 'Parrilla de hoy · hora de Chile' }).waitFor();
+  await radioTab.click();
+  await page.setViewportSize({ width: 1440, height: 900 });
   assert.equal(await page.evaluate(() => window.solicitudesMic), 0);
   await page.waitForFunction(() => window.reproductorInicial?.isConnected && window.reproductorInicial.currentTime >= 3);
   await page.getByRole('contentinfo').getByRole('button', { name: 'Pausar', exact: true }).click();
@@ -88,5 +130,116 @@ test('P1 · escucha anónima en el Worker local con catálogo y borrador aislado
   await page.waitForFunction(pos => document.querySelector('audio[hidden]')?.currentTime >= pos, Math.floor(pausado));
   assert.ok(await page.locator('audio[hidden]').evaluate(a => a.duration > 28 && a.duration < 34));
   assert.equal(await page.evaluate(() => window.solicitudesMic), 0);
+  const schedule = await fetch(worker + '/api/public/station/orbital/schedule', { headers }).then(r => r.json());
+  assert.equal(schedule.timezone, 'America/Santiago');
+  assert.equal(schedule.slots.length, 7);
+  assert.ok(schedule.slots.every(s => s.title === 'Bloque de prueba' && s.startsAt.endsWith('Z')));
+  assert.equal((await fetch(worker + '/api/radio/ensayo', { headers })).status, 404);
+  const dev = { ...headers, 'X-Data-Env': 'dev' };
+  const clientes = await Promise.all([0, 1].map(async () => {
+    const testCtx = await browser.newContext();
+    await testCtx.route('**/*', route => new URL(route.request().url()).origin === worker
+      ? route.continue({ headers: { ...route.request().headers(), ...dev } }) : route.abort());
+    const testPage = await testCtx.newPage();
+    await testPage.goto(worker + '/orbital-radio');
+    return testPage;
+  }));
+  const móvil = clientes[1];
+  await móvil.setViewportSize({ width: 390, height: 844 });
+  await móvil.getByRole('tab', { name: 'Cabina', exact: true }).click();
+  await móvil.getByRole('button', { name: 'Deck B', exact: true }).click();
+  await móvil.getByRole('heading', { name: 'Tornamesa B' }).waitFor();
+  assert.equal(await móvil.getByRole('heading', { name: 'Tornamesa A' }).isVisible(), false);
+  assert.ok(await móvil.getByRole('slider', { name: 'Crossfader' }).isVisible());
+  await móvil.setViewportSize({ width: 1440, height: 900 });
+
+  await Promise.all(clientes.map(async visitante => {
+    await visitante.getByText('Fuera del aire', { exact: true }).waitFor();
+    await visitante.getByRole('tab', { name: 'Ensayo', exact: true }).click();
+    await visitante.getByRole('heading', { name: 'Señal común de ensayo' }).waitFor();
+    await visitante.getByRole('button', { name: 'Escuchar señal de ensayo' }).click();
+    await visitante.getByText(/Principal del fixture · Segmento/).waitFor();
+  }));
+  const estados = await Promise.all(clientes.map(visitante => visitante.getByText(/· Segmento/).innerText()));
+  const secuencias = estados.map(v => Number(v.split(' ').at(-1)));
+  assert.ok(Math.abs(secuencias[0] - secuencias[1]) <= 1, estados.join(' / '));
+  await clientes[0].getByRole('button', { name: 'Verificar señal' }).click();
+  const control = clientes[0];
+  await control.getByText(/Sonda conforme · audio editorial/).waitFor();
+  await Promise.all(clientes.map(visitante => visitante.getByRole('button', { name: 'Detener ensayo' }).click()));
+  const fallo = control.getByLabel('Ejercicio local de contingencia');
+  await fallo.selectOption('primary');
+  await control.getByRole('button', { name: 'Escuchar señal de ensayo' }).click();
+  await control.getByText(/Reserva autorizada · Segmento/).waitFor();
+  await control.getByRole('button', { name: 'Verificar señal' }).click();
+  await control.getByText(/Sonda conforme · reserva/).waitFor();
+  await fallo.selectOption('all');
+  await control.getByRole('button', { name: 'Verificar señal' }).click();
+  await control.getByText(/Ensayo suspendido/).waitFor();
+  await fallo.selectOption('');
+  await control.getByRole('button', { name: 'Verificar señal' }).click();
+  await control.getByText(/Sonda conforme · audio editorial/).waitFor();
+  await control.getByText('Registro de 72 horas', { exact: true }).click();
+  await control.getByRole('button', { name: 'Iniciar registro 72 h' }).click();
+  await control.getByText('Registro activo en este equipo').waitFor();
+  await control.getByRole('tab', { name: 'Radio', exact: true }).click();
+  await control.getByRole('tab', { name: 'Ensayo', exact: true }).click();
+  await control.getByText('Registro activo en este equipo').waitFor();
+  await control.getByRole('button', { name: 'Detener registro' }).click();
+
+  const [emisor, receptor] = await Promise.all(['emisor', 'receptor'].map(async identidad => {
+    const sesion = await browser.newContext();
+    await sesion.addInitScript(token => localStorage.setItem('base44_access_token', token), 'qa-local-' + identidad);
+    await sesion.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== worker) return route.abort();
+      if (url.pathname.endsWith('/entities/User/me')) return route.fulfill({ json: cuentasStartupFixture[identidad] });
+      return route.continue({ headers: { ...route.request().headers(), ...headers } });
+    });
+    return sesion.newPage();
+  }));
+  await emisor.goto(worker + '/?pais=México');
+  await emisor.getByRole('list', { name: 'Fichas aprobadas' }).getByRole('button', { name: 'Solicitar conexión' }).click();
+  const enviar = emisor.getByRole('button', { name: 'Enviar solicitud', exact: true });
+  await enviar.waitFor();
+  assert.equal(await enviar.isDisabled(), true);
+  await emisor.getByRole('checkbox', { name: /ambas partes verán el correo/ }).check();
+  await enviar.click();
+  await emisor.getByRole('link', { name: 'Solicitud pendiente' }).waitFor();
+
+  await receptor.goto(worker + '/solicitudes');
+  const aceptar = receptor.getByRole('button', { name: 'Aceptar y compartir mi correo' });
+  await aceptar.waitFor();
+  assert.equal(await receptor.getByText(cuentasStartupFixture.emisor.email, { exact: true }).count(), 0);
+  await aceptar.click();
+  await receptor.getByText('No tienes solicitudes pendientes.').waitFor();
+  await Promise.all([emisor, receptor].map(p => p.goto(worker + '/mis-conexiones')));
+  await emisor.getByRole('link', { name: cuentasStartupFixture.receptor.email, exact: true }).waitFor();
+  await receptor.getByRole('link', { name: cuentasStartupFixture.emisor.email, exact: true }).waitFor();
+  await receptor.getByRole('button', { name: 'Retirar consentimiento' }).click();
+  await receptor.getByText('Aún no tienes conexiones aceptadas.').waitFor();
+  await emisor.reload();
+  await emisor.getByText('Aún no tienes conexiones aceptadas.').waitFor();
+  assert.equal(await emisor.getByRole('link', { name: cuentasStartupFixture.receptor.email, exact: true }).count(), 0);
+  if (process.env.PODCAST_FFMPEG) {
+    const raiz = resolve(tmpdir());
+    const carpeta = await mkdtemp(join(raiz, 'sb-playout-p4-'));
+    t.after(async () => {
+      assert.equal(dirname(resolve(carpeta)), raiz);
+      await rm(carpeta, { recursive: true });
+    });
+    const pauta = JSON.parse(await readFile(new URL('./fixtures/podcast-ensayo.json', import.meta.url), 'utf8'));
+    const entrega = await ensayarPodcast(pauta, carpeta, { binario: process.env.PODCAST_FFMPEG });
+    fixture.incorporarEnsayoPodcast(await readFile(join(entrega.trabajo, entrega.master.archivo)), entrega.master);
+    const titular = await fetch(worker + '/api/public/episodes/episodioensayo', { headers }).then(r => r.json());
+    assert.equal(titular.durationMs, entrega.master.duracionMs);
+    assert.ok(titular.versionId.endsWith(entrega.master.sha256));
+    await page.goto(worker + '/episodios/episodioensayo');
+    await page.getByRole('button', { name: 'Escuchar episodio' }).click();
+    await page.waitForFunction(duracion => {
+      const audio = document.querySelector('audio[hidden]');
+      return audio?.currentTime > 0 && Math.abs(audio.duration * 1000 - duracion) < 100;
+    }, entrega.master.duracionMs);
+  }
   assert.deepEqual(fixture.inesperadas, []);
 });

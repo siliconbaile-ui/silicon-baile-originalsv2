@@ -30,6 +30,8 @@ export const passportTabs = [['Resumen', '/'], ['Capítulo', '/startup-connect/c
 export const roomTabs = [['Conversación', '/agent-connect'], ['Permisos', '/agent-connect/permisos'], ['Cola de invitados', '/agent-connect/cola'], ['Sesiones próximas', '/agent-connect/sesiones']];
 export const headFor = (title) => () => ({ meta: [{ title: `${title} | SiliconBaile Originals` }, { name: 'description', content: 'Prototipo de SiliconBaile Originals. Radio, startups y comunidad con datos de ejemplo.' }] });
 export function networkSearch(input) {
-  return Object.fromEntries(['empresa', 'pais', 'sector', 'etapa', 'q'].filter(key => typeof input[key] === 'string' && input[key].trim()).map(key => [key, input[key].slice(0, 100)]));
+  const filtros = Object.fromEntries(['empresa', 'pais', 'sector', 'etapa', 'interes', 'q'].filter(key => typeof input[key] === 'string' && input[key].trim()).map(key => [key, input[key].slice(0, 100)]));
+  if (/^[1-9]\d{0,2}$/.test(String(input.pagina))) filtros.pagina = Number(input.pagina);
+  return filtros;
 }
 export const offline = { title: 'La estación está preparando su primera emisión', description: 'Orbital Radio emite en continuo desde la cabina en cuanto haya originales autorizados en el catálogo.', items: ['Sin originales autorizados en el catálogo todavía.', 'La señal externa para varios oyentes es opcional.'] };

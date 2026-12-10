@@ -5,7 +5,7 @@ import { ahoraChile } from '@/lib/radio-constantes';
 export default function useChileNow() {
   const [now, setNow] = useState(null);
   useEffect(() => {
-    const tick = () => setNow(ahoraChile());
+    const tick = () => { const instante = Date.now(); setNow({ ...ahoraChile(new Date(instante)), instante }); };
     tick();
     const timer = setInterval(tick, 30000);
     return () => clearInterval(timer);

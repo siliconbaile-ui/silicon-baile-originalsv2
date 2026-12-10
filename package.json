@@ -9,7 +9,11 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
-    "test:sdd": "node --test tests/escucha-publica.test.js tests/mandato-sdd.test.js",
+    "test:sdd": "node --test tests/escucha-publica.test.js tests/mandato-sdd.test.js tests/orbital-p2.test.js tests/orbital-editorial.test.js tests/startup-connect-p3.test.js tests/podcast-p4.test.js tests/podcast-ensayo.test.js",
+    "podcast:ensayo": "node scripts/podcast-ensayo.js",
+    "orbital:origen": "node scripts/orbital-origen.js",
+    "orbital:comparar": "node scripts/orbital-comparar.js",
+    "orbital:sonda": "node scripts/orbital-probar.js",
     "test:sdd:browser": "node --test tests/escucha-navegador.js",
     "preview:sdd": "wrangler dev --local --config dist/server/wrangler.json --ip 127.0.0.1 --port 8796 --inspector-port 0"
   },

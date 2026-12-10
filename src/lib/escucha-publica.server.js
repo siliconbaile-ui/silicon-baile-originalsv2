@@ -1,3 +1,5 @@
+import { esMasterPodcast } from './podcast-master.js';
+
 const ID = /^[A-Za-z0-9_-]{6,64}$/;
 const NO_CACHE = { 'cache-control': 'private, no-store' };
 
@@ -39,9 +41,7 @@ export async function archivoParaRevision(e, usuario, id) {
 const versionDe = (cap, a) => String(cap.version) + '-' + a.sha256;
 
 export function tieneFichaPublica(cap, a) {
-  return cap?.estado === 'publicado' && a?.derechos === 'autorizado' && a.mime === 'audio/mpeg'
-    && Number.isSafeInteger(a.tamano_bytes) && a.tamano_bytes > 0 && Number.isFinite(a.duracion_seg)
-    && Math.round(a.duracion_seg * 1000) > 0 && /^[a-f0-9]{64}$/.test(a.sha256)
+  return cap?.estado === 'publicado' && esMasterPodcast(a)
     && Number.isSafeInteger(cap.version) && cap.version > 0 && Number.isFinite(Date.parse(cap.publicado_en));
 }
 

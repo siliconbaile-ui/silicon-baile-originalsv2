@@ -61,3 +61,38 @@
 .sb-el-lockup .sb-el-mark{height:clamp(16px,1.2vw,21px)}
 .sb-el-strip .sb-el-mark{height:clamp(14px,1.05vw,18px)}
 @media(max-width:640px){.sb-el-grid{grid-template-columns:minmax(0,1fr)}.sb-el-plats{margin-left:0}.sb-el-band-head{align-items:flex-start}}
+.sb-stack-footer {
+  margin-block-start: clamp(2rem, 5vw, 4.25rem);
+  border-top: 1px solid hsl(var(--border));
+  padding-block: 1.2rem .5rem;
+}
+.sb-stack-marcas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .5rem;
+  margin-block: .75rem;
+}
+.sb-stack-marca {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: .15rem;
+  padding: .5rem;
+  border-radius: .5rem;
+}
+.sb-stack-marca:hover { background: hsl(var(--card)); }
+.sb-stack-logo {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 58px;
+}
+.sb-stack-logo img {
+  width: min(100%, 154px);
+  height: 24px;
+  object-fit: contain;
+}
+.sb-stack-atribucion { font-size: .75rem; }
+@media (max-width: 640px) {
+  .sb-stack-marcas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

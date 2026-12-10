@@ -1,30 +1,108 @@
+import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Radio, TvMinimal } from 'lucide-react';
+import { AudioLines, CalendarDays, Disc3, LibraryBig, Pause, Play, Radio, TvMinimal } from 'lucide-react';
 import { useAudio } from '@/lib/audio-engine';
 import VinylScene from '@/components/silicon/VinylScene';
 import RadioPrograms from '@/components/silicon/RadioPrograms';
 import RadioSidebar from '@/components/silicon/RadioSidebar';
 import ProgramSchedule from '@/components/silicon/ProgramSchedule';
-import Transport from '@/components/silicon/Transport';
-import ElevenLabsStrip from '@/components/silicon/elevenlabs/ElevenLabsStrip';
+import StackFooter from '@/components/silicon/StackFooter';
+import TrackQueue from '@/components/silicon/TrackQueue';
+import EnsayoOrbital from '@/components/silicon/radio/EnsayoOrbital';
 import DjBooth from '@/components/silicon/DjBooth';
 import { ahoraChile, programaEn } from '@/lib/radio-constantes';
 
+const modos = [
+  { id: 'radio', label: 'Radio', Icon: Radio },
+  { id: 'originales', label: 'Originales', Icon: LibraryBig },
+  { id: 'parrilla', label: 'Parrilla', Icon: CalendarDays },
+  { id: 'cabina', label: 'Cabina', Icon: Disc3 },
+];
+const ensayo = { id: 'ensayo', label: 'Ensayo', Icon: AudioLines };
+
 export default function RadioStation({ data }) {
+  const [panel, setPanel] = useState('radio');
   const { escucharSenal, current, status, toggle } = useAudio();
   const programaActual = programaEn(data.programas, ahoraChile().minuto);
-  const escuchaActiva = !!current && ['playing', 'loading', 'buffering', 'paused'].includes(status);
-  const estado = status === 'paused' && current ? 'En pausa en este dispositivo'
-    : status === 'playing' && current ? `Reproduciendo ${current.kind === 'senal' ? 'la señal' : 'un original'} en este dispositivo`
-      : ['loading', 'buffering'].includes(status) && current ? 'Conectando con el audio…'
-        : status === 'error' && current ? 'No se pudo reproducir el audio'
-          : data.catalogo.length ? 'Fuera del aire · catálogo autorizado disponible'
-            : 'Fuera del aire · sin material autorizado';
-  return <section><header className="sb-radio-top"><div><h1 className="sb-h1">Orbital Radio</h1><p className="sb-lead">La estación latinoamericana de startups, tecnología y música.</p></div><span className="sb-status-off"><i className="sb-dot" aria-hidden="true" />{estado}</span></header>
-    <div className="sb-radio-grid"><div className="min-w-0"><VinylScene large /><RadioPrograms programas={data.programas} /></div><RadioSidebar data={data} /></div>
-    <div className="mt-6"><DjBooth catalogo={data.catalogo} programaActual={programaActual} /></div>
-    <div className="sb-radio-actions"><Transport station /><div className="sb-radio-buttons"><button type="button" className="sb-primary" disabled={!escuchaActiva && !data.senal.disponible && !data.catalogo.length} onClick={() => (escuchaActiva ? toggle() : escucharSenal(data.senal))}><Radio />{status === 'paused' && current ? 'Reanudar escucha' : escuchaActiva ? 'Pausar escucha' : 'Escuchar catálogo autorizado'}</button><Link to="/a-la-carta" className="sb-btn"><TvMinimal />A la carta (podcasts)</Link></div></div>
-    <ProgramSchedule programas={data.programas} />
-    <ElevenLabsStrip texto="La locución, la música y la voz de los agentes de Orbital Radio se generan con ElevenLabs." />
+  const opciones = data.ensayoOrbital ? [...modos, ensayo] : modos;
+  const activo = opciones.some(modo => modo.id === panel) ? panel : 'radio';
+  const ocupado = ['playing', 'loading', 'buffering'].includes(status);
+  const escuchaActiva = !!current && (ocupado || status === 'paused');
+  const emision = data.senal.state === 'live' && data.senal.disponible;
+  const tituloBoton = escuchaActiva ? (ocupado ? 'Pausar escucha' : 'Reanudar escucha')
+    : emision ? 'Escuchar señal' : 'Escuchar originales';
+  const accion = () => escuchaActiva ? toggle() : escucharSenal(data.senal);
+
+  useEffect(() => {
+    const abrirCabina = () => { if (window.location.hash === '#cabina-dj') setPanel('cabina'); };
+    abrirCabina();
+    window.addEventListener('hashchange', abrirCabina);
+    return () => window.removeEventListener('hashchange', abrirCabina);
+  }, []);
+
+  function navegar(event) {
+    const indice = opciones.findIndex(modo => modo.id === activo);
+    const posiciones = {
+      ArrowLeft: (indice + opciones.length - 1) % opciones.length,
+      ArrowRight: (indice + 1) % opciones.length,
+      Home: 0,
+      End: opciones.length - 1,
+    };
+    const siguiente = posiciones[event.key];
+    if (siguiente === undefined) return;
+    event.preventDefault();
+    setPanel(opciones[siguiente].id);
+    event.currentTarget.querySelectorAll('[role="tab"]')[siguiente]?.focus();
+  }
+
+  return <section className="sb-orbital" data-panel={activo} aria-labelledby="orbital-titulo">
+    <header className="sb-orbital-head">
+      <h1 id="orbital-titulo" className="sb-h1">Orbital Radio</h1>
+      <div className="sb-orbital-status">
+        <span className="sb-orbital-broadcast" data-live={emision}><i className="sb-dot" aria-hidden="true" />{emision ? 'Señal común' : 'Fuera del aire'}</span>
+        {!emision && data.catalogo.length > 0 && <span className="sb-orbital-catalog">Catálogo autorizado</span>}
+      </div>
+    </header>
+
+    <div className="sb-orbital-layout">
+      <div className="sb-orbital-stage" aria-label="Portada de Orbital Radio">
+        <div className="sb-orbital-cover" data-playing={status === 'playing'}>
+          <VinylScene large />
+          <div className="sb-orbital-cover-actions">
+            <button type="button" className="sb-orbital-listen sb-primary"
+              disabled={!escuchaActiva && !data.senal.disponible && !data.catalogo.length} onClick={accion}>
+              {ocupado && escuchaActiva ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}{tituloBoton}
+            </button>
+            <Link to="/a-la-carta" className="sb-orbital-on-demand sb-btn"><TvMinimal aria-hidden="true" />A la carta</Link>
+          </div>
+        </div>
+        <RadioPrograms programas={data.programas} slots={data.slots} />
+      </div>
+
+      <div className="sb-orbital-tabs" role="tablist" aria-label="Modos de Orbital Radio" onKeyDown={navegar}>
+        {opciones.map(({ id, label, Icon }) => <button key={id} type="button" id={'orbital-tab-' + id} role="tab"
+          aria-selected={id === activo} aria-controls={'orbital-panel-' + id}
+          tabIndex={id === activo ? 0 : -1} onClick={() => setPanel(id)}>
+          <Icon aria-hidden="true" /><span>{label}</span>
+        </button>)}
+      </div>
+
+      <div className="sb-orbital-panels">
+        {opciones.map(({ id }) => <section key={id} id={'orbital-panel-' + id} role="tabpanel"
+          className="sb-orbital-panel" tabIndex={id === 'radio' ? undefined : 0}
+          aria-labelledby={'orbital-tab-' + id} hidden={activo !== id}>
+          {id === 'radio' && <RadioSidebar data={data} abrirOriginales={() => { setPanel('originales'); document.getElementById('orbital-tab-originales')?.focus(); }} />}
+          {id === 'originales' && <div className="sb-orbital-library">
+            <h2 className="sb-h3">Originales autorizados</h2>
+            <TrackQueue catalogo={data.catalogo} />
+          </div>}
+          {id === 'parrilla' && <ProgramSchedule programas={data.programas} slots={data.slots} />}
+          {id === 'cabina' && <DjBooth catalogo={data.catalogo} programaActual={programaActual} />}
+          {id === 'ensayo' && <EnsayoOrbital />}
+        </section>)}
+      </div>
+
+      <StackFooter compact />
+    </div>
   </section>;
 }

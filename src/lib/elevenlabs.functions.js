@@ -6,6 +6,9 @@ import { diaSantiago } from '@/lib/fechas';
 import { MODELO_MUSICA, MODELOS_VOZ, TOPE_CARACTERES_MES, TOPE_MUSICA_SEG_MES, TOPE_TRANSCRIPCION_SEG_MES, TOPE_AGENTE_SEG_MES } from '@/lib/elevenlabs-constantes';
 import { claveElevenLabs, cuentaElevenLabs, guardarGenerado, musicaElevenLabs, usadoMes, vocesElevenLabs, vozElevenLabs } from '@/lib/elevenlabs.server';
 
+import { aplicarRevisionPodcast, editaPodcast } from '@/lib/podcast-editorial';
+import { medirMp3 } from '@/lib/podcast-master';
+
 const mesActual = () => diaSantiago().slice(0, 7);
 const textoHablado = md => md.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[#*_>`~|]/g, '').replace(/\n{3,}/g, '\n\n').trim();
 
@@ -25,27 +28,36 @@ export const estadoElevenLabs = createServerFn({ method: 'GET' }).middleware([re
 });
 
 export const generarVozCapitulo = createServerFn({ method: 'POST' }).middleware([requireUser])
-  .inputValidator(z.object({ id: z.string().min(1).max(64), voice_id: z.string().min(1).max(64), voz_nombre: z.string().max(120), model_id: z.enum(MODELOS_VOZ.map(m => m.id)) }))
+  .inputValidator(z.object({ id: z.string().min(1).max(64), revision: z.iso.datetime({ offset: true }), voice_id: z.string().min(1).max(64), voz_nombre: z.string().max(120), model_id: z.enum(MODELOS_VOZ.map(m => m.id)) }))
   .handler(async ({ data, context }) => {
     assertAdmin(context);
     if (!claveElevenLabs()) throw new Error('Falta la clave de ElevenLabs.');
     const sr = context.getBase44().asServiceRole;
     const c = await sr.entities.CapituloPodcast.get(data.id);
-    if (['aprobado', 'publicado'].includes(c.estado)) throw new Error('Esta versión ya fue aprobada. No se regenera.');
+    if (!editaPodcast(c) || c.updated_date !== data.revision) throw new Error('La versión cambió o está en revisión. Recarga antes de generar.');
     const texto = textoHablado(c.guion || '');
     const modelo = MODELOS_VOZ.find(m => m.id === data.model_id);
     if (texto.length < 20) throw new Error('Guarda primero un guion de al menos 20 caracteres.');
     if (texto.length > modelo.limite) throw new Error(`El guion tiene ${texto.length} caracteres; ${modelo.nombre} admite ${modelo.limite} por versión.`);
     const usado = await usadoMes(sr.entities, 'voz');
     if (usado + texto.length > TOPE_CARACTERES_MES) throw new Error(`Supera el tope mensual: quedan ${TOPE_CARACTERES_MES - usado} caracteres este mes.`);
-    const [audio, cuenta] = await Promise.all([vozElevenLabs({ texto, voiceId: data.voice_id, modelo: modelo.id }), cuentaElevenLabs()]);
+    const cuenta = await cuentaElevenLabs();
+    const audio = await vozElevenLabs({ texto, voiceId: data.voice_id, modelo: modelo.id });
     const actor = firma(context.user);
-    const archivo = await guardarGenerado(sr, audio, { titulo: `${c.titulo} · voz`, autoria: `${c.startup_nombre} · voz ${data.voz_nombre} (ElevenLabs)`, descripcion: `Voz generada desde el guion con ${modelo.id}.`, nombre: `capitulo-${c.id}-${Date.now()}.mp3`, tier: cuenta.tier, actor });
-    await Promise.all([
-      sr.entities.CapituloPodcast.update(c.id, { archivo_id: archivo.derechos === 'autorizado' ? archivo.id : c.archivo_id || '' }),
-      sr.entities.ConsumoProveedor.create({ proveedor: 'elevenlabs', producto: 'voz', modelo: modelo.id, unidades: texto.length, mes: mesActual(), referencia: c.id, archivo_id: archivo.id, detalle: `Capítulo «${c.titulo}» · voz ${data.voz_nombre}`, actor, momento: ahoraIso() }),
-    ]);
-    return { archivo_id: archivo.id, autorizado: archivo.derechos === 'autorizado' };
+    const consumo = await sr.entities.ConsumoProveedor.create({
+      proveedor: 'elevenlabs', producto: 'voz', modelo: modelo.id, unidades: texto.length, mes: mesActual(),
+      referencia: c.id, detalle: `Capítulo «${c.titulo}» · voz ${data.voz_nombre}`, actor, momento: ahoraIso(),
+    });
+    const duracion_seg = medirMp3(audio);
+    const archivo = await guardarGenerado(sr, audio, {
+      titulo: `${c.titulo} · voz`, autoria: `${c.startup_nombre} · voz ${data.voz_nombre} (ElevenLabs)`,
+      descripcion: `Voz generada desde el guion con ${modelo.id}.`, nombre: `capitulo-${c.id}-${Date.now()}.mp3`,
+      tier: cuenta.tier, actor, duracion_seg,
+    });
+    await sr.entities.ConsumoProveedor.update(consumo.id, { archivo_id: archivo.id });
+    const autorizado = archivo.derechos === 'autorizado';
+    const asignado = autorizado && await aplicarRevisionPodcast(sr.entities.CapituloPodcast, c, { archivo_id: archivo.id });
+    return { archivo_id: archivo.id, autorizado, asignado, duracion_seg };
   });
 
 export const generarMusica = createServerFn({ method: 'POST' }).middleware([requireUser])

@@ -5,6 +5,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { Loader2, Music } from 'lucide-react';
 import { toast } from 'sonner';
 import { generarMusica } from '@/lib/elevenlabs.functions';
+import ElevenLabsCredit from '@/components/silicon/elevenlabs/ElevenLabsCredit';
 
 export default function MusicaForm() {
   const router = useRouter();
@@ -15,7 +16,9 @@ export default function MusicaForm() {
     onSuccess: r => { toast.success(r.autorizado ? 'Pista creada y autorizada. Ya está en Archivos.' : 'Pista creada. Revisa sus derechos en Archivos.'); setForm({ ...form, titulo: '', prompt: '' }); router.invalidate(); },
   });
   return <form className="sb-form sb-surface content-start p-4" onSubmit={e => { e.preventDefault(); mutation.mutate(); }}>
-    <h2 className="sb-h3">Eleven Music · pista original</h2>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="sb-h3">Pista original</h2><ElevenLabsCredit compact label="ElevenMusic" />
+    </div>
     <p className="sb-note">Cortinas, separadores y fondos para los bloques de la radio y los capítulos. Se guarda como original en Archivos.</p>
     <label className="sb-field">Título<input required minLength={2} maxLength={120} value={form.titulo} onChange={e => setForm({ ...form, titulo: e.target.value })} /></label>
     <label className="sb-field">Descripción musical<textarea required minLength={10} maxLength={2000} rows={3} placeholder="Deep house cálido, 118 BPM, bajo redondo, para la apertura de Founders Hour" value={form.prompt} onChange={e => setForm({ ...form, prompt: e.target.value })} /></label>
