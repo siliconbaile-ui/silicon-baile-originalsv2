@@ -1,0 +1,10 @@
+{
+  "modo": "ensayo",
+  "capitulo": "bienvenida-sintetica",
+  "version": 1,
+  "bloques": [
+    { "id": "entrada", "frecuenciaHz": 392, "duracionMs": 4000 },
+    { "id": "entrevista", "frecuenciaHz": 494, "duracionMs": 5000 },
+    { "id": "cierre", "frecuenciaHz": 587, "duracionMs": 3000 }
+  ]
+}

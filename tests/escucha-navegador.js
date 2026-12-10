@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { ensayarPodcast } from '../scripts/podcast-ensayo.js';
 import { abrirFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
 
 const worker = 'http://127.0.0.1:8796';
@@ -179,5 +183,25 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   await emisor.reload();
   await emisor.getByText('Aún no tienes conexiones aceptadas.').waitFor();
   assert.equal(await emisor.getByRole('link', { name: cuentasStartupFixture.receptor.email, exact: true }).count(), 0);
+  if (process.env.PODCAST_FFMPEG) {
+    const raiz = resolve(tmpdir());
+    const carpeta = await mkdtemp(join(raiz, 'sb-playout-p4-'));
+    t.after(async () => {
+      assert.equal(dirname(resolve(carpeta)), raiz);
+      await rm(carpeta, { recursive: true });
+    });
+    const pauta = JSON.parse(await readFile(new URL('./fixtures/podcast-ensayo.json', import.meta.url), 'utf8'));
+    const entrega = await ensayarPodcast(pauta, carpeta, { binario: process.env.PODCAST_FFMPEG });
+    fixture.incorporarEnsayoPodcast(await readFile(join(entrega.trabajo, entrega.master.archivo)), entrega.master);
+    const titular = await fetch(worker + '/api/public/episodes/episodioensayo', { headers }).then(r => r.json());
+    assert.equal(titular.durationMs, entrega.master.duracionMs);
+    assert.ok(titular.versionId.endsWith(entrega.master.sha256));
+    await page.goto(worker + '/episodios/episodioensayo');
+    await page.getByRole('button', { name: 'Escuchar episodio' }).click();
+    await page.waitForFunction(duracion => {
+      const audio = document.querySelector('audio[hidden]');
+      return audio?.currentTime > 0 && Math.abs(audio.duration * 1000 - duracion) < 100;
+    }, entrega.master.duracionMs);
+  }
   assert.deepEqual(fixture.inesperadas, []);
 });
