@@ -51,8 +51,8 @@ const enlaceSeguro = (valor, host) => {
 async function noticias(consulta) {
   const endpoint = new URL('https://news.google.com/rss/search');
   endpoint.search = new URLSearchParams({ q: consulta, hl: 'es-419', gl: 'CL', ceid: 'CL:es-419' }).toString();
-  const response = await fetch(endpoint, { signal: AbortSignal.timeout(6000), redirect: 'error' });
-  if (!response.ok) throw new Error('Google News no respondió');
+  const response = await fetch(endpoint.href, { signal: AbortSignal.timeout(6000), redirect: 'error' });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const xml = await response.text();
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 5).flatMap(([, item]) => {
     const url = enlaceSeguro(campoXml(item, 'link'), 'news.google.com');
@@ -72,11 +72,11 @@ async function referencias(consulta) {
     action: 'query', generator: 'search', gsrsearch: consulta, gsrlimit: '3', prop: 'info',
     inprop: 'url', format: 'json', formatversion: '2',
   }).toString();
-  const response = await fetch(endpoint, {
+  const response = await fetch(endpoint.href, {
     headers: { 'User-Agent': 'SiliconBaileOriginals/1.0 (https://siliconbaileoriginals.base44.app/)' },
     signal: AbortSignal.timeout(6000), redirect: 'error',
   });
-  if (!response.ok) throw new Error('Wikimedia no respondió');
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const body = await response.json();
   return (body.query?.pages || []).sort((a, b) => a.index - b.index).flatMap(page => {
     const url = enlaceSeguro(page.fullurl, 'es.wikipedia.org');
@@ -90,7 +90,15 @@ export async function buscarWebLya(consulta) {
   }
   const resultados = await Promise.allSettled([noticias(consulta), referencias(consulta)]);
   const fuentes = resultados.flatMap(result => result.status === 'fulfilled' ? result.value : []);
-  if (!fuentes.length) return { ok: false, mensaje: 'No obtuve fuentes para esa búsqueda. Prueba con otro tema público.' };
+  if (!fuentes.length) {
+    const estados = resultados.map((result, index) => {
+      const proveedor = index === 0 ? 'Google News' : 'Wikimedia';
+      const estado = result.status === 'fulfilled' ? 'sin resultados'
+        : /^HTTP \d{3}$/.test(result.reason?.message) ? result.reason.message : 'sin conexión';
+      return `${proveedor}: ${estado}`;
+    });
+    return { ok: false, mensaje: `No obtuve fuentes para esta búsqueda. ${estados.join('. ')}.` };
+  }
   return { ok: true, consulta, consultado_en: new Date().toISOString(), fuentes, alcance: 'Titulares y referencias. No se ha leído el contenido completo de los enlaces.' };
 }
 
