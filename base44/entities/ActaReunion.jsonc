@@ -16,8 +16,33 @@
     "participante": {
       "type": "string"
     },
+    "user_id": {
+      "type": "string",
+      "description": "Cuenta propietaria de la acta; se asigna desde el handler autenticado"
+    },
     "turnos": {
       "type": "number"
+    },
+    "tareas": {
+      "type": "array",
+      "description": "Acciones concretas acordadas, con responsable y fecha si fueron mencionados",
+      "items": {
+        "type": "object",
+        "properties": {
+          "descripcion": { "type": "string" },
+          "responsable": { "type": "string" },
+          "fecha": { "type": "string" }
+        },
+        "required": ["descripcion", "responsable", "fecha"]
+      }
+    },
+    "consentimiento_solicitud_id": {
+      "type": "string",
+      "description": "Identificador del acto de consentimiento asociado al envío de la transcripción"
+    },
+    "consentimiento_id": {
+      "type": "string",
+      "description": "Registro de ConsentimientoActa vinculado"
     },
     "momento": {
       "type": "string",
@@ -27,13 +52,17 @@
   "required": [
     "titulo",
     "acta",
-    "momento"
+    "momento",
+    "user_id"
   ],
   "rls": {
     "read": {
       "$or": [
         {
           "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.user_id": "{{user.id}}"
         },
         {
           "user_condition": {
@@ -43,23 +72,17 @@
       ]
     },
     "create": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "user"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "update": {
       "$or": [
         {
           "created_by_id": "{{user.id}}"
+        },
+        {
+          "data.user_id": "{{user.id}}"
         },
         {
           "user_condition": {
@@ -74,6 +97,9 @@
           "created_by_id": "{{user.id}}"
         },
         {
+          "data.user_id": "{{user.id}}"
+        },
+        {
           "user_condition": {
             "role": "admin"
           }
@@ -82,3 +108,4 @@
     }
   }
 }
+

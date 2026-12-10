@@ -1,0 +1,52 @@
+{
+  "name": "ConsentimientoActa",
+  "title": "Consentimiento para generar acta",
+  "type": "object",
+  "properties": {
+    "solicitud_id": {
+      "type": "string",
+      "description": "Identificador generado en el servidor para vincular consentimiento y acta"
+    },
+    "user_id": {
+      "type": "string",
+      "description": "Cuenta autenticada que aceptó"
+    },
+    "finalidad": {
+      "type": "string",
+      "enum": ["generar_acta_y_guardar_transcripcion"]
+    },
+    "version": {
+      "type": "string"
+    },
+    "texto": {
+      "type": "string",
+      "description": "Texto que la persona aceptó antes de enviar la transcripción a la IA"
+    },
+    "aceptado": {
+      "type": "boolean"
+    },
+    "momento": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": ["solicitud_id", "user_id", "finalidad", "version", "texto", "aceptado", "momento"],
+  "rls": {
+    "read": {
+      "$or": [
+        { "data.user_id": "{{user.id}}" },
+        { "user_condition": { "role": "admin" } }
+      ]
+    },
+    "create": {
+      "user_condition": { "role": "admin" }
+    },
+    "update": {
+      "user_condition": { "role": "admin" }
+    },
+    "delete": {
+      "user_condition": { "role": "admin" }
+    }
+  }
+}
+

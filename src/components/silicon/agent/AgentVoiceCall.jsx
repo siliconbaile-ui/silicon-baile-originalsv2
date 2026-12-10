@@ -21,7 +21,7 @@ export default function AgentVoiceCall() {
       <div className="flex flex-wrap items-center gap-2"><ElevenLabsCredit compact label="ElevenAgents" />
         <span className="sb-chip" role="status"><i className={`sb-led ${call.estado === 'en_llamada' ? 'is-on' : ''}`} aria-hidden="true" />{call.estado === 'en_llamada' && call.hablando ? 'Lya está hablando' : ESTADO[call.estado]}</span></div>
     </div>
-    <p className="sb-note">Lya, agente ejecutiva de voz con ElevenLabs. Explica la plataforma y la radio, propone campañas y borradores de acuerdos. Es una IA; cada llamada dura hasta 60 minutos, sigue activa aunque cambies de página y al colgar puedes descargar el acta.</p>
+    <p className="sb-note">Lya, agente ejecutiva de voz con ElevenLabs. Explica la plataforma y la radio, propone campañas y borradores de acuerdos. Es una IA; cada llamada dura hasta 60 minutos y sigue activa aunque cambies de página. Al colgar puedes descargar la transcripción; generar y guardar el acta requiere tu consentimiento aparte.</p>
     <p className="sb-note" id="consentimiento-voz">{TEXTO_CONSENTIMIENTO_LLAMADA}</p>
     {user && !activa && <label className="flex items-start gap-2 text-sm" htmlFor="acepto-consentimiento-voz">
       <input id="acepto-consentimiento-voz" type="checkbox" checked={aceptado} onChange={e => setAceptado(e.target.checked)} aria-describedby="consentimiento-voz" />
@@ -41,3 +41,4 @@ export default function AgentVoiceCall() {
     </div>
   </section>;
 }
+
