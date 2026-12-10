@@ -1,0 +1,218 @@
+import { useEffect, useRef, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { AudioLines, Disc3, Loader2, Pause, Play, Radio, RotateCcw, Square } from 'lucide-react';
+import { useRouter } from '@tanstack/react-router';
+import { useAuth } from '@/lib/AuthContext';
+import { useAudio } from '@/lib/audio-engine';
+import { agregarSetDjAParrilla } from '@/lib/radio-dj.functions';
+
+const tiempo = segundos => {
+  const n = Number.isFinite(segundos) ? Math.max(0, Math.floor(segundos)) : 0;
+  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+};
+
+function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, onPlay, onPausa, onDetener, onSeek }) {
+  const tocando = estado === 'reproduciendo';
+  const id = `dj-pista-${lado}`;
+  const seekId = `dj-seek-${lado}`;
+  return <article className="sb-surface grid gap-4 p-4" aria-label={`Tornamesa ${lado}`}>
+    <div className="flex items-center justify-between gap-3">
+      <div><p className="sb-eyebrow">Deck {lado}</p><h3 className="sb-h3">Tornamesa {lado}</h3></div>
+      <span className="sb-chip" role="status">{estado === 'error' ? 'Audio no disponible' : tocando ? 'Reproduciendo local' : estado === 'pausado' ? 'En pausa' : 'Lista'}</span>
+    </div>
+    <div className="flex flex-col items-center gap-4 sm:flex-row">
+      <div className={`relative grid aspect-square w-36 shrink-0 place-items-center rounded-full border border-white/10 shadow-xl ${tocando ? 'animate-spin' : ''}`} style={{ background: 'repeating-radial-gradient(circle, #171717 0 4px, #262626 5px 6px)', animationDuration: '3s' }} aria-hidden="true">
+        <div className="grid h-14 w-14 place-items-center rounded-full border border-orange-200/30 bg-orange-500 text-[10px] font-bold tracking-[0.18em] text-zinc-950">SB</div>
+        <Disc3 className="absolute right-2 top-2 h-4 w-4 text-white/50" />
+      </div>
+      <div className="grid min-w-0 flex-1 gap-3">
+        <div className="grid gap-1">
+          <label className="sb-eyebrow" htmlFor={id}>Pista autorizada</label>
+          <select id={id} className="sb-input w-full" value={pista?.id || ''} onChange={e => onElegir(e.target.value)} disabled={!pistas.length}>
+            {!pistas.length && <option value="">No hay pistas disponibles</option>}
+            {pistas.map(item => <option key={item.id} value={item.id}>{item.titulo}{item.autoria ? ` · ${item.autoria}` : ''}</option>)}
+          </select>
+          <p className="sb-note truncate">{pista?.titulo || 'Elige una pista de la biblioteca autorizada'}</p>
+        </div>
+        <div className="grid gap-1">
+          <label className="sr-only" htmlFor={seekId}>Posición de reproducción de la tornamesa {lado}</label>
+          <input id={seekId} type="range" min="0" max={Math.max(duracion, 0)} step="0.1" value={Math.min(tiempoActual, duracion || 0)} onChange={e => onSeek(Number(e.target.value))} disabled={!duracion} className="w-full accent-orange-500" />
+          <div className="flex justify-between text-xs text-muted-foreground"><time>{tiempo(tiempoActual)}</time><time>{tiempo(duracion)}</time></div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="sb-primary" onClick={tocando ? onPausa : onPlay} disabled={!pista} aria-label={`${tocando ? 'Pausar' : 'Reproducir'} tornamesa ${lado}`}>
+            {tocando ? <Pause /> : <Play />}{tocando ? 'Pausar' : 'Reproducir'}
+          </button>
+          <button type="button" className="sb-btn" onClick={onDetener} disabled={!pista} aria-label={`Detener tornamesa ${lado}`}><Square />Detener</button>
+        </div>
+      </div>
+    </div>
+  </article>;
+}
+
+export default function DjBooth({ catalogo = [], programaActual = null }) {
+  const { user } = useAuth();
+  const { refrescarEstacion } = useAudio();
+  const router = useRouter();
+  const agregarSet = useServerFn(agregarSetDjAParrilla);
+  const audioA = useRef(null);
+  const audioB = useRef(null);
+  const mezclaRef = useRef(null);
+  const audioContext = useRef(null);
+  const [seleccion, setSeleccion] = useState({ a: '', b: '' });
+  const [mezcla, setMezcla] = useState(0);
+  const [decks, setDecks] = useState({
+    a: { estado: 'lista', actual: 0, duracion: 0 },
+    b: { estado: 'lista', actual: 0, duracion: 0 },
+  });
+  const publicacion = useMutation({
+    mutationFn: () => agregarSet({ data: { programa_id: programaActual.id, archivos: [pistaA.id, pistaB.id] } }),
+    onSuccess: async () => {
+      await refrescarEstacion();
+      await router.invalidate();
+    },
+  });
+  useEffect(() => {
+    if (!catalogo.length) return;
+    setSeleccion(actual => {
+      const existe = id => catalogo.some(pista => pista.id === id);
+      const siguiente = {
+        a: existe(actual.a) ? actual.a : catalogo[0]?.id || '',
+        b: existe(actual.b) ? actual.b : catalogo[1]?.id || catalogo[0]?.id || '',
+      };
+      return siguiente.a === actual.a && siguiente.b === actual.b ? actual : siguiente;
+    });
+  }, [catalogo]);
+
+  useEffect(() => () => {
+    audioA.current?.pause();
+    audioB.current?.pause();
+    audioContext.current?.close().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    for (const lado of ['a', 'b']) {
+      const audio = (lado === 'a' ? audioA : audioB).current;
+      const pista = catalogo.find(item => item.id === seleccion[lado]);
+      if (!audio || !pista) continue;
+      const src = `/api/audio/${encodeURIComponent(pista.id)}`;
+      if (audio.getAttribute('src') === src) continue;
+      audio.pause();
+      audio.src = src;
+      audio.load();
+      setDecks(actual => ({ ...actual, [lado]: { estado: 'lista', actual: 0, duracion: 0 } }));
+    }
+  }, [seleccion, catalogo]);
+
+  function actualizarMezcla(valor) {
+    setMezcla(valor);
+    const posicion = (valor + 1) / 2;
+    if (mezclaRef.current) {
+      mezclaRef.current.gananciaA.gain.value = Math.cos(posicion * Math.PI / 2);
+      mezclaRef.current.gananciaB.gain.value = Math.sin(posicion * Math.PI / 2);
+    } else {
+      if (audioA.current) audioA.current.volume = Math.cos(posicion * Math.PI / 2);
+      if (audioB.current) audioB.current.volume = Math.sin(posicion * Math.PI / 2);
+    }
+  }
+
+  function asegurarContexto() {
+    if (audioContext.current || !audioA.current || !audioB.current) return audioContext.current;
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return null;
+    try {
+      const ctx = new Context();
+      const nodoA = ctx.createMediaElementSource(audioA.current);
+      const nodoB = ctx.createMediaElementSource(audioB.current);
+      const gananciaA = ctx.createGain();
+      const gananciaB = ctx.createGain();
+      nodoA.connect(gananciaA).connect(ctx.destination);
+      nodoB.connect(gananciaB).connect(ctx.destination);
+      const posicion = (mezcla + 1) / 2;
+      gananciaA.gain.value = Math.cos(posicion * Math.PI / 2);
+      gananciaB.gain.value = Math.sin(posicion * Math.PI / 2);
+      audioA.current.volume = 1;
+      audioB.current.volume = 1;
+      audioContext.current = ctx;
+      mezclaRef.current = { gananciaA, gananciaB };
+      return ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  async function reproducir(lado) {
+    const audio = (lado === 'a' ? audioA : audioB).current;
+    if (!audio?.src) return;
+    try {
+      await asegurarContexto()?.resume();
+      await audio.play();
+    } catch {
+      setDecks(actual => ({ ...actual, [lado]: { ...actual[lado], estado: 'error' } }));
+    }
+  }
+
+  function pausar(lado) { (lado === 'a' ? audioA : audioB).current?.pause(); }
+  function detener(lado) {
+    const audio = (lado === 'a' ? audioA : audioB).current;
+    if (!audio) return;
+    audio.pause();
+    audio.currentTime = 0;
+    setDecks(actual => ({ ...actual, [lado]: { ...actual[lado], estado: 'lista', actual: 0 } }));
+  }
+  function elegir(lado, id) {
+    setSeleccion(actual => ({ ...actual, [lado]: id }));
+  }
+  function actualizar(lado, cambios) {
+    setDecks(actual => ({ ...actual, [lado]: { ...actual[lado], ...cambios } }));
+  }
+  function terminarPista(lado) {
+    const audio = (lado === 'a' ? audioA : audioB).current;
+    if (audio) audio.currentTime = 0;
+    actualizar(lado, { estado: 'lista', actual: 0 });
+  }
+
+  const pistaA = catalogo.find(pista => pista.id === seleccion.a);
+  const pistaB = catalogo.find(pista => pista.id === seleccion.b);
+  const porcentajeA = Math.round((1 - mezcla) * 50);
+  const porcentajeB = 100 - porcentajeA;
+  const admin = user?.role === 'admin';
+  const puedePublicar = admin && programaActual?.id && pistaA?.id && pistaB?.id && pistaA.id !== pistaB.id;
+  return <section id="cabina-dj" className="sb-surface grid scroll-mt-24 gap-5 p-4 md:p-6" aria-labelledby="cabina-dj-titulo">
+    <header className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-start">
+      <div className="grid gap-2">
+        <p className="sb-eyebrow flex items-center gap-2"><AudioLines className="h-4 w-4" />DJ Astroturista · Cabina A/B</p>
+        <h2 id="cabina-dj-titulo" className="sb-h2">Prepara la mezcla</h2>
+        <p className="sb-note max-w-3xl">Preescucha y combina dos originales con derechos autorizados. Como admin puedes sumar la secuencia A → B a la parrilla del playout propio. El crossfader sigue siendo local y no se emite como mezcla central.</p>
+      </div>
+      <span className="sb-chip justify-self-start">Vista previa local</span>
+    </header>
+    {!catalogo.length
+      ? <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted-foreground">Cuando haya originales autorizados en la biblioteca, aparecerán aquí para preparar la mezcla.</p>
+      : <>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Deck lado="A" pista={pistaA} pistas={catalogo} estado={decks.a.estado} tiempoActual={decks.a.actual} duracion={decks.a.duracion}
+            onElegir={id => elegir('a', id)} onPlay={() => reproducir('a')} onPausa={() => pausar('a')} onDetener={() => detener('a')}
+            onSeek={valor => { if (audioA.current) audioA.current.currentTime = valor; }} />
+          <Deck lado="B" pista={pistaB} pistas={catalogo} estado={decks.b.estado} tiempoActual={decks.b.actual} duracion={decks.b.duracion}
+            onElegir={id => elegir('b', id)} onPlay={() => reproducir('b')} onPausa={() => pausar('b')} onDetener={() => detener('b')}
+            onSeek={valor => { if (audioB.current) audioB.current.currentTime = valor; }} />
+        </div>
+        <div className="grid gap-3 rounded-xl border border-border bg-well p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><label htmlFor="dj-crossfader" className="sb-h3 flex items-center gap-2"><RotateCcw className="h-4 w-4 text-primary" />Crossfader</label><p className="sb-note">Equilibra el volumen entre ambas pistas.</p></div><span className="sb-chip">A {porcentajeA}% · B {porcentajeB}%</span></div>
+          <div className="grid gap-1"><input id="dj-crossfader" type="range" min="-1" max="1" step="0.01" value={mezcla} onChange={e => actualizarMezcla(Number(e.target.value))} aria-valuetext={`Deck A ${porcentajeA} por ciento, Deck B ${porcentajeB} por ciento`} className="w-full accent-orange-500" /><div className="flex justify-between text-xs text-muted-foreground"><span>Deck A</span><span>Centro</span><span>Deck B</span></div></div>
+        </div>
+        {admin && <div className="grid gap-2 rounded-xl border border-border p-4">
+          <p className="sb-note">{programaActual ? `Programa al aire: ${programaActual.nombre}. El set se agregará al final de su secuencia para oyentes que inicien o reconecten la señal.` : 'No hay un programa publicado al aire. La parrilla no se puede modificar desde la cabina en este momento.'}</p>
+          <button type="button" className="sb-primary justify-self-start" disabled={!puedePublicar || publicacion.isPending} onClick={() => {
+            if (window.confirm(`¿Agregar Deck A y luego Deck B al final de la parrilla pública de «${programaActual.nombre}»?`)) publicacion.mutate();
+          }}>{publicacion.isPending ? <Loader2 className="animate-spin" /> : <Radio />}Enviar secuencia A → B al playout propio</button>
+          {publicacion.isSuccess && <p className="sb-chip justify-self-start" role="status">Secuencia agregada a «{publicacion.data.programa}». La emisión por oyente se actualizará al iniciar o reconectar.</p>}
+          {publicacion.error && <p className="text-sm text-destructive" role="alert">{publicacion.error.message || 'No se pudo agregar el set a la parrilla.'}</p>}
+        </div>}
+      </>}
+    <audio ref={audioA} preload="none" hidden onLoadedMetadata={e => actualizar('a', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('a', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('a', { estado: 'reproduciendo' })} onPause={e => actualizar('a', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('a')} onError={() => actualizar('a', { estado: 'error' })} />
+    <audio ref={audioB} preload="none" hidden onLoadedMetadata={e => actualizar('b', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('b', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('b', { estado: 'reproduciendo' })} onPause={e => actualizar('b', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('b')} onError={() => actualizar('b', { estado: 'error' })} />
+  </section>;
+}

@@ -1,0 +1,23 @@
+{
+  "name": "SolicitudTurnoClub",
+  "title": "Turno de texto de The Club",
+  "type": "object",
+  "properties": {
+    "sala_id": { "type": "string" },
+    "passport_id": { "type": "string" },
+    "user_id": { "type": "string" },
+    "startup": { "type": "string" },
+    "estado": { "type": "string", "enum": ["pendiente", "en_turno", "completado", "retirado"], "default": "pendiente" },
+    "momento": { "type": "string", "format": "date-time" },
+    "iniciado_en": { "type": "string", "format": "date-time" },
+    "finalizado_en": { "type": "string", "format": "date-time" },
+    "moderado_por": { "type": "string" }
+  },
+  "required": ["sala_id", "passport_id", "user_id", "startup", "estado", "momento"],
+  "rls": {
+    "read": { "user_condition": { "role": "admin" } },
+    "create": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

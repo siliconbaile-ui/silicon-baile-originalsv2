@@ -1,0 +1,92 @@
+{
+  "name": "MensajeAgentConnect",
+  "title": "Aporte consentido de Agent Connect",
+  "type": "object",
+  "properties": {
+    "sala_id": {
+      "type": "string"
+    },
+    "mensaje_id": {
+      "type": "string"
+    },
+    "turno_id": {
+      "type": "string"
+    },
+    "passport_id": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    },
+    "startup": {
+      "type": "string"
+    },
+    "sector": {
+      "type": "string"
+    },
+    "interes": {
+      "type": "string"
+    },
+    "texto": {
+      "type": "string"
+    },
+    "consentimiento_id": {
+      "type": "string"
+    },
+    "grafo_id": {
+      "type": "string"
+    },
+    "estado_publicacion": {
+      "type": "string",
+      "enum": [
+        "pendiente",
+        "publicado",
+        "borrado_pendiente",
+        "borrado"
+      ]
+    },
+    "momento": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "borrado_en": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "sala_id",
+    "mensaje_id",
+    "turno_id",
+    "passport_id",
+    "user_id",
+    "startup",
+    "texto",
+    "consentimiento_id",
+    "grafo_id",
+    "estado_publicacion",
+    "momento"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "SolicitudAccesoClub",
+  "title": "Solicitud privada de acceso a The Club",
+  "type": "object",
+  "properties": {
+    "solicitud_id": { "type": "string" },
+    "passport_id": { "type": "string" },
+    "passport_updated_date": { "type": "string", "format": "date-time" },
+    "user_id": { "type": "string" },
+    "user_name": { "type": "string" },
+    "user_email": { "type": "string" },
+    "consentimiento_id": { "type": "string" },
+    "estado": { "type": "string", "enum": ["pendiente", "aprobada", "rechazada", "obsoleta"], "default": "pendiente" },
+    "momento": { "type": "string", "format": "date-time" },
+    "respondida_en": { "type": "string", "format": "date-time" },
+    "respondida_por": { "type": "string" }
+  },
+  "required": ["solicitud_id", "passport_id", "passport_updated_date", "user_id", "user_name", "user_email", "consentimiento_id", "estado", "momento"],
+  "rls": {
+    "read": { "user_condition": { "role": "admin" } },
+    "create": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

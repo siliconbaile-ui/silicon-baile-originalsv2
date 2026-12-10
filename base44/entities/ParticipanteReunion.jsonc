@@ -1,0 +1,23 @@
+{
+  "name": "ParticipanteReunion",
+  "title": "Participante de Meeting Studio",
+  "type": "object",
+  "properties": {
+    "reunion_id": { "type": "string" },
+    "user_id": { "type": "string" },
+    "nombre": { "type": "string" },
+    "rol": { "type": "string", "enum": ["organizador", "asistente"] },
+    "estado": { "type": "string", "enum": ["pendiente", "activa", "retirada"], "default": "pendiente" },
+    "consentimiento_participacion_id": { "type": "string" },
+    "acepto_acta": { "type": "boolean", "default": false },
+    "consentimiento_acta_id": { "type": "string" },
+    "momento": { "type": "string", "format": "date-time" }
+  },
+  "required": ["reunion_id", "user_id", "nombre", "rol", "estado", "momento"],
+  "rls": {
+    "read": { "user_condition": { "role": "admin" } },
+    "create": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

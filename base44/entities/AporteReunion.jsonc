@@ -1,0 +1,19 @@
+{
+  "name": "AporteReunion",
+  "title": "Aporte de una reunión de Meeting Studio",
+  "type": "object",
+  "properties": {
+    "reunion_id": { "type": "string" },
+    "user_id": { "type": "string" },
+    "nombre": { "type": "string" },
+    "texto": { "type": "string" },
+    "momento": { "type": "string", "format": "date-time" }
+  },
+  "required": ["reunion_id", "user_id", "nombre", "texto", "momento"],
+  "rls": {
+    "read": { "user_condition": { "role": "admin" } },
+    "create": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

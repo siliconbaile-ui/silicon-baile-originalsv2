@@ -1,0 +1,22 @@
+{
+  "name": "ConsentimientoReunion",
+  "title": "Consentimiento de Meeting Studio",
+  "type": "object",
+  "properties": {
+    "reunion_id": { "type": "string" },
+    "participante_id": { "type": "string" },
+    "user_id": { "type": "string" },
+    "finalidad": { "type": "string", "enum": ["participar_sin_audio", "procesar_acta_ia", "retirar_procesamiento_ia"] },
+    "version": { "type": "string" },
+    "texto": { "type": "string" },
+    "aceptado": { "type": "boolean" },
+    "momento": { "type": "string", "format": "date-time" }
+  },
+  "required": ["reunion_id", "participante_id", "user_id", "finalidad", "version", "texto", "aceptado", "momento"],
+  "rls": {
+    "read": { "user_condition": { "role": "admin" } },
+    "create": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

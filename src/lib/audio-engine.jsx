@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { useSilicon } from '@/lib/silicon-session';
 import { offline } from '@/lib/silicon-data';
@@ -41,9 +41,10 @@ export default function AudioEngine({ children }) {
   const [error, setError] = useState('');
   const current = cola.items[cola.index] ?? null;
 
-  useEffect(() => {
-    getRadioPublica().then(r => setEstacion({ ...r, lista: true, fallo: false }), () => setEstacion(s => ({ ...s, lista: true, fallo: true })));
-  }, []);
+  const refrescarEstacion = useCallback(() => getRadioPublica()
+    .then(r => setEstacion({ ...r, lista: true, fallo: false }))
+    .catch(() => setEstacion(s => ({ ...s, lista: true, fallo: true }))), []);
+  useEffect(() => { refrescarEstacion(); }, [refrescarEstacion]);
   useEffect(() => {
     if (graph.current) graph.current.gain.gain.value = data.volume / 100;
     else if (el.current) el.current.volume = data.volume / 100;
@@ -159,7 +160,7 @@ export default function AudioEngine({ children }) {
     },
   };
   const value = {
-    current, cola, status, time, duration, error, estacion, toggle, step, locucion,
+    current, cola, status, time, duration, error, estacion, toggle, step, locucion, refrescarEstacion,
     seek: s => { if (current?.kind === 'archivo' && !presentando.current) { el.current.currentTime = s; setTime(s); } },
     reproducir: (items, i = 0) => iniciar(items.map(pistaDeArchivo), i),
     escucharSenal: (senal = estacion.senal) => {

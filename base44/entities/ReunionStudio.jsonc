@@ -1,0 +1,33 @@
+{
+  "name": "ReunionStudio",
+  "title": "Espacio ejecutivo de Meeting Studio",
+  "type": "object",
+  "properties": {
+    "titulo": { "type": "string" },
+    "objetivo": { "type": "string" },
+    "agenda": { "type": "string" },
+    "organizador_id": { "type": "string" },
+    "organizador_nombre": { "type": "string" },
+    "codigo_invitacion": { "type": "string" },
+    "estado": { "type": "string", "enum": ["programada", "en_curso", "cerrada", "procesando_acta"], "default": "programada" },
+    "inicio_programado": { "type": "string", "format": "date-time" },
+    "momento": { "type": "string", "format": "date-time" },
+    "acta_markdown": { "type": "string" },
+    "acta_generada_en": { "type": "string", "format": "date-time" },
+    "tareas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "descripcion": { "type": "string" }, "responsable": { "type": "string" }, "fecha": { "type": "string" } },
+        "required": ["descripcion", "responsable", "fecha"]
+      }
+    }
+  },
+  "required": ["titulo", "objetivo", "agenda", "organizador_id", "organizador_nombre", "codigo_invitacion", "estado", "momento"],
+  "rls": {
+    "read": { "user_condition": { "role": "admin" } },
+    "create": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}
