@@ -56,6 +56,7 @@ export default function LyaToolsPreview({ usar, onUsar }) {
       {!prueba.isPending && r && <div className="grid gap-2" aria-live="polite">
         {!r.ok && <p>{r.mensaje}</p>}
         {r.fuentes && <FuentesLya fuentes={r.fuentes} />}
+        {r.fuentes && <p className="sb-note">{r.alcance}</p>}
         {r.fuente && <dl className="grid gap-1.5">
           <div><dt>Capítulos publicados en 30 días</dt><dd>{r.capitulos_publicados_en_periodo}</dd></div>
           <div><dt>Originales en catálogo autorizado</dt><dd>{r.originales_autorizados_en_catalogo}</dd></div>
