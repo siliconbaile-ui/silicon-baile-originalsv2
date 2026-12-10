@@ -1,0 +1,1116 @@
+{
+  "version": "1.0",
+  "requisitos": [
+    {
+      "id": "RAD-01",
+      "modulo": "Orbital Radio",
+      "fase": "P1–P2",
+      "qa": [
+        "QA-04",
+        "QA-05",
+        "QA-06",
+        "QA-26",
+        "QA-27",
+        "QA-28",
+        "QA-29",
+        "QA-30",
+        "QA-31"
+      ]
+    },
+    {
+      "id": "RAD-02",
+      "modulo": "Orbital Radio",
+      "fase": "P1–P2",
+      "qa": [
+        "QA-04",
+        "QA-05",
+        "QA-06",
+        "QA-26",
+        "QA-27",
+        "QA-28",
+        "QA-29",
+        "QA-30",
+        "QA-31",
+        "QA-62"
+      ]
+    },
+    {
+      "id": "RAD-03",
+      "modulo": "Orbital Radio",
+      "fase": "P1–P2",
+      "qa": [
+        "QA-04",
+        "QA-05",
+        "QA-06",
+        "QA-26",
+        "QA-27",
+        "QA-28",
+        "QA-29",
+        "QA-30",
+        "QA-31"
+      ]
+    },
+    {
+      "id": "RAD-04",
+      "modulo": "Orbital Radio",
+      "fase": "P1–P2",
+      "qa": [
+        "QA-04",
+        "QA-05",
+        "QA-06",
+        "QA-26",
+        "QA-27",
+        "QA-28",
+        "QA-29",
+        "QA-30",
+        "QA-31",
+        "QA-62"
+      ]
+    },
+    {
+      "id": "RAD-05",
+      "modulo": "Orbital Radio",
+      "fase": "P1–P2",
+      "qa": [
+        "QA-04",
+        "QA-05",
+        "QA-06",
+        "QA-26",
+        "QA-27",
+        "QA-28",
+        "QA-29",
+        "QA-30",
+        "QA-31",
+        "QA-61",
+        "QA-67"
+      ]
+    },
+    {
+      "id": "RAD-06",
+      "modulo": "Orbital Radio",
+      "fase": "P1–P2",
+      "qa": [
+        "QA-04",
+        "QA-05",
+        "QA-06",
+        "QA-26",
+        "QA-27",
+        "QA-28",
+        "QA-29",
+        "QA-30",
+        "QA-31"
+      ]
+    },
+    {
+      "id": "RAD-07",
+      "modulo": "Orbital Radio",
+      "fase": "P1–P2",
+      "qa": [
+        "QA-04",
+        "QA-05",
+        "QA-06",
+        "QA-26",
+        "QA-27",
+        "QA-28",
+        "QA-29",
+        "QA-30",
+        "QA-31",
+        "QA-62"
+      ]
+    },
+    {
+      "id": "STA-01",
+      "modulo": "Startup Connect",
+      "fase": "P3",
+      "qa": [
+        "QA-07",
+        "QA-08",
+        "QA-32",
+        "QA-33",
+        "QA-34",
+        "QA-35"
+      ]
+    },
+    {
+      "id": "STA-02",
+      "modulo": "Startup Connect",
+      "fase": "P3",
+      "qa": [
+        "QA-07",
+        "QA-08",
+        "QA-32",
+        "QA-33",
+        "QA-34",
+        "QA-35"
+      ]
+    },
+    {
+      "id": "STA-03",
+      "modulo": "Startup Connect",
+      "fase": "P3",
+      "qa": [
+        "QA-07",
+        "QA-08",
+        "QA-32",
+        "QA-33",
+        "QA-34",
+        "QA-35"
+      ]
+    },
+    {
+      "id": "STA-04",
+      "modulo": "Startup Connect",
+      "fase": "P3",
+      "qa": [
+        "QA-07",
+        "QA-08",
+        "QA-32",
+        "QA-33",
+        "QA-34",
+        "QA-35"
+      ]
+    },
+    {
+      "id": "STA-05",
+      "modulo": "Startup Connect",
+      "fase": "P3",
+      "qa": [
+        "QA-07",
+        "QA-08",
+        "QA-32",
+        "QA-33",
+        "QA-34",
+        "QA-35"
+      ]
+    },
+    {
+      "id": "STA-06",
+      "modulo": "Startup Connect",
+      "fase": "P3",
+      "qa": [
+        "QA-07",
+        "QA-08",
+        "QA-32",
+        "QA-33",
+        "QA-34",
+        "QA-35"
+      ]
+    },
+    {
+      "id": "STA-07",
+      "modulo": "Startup Connect",
+      "fase": "P3",
+      "qa": [
+        "QA-07",
+        "QA-08",
+        "QA-32",
+        "QA-33",
+        "QA-34",
+        "QA-35"
+      ]
+    },
+    {
+      "id": "POD-01",
+      "modulo": "Podcast Factory",
+      "fase": "P4",
+      "qa": [
+        "QA-09",
+        "QA-11",
+        "QA-12",
+        "QA-13",
+        "QA-36",
+        "QA-37",
+        "QA-38",
+        "QA-56"
+      ]
+    },
+    {
+      "id": "POD-02",
+      "modulo": "Podcast Factory",
+      "fase": "P4",
+      "qa": [
+        "QA-09",
+        "QA-11",
+        "QA-12",
+        "QA-13",
+        "QA-36",
+        "QA-37",
+        "QA-38"
+      ]
+    },
+    {
+      "id": "POD-03",
+      "modulo": "Podcast Factory",
+      "fase": "P4",
+      "qa": [
+        "QA-09",
+        "QA-11",
+        "QA-12",
+        "QA-13",
+        "QA-36",
+        "QA-37",
+        "QA-38"
+      ]
+    },
+    {
+      "id": "POD-04",
+      "modulo": "Podcast Factory",
+      "fase": "P4",
+      "qa": [
+        "QA-09",
+        "QA-11",
+        "QA-12",
+        "QA-13",
+        "QA-36",
+        "QA-37",
+        "QA-38"
+      ]
+    },
+    {
+      "id": "POD-05",
+      "modulo": "Podcast Factory",
+      "fase": "P4",
+      "qa": [
+        "QA-09",
+        "QA-11",
+        "QA-12",
+        "QA-13",
+        "QA-36",
+        "QA-37",
+        "QA-38",
+        "QA-56"
+      ]
+    },
+    {
+      "id": "POD-06",
+      "modulo": "Podcast Factory",
+      "fase": "P4",
+      "qa": [
+        "QA-09",
+        "QA-11",
+        "QA-12",
+        "QA-13",
+        "QA-36",
+        "QA-37",
+        "QA-38",
+        "QA-56"
+      ]
+    },
+    {
+      "id": "POD-07",
+      "modulo": "Podcast Factory",
+      "fase": "P4",
+      "qa": [
+        "QA-09",
+        "QA-11",
+        "QA-12",
+        "QA-13",
+        "QA-36",
+        "QA-37",
+        "QA-38",
+        "QA-64"
+      ]
+    },
+    {
+      "id": "AGT-01",
+      "modulo": "Agent Connect",
+      "fase": "P5",
+      "qa": [
+        "QA-08",
+        "QA-09",
+        "QA-39",
+        "QA-40",
+        "QA-41"
+      ]
+    },
+    {
+      "id": "AGT-02",
+      "modulo": "Agent Connect",
+      "fase": "P5",
+      "qa": [
+        "QA-08",
+        "QA-09",
+        "QA-39",
+        "QA-40",
+        "QA-41"
+      ]
+    },
+    {
+      "id": "AGT-03",
+      "modulo": "Agent Connect",
+      "fase": "P5",
+      "qa": [
+        "QA-08",
+        "QA-09",
+        "QA-39",
+        "QA-40",
+        "QA-41"
+      ]
+    },
+    {
+      "id": "AGT-04",
+      "modulo": "Agent Connect",
+      "fase": "P5",
+      "qa": [
+        "QA-08",
+        "QA-09",
+        "QA-39",
+        "QA-40",
+        "QA-41",
+        "QA-57"
+      ]
+    },
+    {
+      "id": "AGT-05",
+      "modulo": "Agent Connect",
+      "fase": "P5",
+      "qa": [
+        "QA-08",
+        "QA-09",
+        "QA-39",
+        "QA-40",
+        "QA-41"
+      ]
+    },
+    {
+      "id": "AGT-06",
+      "modulo": "Agent Connect",
+      "fase": "P5",
+      "qa": [
+        "QA-08",
+        "QA-09",
+        "QA-39",
+        "QA-40",
+        "QA-41",
+        "QA-67"
+      ]
+    },
+    {
+      "id": "CLB-01",
+      "modulo": "The Club",
+      "fase": "P6",
+      "qa": [
+        "QA-08",
+        "QA-09",
+        "QA-41",
+        "QA-42",
+        "QA-43",
+        "QA-58",
+        "QA-59"
+      ]
+    },
+    {
+      "id": "CLB-02",
+      "modulo": "The Club",
+      "fase": "P6",
+      "qa": [
+        "QA-08",
+        "QA-09",
+        "QA-41",
+        "QA-42",
+        "QA-43"
+      ]
+    },
+    {
+      "id": "CLB-03",
+      "modulo": "The Club",
+      "fase": "P6",
+      "qa": [
+        "QA-08",
+        "QA-09",
+        "QA-41",
+        "QA-42",
+        "QA-43",
+        "QA-57",
+        "QA-67"
+      ]
+    },
+    {
+      "id": "CLB-04",
+      "modulo": "The Club",
+      "fase": "P6",
+      "qa": [
+        "QA-08",
+        "QA-09",
+        "QA-41",
+        "QA-42",
+        "QA-43"
+      ]
+    },
+    {
+      "id": "CLB-05",
+      "modulo": "The Club",
+      "fase": "P6",
+      "qa": [
+        "QA-08",
+        "QA-09",
+        "QA-41",
+        "QA-42",
+        "QA-43"
+      ]
+    },
+    {
+      "id": "MTG-01",
+      "modulo": "Meeting Studio",
+      "fase": "P6",
+      "qa": [
+        "QA-09",
+        "QA-44",
+        "QA-45",
+        "QA-46"
+      ]
+    },
+    {
+      "id": "MTG-02",
+      "modulo": "Meeting Studio",
+      "fase": "P6",
+      "qa": [
+        "QA-09",
+        "QA-44",
+        "QA-45",
+        "QA-46"
+      ]
+    },
+    {
+      "id": "MTG-03",
+      "modulo": "Meeting Studio",
+      "fase": "P6",
+      "qa": [
+        "QA-09",
+        "QA-44",
+        "QA-45",
+        "QA-46"
+      ]
+    },
+    {
+      "id": "MTG-04",
+      "modulo": "Meeting Studio",
+      "fase": "P6",
+      "qa": [
+        "QA-09",
+        "QA-44",
+        "QA-45",
+        "QA-46",
+        "QA-64"
+      ]
+    },
+    {
+      "id": "MTG-05",
+      "modulo": "Meeting Studio",
+      "fase": "P6",
+      "qa": [
+        "QA-09",
+        "QA-44",
+        "QA-45",
+        "QA-46"
+      ]
+    },
+    {
+      "id": "MTG-06",
+      "modulo": "Meeting Studio",
+      "fase": "P6",
+      "qa": [
+        "QA-09",
+        "QA-44",
+        "QA-45",
+        "QA-46",
+        "QA-58"
+      ]
+    },
+    {
+      "id": "MTG-07",
+      "modulo": "Meeting Studio",
+      "fase": "P6",
+      "qa": [
+        "QA-09",
+        "QA-44",
+        "QA-45",
+        "QA-46",
+        "QA-58"
+      ]
+    },
+    {
+      "id": "DJ-01",
+      "modulo": "DJ Astroturista",
+      "fase": "P7",
+      "qa": [
+        "QA-05",
+        "QA-47",
+        "QA-48",
+        "QA-61"
+      ]
+    },
+    {
+      "id": "DJ-02",
+      "modulo": "DJ Astroturista",
+      "fase": "P7",
+      "qa": [
+        "QA-05",
+        "QA-47",
+        "QA-48"
+      ]
+    },
+    {
+      "id": "DJ-03",
+      "modulo": "DJ Astroturista",
+      "fase": "P7",
+      "qa": [
+        "QA-05",
+        "QA-47",
+        "QA-48",
+        "QA-61"
+      ]
+    },
+    {
+      "id": "DJ-04",
+      "modulo": "DJ Astroturista",
+      "fase": "P7",
+      "qa": [
+        "QA-05",
+        "QA-47",
+        "QA-48"
+      ]
+    },
+    {
+      "id": "DJ-05",
+      "modulo": "DJ Astroturista",
+      "fase": "P7",
+      "qa": [
+        "QA-05",
+        "QA-47",
+        "QA-48"
+      ]
+    },
+    {
+      "id": "RDR-01",
+      "modulo": "Radar",
+      "fase": "P7",
+      "qa": [
+        "QA-49",
+        "QA-60"
+      ]
+    },
+    {
+      "id": "RDR-02",
+      "modulo": "Radar",
+      "fase": "P7",
+      "qa": [
+        "QA-49"
+      ]
+    },
+    {
+      "id": "RDR-03",
+      "modulo": "Radar",
+      "fase": "P7",
+      "qa": [
+        "QA-49"
+      ]
+    },
+    {
+      "id": "RDR-04",
+      "modulo": "Radar",
+      "fase": "P7",
+      "qa": [
+        "QA-49"
+      ]
+    },
+    {
+      "id": "CIN-01",
+      "modulo": "Cinema & Creative Studio",
+      "fase": "P4/P7",
+      "qa": [
+        "QA-11",
+        "QA-12",
+        "QA-48",
+        "QA-50"
+      ]
+    },
+    {
+      "id": "CIN-02",
+      "modulo": "Cinema & Creative Studio",
+      "fase": "P4/P7",
+      "qa": [
+        "QA-11",
+        "QA-12",
+        "QA-48",
+        "QA-50"
+      ]
+    },
+    {
+      "id": "CIN-03",
+      "modulo": "Cinema & Creative Studio",
+      "fase": "P4/P7",
+      "qa": [
+        "QA-11",
+        "QA-12",
+        "QA-48",
+        "QA-50"
+      ]
+    },
+    {
+      "id": "CIN-04",
+      "modulo": "Cinema & Creative Studio",
+      "fase": "P4/P7",
+      "qa": [
+        "QA-11",
+        "QA-12",
+        "QA-48",
+        "QA-50"
+      ]
+    },
+    {
+      "id": "CIN-05",
+      "modulo": "Cinema & Creative Studio",
+      "fase": "P4/P7",
+      "qa": [
+        "QA-11",
+        "QA-12",
+        "QA-48",
+        "QA-50"
+      ]
+    },
+    {
+      "id": "SPN-01",
+      "modulo": "Sponsor Center",
+      "fase": "P8",
+      "qa": [
+        "QA-31",
+        "QA-51"
+      ]
+    },
+    {
+      "id": "SPN-02",
+      "modulo": "Sponsor Center",
+      "fase": "P8",
+      "qa": [
+        "QA-31",
+        "QA-51",
+        "QA-65"
+      ]
+    },
+    {
+      "id": "SPN-03",
+      "modulo": "Sponsor Center",
+      "fase": "P8",
+      "qa": [
+        "QA-31",
+        "QA-51"
+      ]
+    },
+    {
+      "id": "SPN-04",
+      "modulo": "Sponsor Center",
+      "fase": "P8",
+      "qa": [
+        "QA-31",
+        "QA-51"
+      ]
+    },
+    {
+      "id": "DST-01",
+      "modulo": "Distribution Center",
+      "fase": "P8",
+      "qa": [
+        "QA-07",
+        "QA-52",
+        "QA-53"
+      ]
+    },
+    {
+      "id": "DST-02",
+      "modulo": "Distribution Center",
+      "fase": "P8",
+      "qa": [
+        "QA-07",
+        "QA-52",
+        "QA-53"
+      ]
+    },
+    {
+      "id": "DST-03",
+      "modulo": "Distribution Center",
+      "fase": "P8",
+      "qa": [
+        "QA-07",
+        "QA-52",
+        "QA-53"
+      ]
+    },
+    {
+      "id": "DST-04",
+      "modulo": "Distribution Center",
+      "fase": "P8",
+      "qa": [
+        "QA-07",
+        "QA-52",
+        "QA-53",
+        "QA-65"
+      ]
+    },
+    {
+      "id": "DST-05",
+      "modulo": "Distribution Center",
+      "fase": "P8",
+      "qa": [
+        "QA-07",
+        "QA-52",
+        "QA-53"
+      ]
+    },
+    {
+      "id": "CMD-01",
+      "modulo": "Command Center",
+      "fase": "P0/P4/P9",
+      "qa": [
+        "QA-01",
+        "QA-08",
+        "QA-10",
+        "QA-13",
+        "QA-14",
+        "QA-15",
+        "QA-16",
+        "QA-17",
+        "QA-18",
+        "QA-19",
+        "QA-20",
+        "QA-21",
+        "QA-22",
+        "QA-23",
+        "QA-24",
+        "QA-25",
+        "QA-54",
+        "QA-55",
+        "QA-63"
+      ]
+    },
+    {
+      "id": "CMD-02",
+      "modulo": "Command Center",
+      "fase": "P0/P4/P9",
+      "qa": [
+        "QA-01",
+        "QA-08",
+        "QA-10",
+        "QA-13",
+        "QA-14",
+        "QA-15",
+        "QA-16",
+        "QA-17",
+        "QA-18",
+        "QA-19",
+        "QA-20",
+        "QA-21",
+        "QA-22",
+        "QA-23",
+        "QA-24",
+        "QA-25",
+        "QA-54",
+        "QA-55",
+        "QA-66"
+      ]
+    },
+    {
+      "id": "CMD-03",
+      "modulo": "Command Center",
+      "fase": "P0/P4/P9",
+      "qa": [
+        "QA-01",
+        "QA-08",
+        "QA-10",
+        "QA-13",
+        "QA-14",
+        "QA-15",
+        "QA-16",
+        "QA-17",
+        "QA-18",
+        "QA-19",
+        "QA-20",
+        "QA-21",
+        "QA-22",
+        "QA-23",
+        "QA-24",
+        "QA-25",
+        "QA-54",
+        "QA-55",
+        "QA-57"
+      ]
+    },
+    {
+      "id": "CMD-04",
+      "modulo": "Command Center",
+      "fase": "P0/P4/P9",
+      "qa": [
+        "QA-01",
+        "QA-08",
+        "QA-10",
+        "QA-13",
+        "QA-14",
+        "QA-15",
+        "QA-16",
+        "QA-17",
+        "QA-18",
+        "QA-19",
+        "QA-20",
+        "QA-21",
+        "QA-22",
+        "QA-23",
+        "QA-24",
+        "QA-25",
+        "QA-54",
+        "QA-55",
+        "QA-59"
+      ]
+    },
+    {
+      "id": "CMD-05",
+      "modulo": "Command Center",
+      "fase": "P0/P4/P9",
+      "qa": [
+        "QA-01",
+        "QA-08",
+        "QA-10",
+        "QA-13",
+        "QA-14",
+        "QA-15",
+        "QA-16",
+        "QA-17",
+        "QA-18",
+        "QA-19",
+        "QA-20",
+        "QA-21",
+        "QA-22",
+        "QA-23",
+        "QA-24",
+        "QA-25",
+        "QA-54",
+        "QA-55",
+        "QA-60",
+        "QA-63",
+        "QA-66"
+      ]
+    }
+  ],
+  "pruebas": [
+    "QA-01",
+    "QA-02",
+    "QA-03",
+    "QA-04",
+    "QA-05",
+    "QA-06",
+    "QA-07",
+    "QA-08",
+    "QA-09",
+    "QA-10",
+    "QA-11",
+    "QA-12",
+    "QA-13",
+    "QA-14",
+    "QA-15",
+    "QA-16",
+    "QA-17",
+    "QA-18",
+    "QA-19",
+    "QA-20",
+    "QA-21",
+    "QA-22",
+    "QA-23",
+    "QA-24",
+    "QA-25",
+    "QA-26",
+    "QA-27",
+    "QA-28",
+    "QA-29",
+    "QA-30",
+    "QA-31",
+    "QA-32",
+    "QA-33",
+    "QA-34",
+    "QA-35",
+    "QA-36",
+    "QA-37",
+    "QA-38",
+    "QA-39",
+    "QA-40",
+    "QA-41",
+    "QA-42",
+    "QA-43",
+    "QA-44",
+    "QA-45",
+    "QA-46",
+    "QA-47",
+    "QA-48",
+    "QA-49",
+    "QA-50",
+    "QA-51",
+    "QA-52",
+    "QA-53",
+    "QA-54",
+    "QA-55",
+    "QA-56",
+    "QA-57",
+    "QA-58",
+    "QA-59",
+    "QA-60",
+    "QA-61",
+    "QA-62",
+    "QA-63",
+    "QA-64",
+    "QA-65",
+    "QA-66",
+    "QA-67"
+  ],
+  "contratos": [
+    {
+      "ruta": "/api/public/station/{stationId}/status",
+      "metodo": "get",
+      "operacion": "getStationStatus",
+      "requisitos": [
+        "RAD-04"
+      ]
+    },
+    {
+      "ruta": "/api/public/station/{stationId}/schedule",
+      "metodo": "get",
+      "operacion": "getStationSchedule",
+      "requisitos": [
+        "RAD-03"
+      ]
+    },
+    {
+      "ruta": "/api/public/episodes",
+      "metodo": "get",
+      "operacion": "listPublicEpisodes",
+      "requisitos": [
+        "DST-01"
+      ]
+    },
+    {
+      "ruta": "/api/public/episodes/{slug}",
+      "metodo": "get",
+      "operacion": "getPublicEpisode",
+      "requisitos": [
+        "POD-06"
+      ]
+    },
+    {
+      "ruta": "/api/public/startups",
+      "metodo": "get",
+      "operacion": "listPublicStartups",
+      "requisitos": [
+        "STA-02"
+      ]
+    },
+    {
+      "ruta": "/api/startups/{id}/submit",
+      "metodo": "post",
+      "operacion": "submitPassport",
+      "requisitos": [
+        "STA-01"
+      ]
+    },
+    {
+      "ruta": "/api/connections",
+      "metodo": "post",
+      "operacion": "createConnection",
+      "requisitos": [
+        "STA-04"
+      ]
+    },
+    {
+      "ruta": "/api/connections/{id}/decision",
+      "metodo": "post",
+      "operacion": "decideConnection",
+      "requisitos": [
+        "STA-04"
+      ]
+    },
+    {
+      "ruta": "/api/podcasts/briefs",
+      "metodo": "post",
+      "operacion": "createBrief",
+      "requisitos": [
+        "POD-04"
+      ]
+    },
+    {
+      "ruta": "/api/podcasts/{id}/review",
+      "metodo": "post",
+      "operacion": "reviewEpisode",
+      "requisitos": [
+        "POD-06"
+      ]
+    },
+    {
+      "ruta": "/api/publications/{id}/decision",
+      "metodo": "post",
+      "operacion": "publishEpisode",
+      "requisitos": [
+        "DST-01"
+      ]
+    },
+    {
+      "ruta": "/api/rooms/{id}/turns",
+      "metodo": "post",
+      "operacion": "requestTurn",
+      "requisitos": [
+        "AGT-04"
+      ]
+    },
+    {
+      "ruta": "/api/rooms/{id}/turn-grants",
+      "metodo": "post",
+      "operacion": "grantTurn",
+      "requisitos": [
+        "AGT-04"
+      ]
+    },
+    {
+      "ruta": "/api/sessions/{id}/consents",
+      "metodo": "post",
+      "operacion": "recordSessionConsent",
+      "requisitos": [
+        "MTG-06"
+      ]
+    },
+    {
+      "ruta": "/api/radio/stations/{id}/manifests/approve",
+      "metodo": "post",
+      "operacion": "approveManifest",
+      "requisitos": [
+        "RAD-03"
+      ]
+    },
+    {
+      "ruta": "/api/radio/observations",
+      "metodo": "post",
+      "operacion": "recordSignalObservation",
+      "requisitos": [
+        "RAD-04"
+      ]
+    },
+    {
+      "ruta": "/api/radio/playout-events",
+      "metodo": "post",
+      "operacion": "recordPlayoutEvent",
+      "requisitos": [
+        "SPN-02"
+      ]
+    },
+    {
+      "ruta": "/api/runs/{id}/reservations",
+      "metodo": "post",
+      "operacion": "reserveRun",
+      "requisitos": [
+        "CMD-01"
+      ]
+    },
+    {
+      "ruta": "/podcast.xml",
+      "metodo": "get",
+      "operacion": "getPodcastRss",
+      "requisitos": [
+        "DST-02"
+      ]
+    }
+  ]
+}

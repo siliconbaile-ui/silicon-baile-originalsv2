@@ -11,7 +11,7 @@ import PrototypeDialog from '@/components/silicon/PrototypeDialog';
 export default function SiliconShell({ children }) {
   const path = useRouterState({ select: state => state.location.pathname });
   const room = path.startsWith('/agent-connect') || path === '/the-club';
-  const radio = path === '/orbital-radio' || path === '/a-la-carta';
+  const radio = path === '/orbital-radio' || path === '/a-la-carta' || path.startsWith('/episodios/');
   const active = path.startsWith('/control') ? 'Control interno' : path === '/podcast-factory' ? 'Podcast Factory' : path === '/meeting-studio' ? 'Meeting Studio' : path === '/continuidad' ? 'Continuidad' : path.startsWith('/radio-ops') ? 'Radio Ops'
     : room ? (path === '/the-club' ? 'The Club' : 'Agent Connect') : radio ? 'Orbital Radio' : 'Startup Connect';
   return <SiliconSession><AudioEngine><AgentCallProvider><div className={`sb-shell ${room ? 'sb-room-mode' : path === '/orbital-radio' ? 'sb-radio-mode' : ''}`}>

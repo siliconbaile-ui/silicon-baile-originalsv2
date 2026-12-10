@@ -1,6 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
+import { getRequest } from '@tanstack/react-start/server';
+import { paginaEpisodios, respuestaEpisodio, tieneFichaPublica } from '@/lib/escucha-publica.server';
 import { ahoraIso, assertAdmin } from '@/lib/admin.server';
 
 const Id = z.string().min(1).max(64);
@@ -16,10 +18,30 @@ async function conArchivos(e, caps) {
   return caps.map(c => ({ ...Object.fromEntries(CAMPOS.map(k => [k, c[k] ?? ''])), ficha_id: c.ficha_id || '', archivo: porId.get(c.archivo_id) ?? null }));
 }
 
+export const leerEpisodioPublico = createServerFn({ method: 'GET' }).validator(z.object({ slug: z.string() })).handler(async ({ context, data }) => {
+  const res = await respuestaEpisodio(context.getBase44().asServiceRole.entities, data.slug, new URL(getRequest().url).origin);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('No se pudo cargar el episodio.');
+  return res.json();
+});
+
+export const cargarPaginaEpisodios = createServerFn({ method: 'GET' })
+  .validator(z.object({ cursor: z.string().regex(/^[A-Za-z0-9_-]{6,64}$/).optional() }))
+  .handler(({ context, data }) => paginaEpisodios(context.getBase44().asServiceRole.entities, data));
+
 export const listCapitulosPublicados = createServerFn({ method: 'GET' }).handler(async ({ context }) => {
   const e = context.getBase44().asServiceRole.entities;
-  const caps = await conArchivos(e, await e.CapituloPodcast.filter({ estado: 'publicado' }, '-publicado_en', 200));
-  return caps.filter(c => c.archivo).map(({ id, titulo, ficha_id, archivo }) => ({ id, titulo, ficha_id, archivo }));
+  const publicados = await e.CapituloPodcast.filter({ estado: 'publicado' }, '-publicado_en', 200);
+  const ids = [...new Set(publicados.map(c => c.archivo_id).filter(Boolean))];
+  if (!ids.length) return [];
+  const autorizados = await e.ArchivoAudio.filter({ id: { $in: ids }, derechos: 'autorizado' }, '-created_date', ids.length);
+  const porId = new Map(autorizados.map(a => [a.id, a]));
+  return publicados.flatMap(c => {
+    const a = porId.get(c.archivo_id);
+    if (!a) return [];
+    return [{ id: c.id, titulo: c.titulo, ficha_id: c.ficha_id, detalleDisponible: tieneFichaPublica(c, a),
+      archivo: { id: a.id, titulo: a.titulo, autoria: a.autoria || '', duracion: a.duracion_seg || 0, version: a.sha256 || null } }];
+  });
 });
 
 export const listMisCapitulos = createServerFn({ method: 'GET' }).middleware([requireUser]).handler(async ({ context }) => {

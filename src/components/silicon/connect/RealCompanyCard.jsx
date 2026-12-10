@@ -22,6 +22,7 @@ export default function RealCompanyCard({ ficha: f, red, capitulo }) {
         : relacion ? <Link className="sb-small-btn" to={relacion.estado === 'aceptada' ? '/mis-conexiones' : '/solicitudes'}><Chain />{relacion.estado === 'aceptada' ? 'Conectadas' : 'Solicitud pendiente'}</Link>
         : <button type="button" className="sb-small-btn" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}><Chain />Solicitar conexión</button>}
       {capitulo && <button type="button" className="sb-small-btn" onClick={() => reproducir([capitulo.archivo])}><Play />{capitulo.titulo}</button>}
+      {capitulo?.detalleDisponible && <Link className="sb-small-btn" to="/episodios/$slug" params={{ slug: capitulo.id }}>Ver episodio</Link>}
       {f.sitio_web && <a className="sb-small-btn" href={f.sitio_web} target="_blank" rel="noopener noreferrer"><ExternalLink />Sitio web</a>}
     </div>
     {abierto && !propia && !relacion && <ConnectRequestForm ficha={f} red={red} onDone={() => setAbierto(false)} />}

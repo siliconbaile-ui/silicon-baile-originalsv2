@@ -15,7 +15,7 @@ export default function EmisionPropia({ emision }) {
   return <section className="sb-surface grid gap-3 p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <span className="sb-ctl-state"><i className="sb-led bg-amber text-amber" aria-hidden="true" />{disponible ? 'Disponible para escucha' : 'Sin material autorizado'}</span>
-      <a className="sb-btn text-sm" href={SEÑAL} target="_blank" rel="noreferrer"><Signal className="h-4 w-4" />Abrir la señal</a>
+      <a className="sb-btn text-sm" href={SEÑAL} target="_blank" rel="noreferrer"><Signal className="h-4 w-4" />Escuchar secuencia individual</a>
     </div>
     <dl className="grid gap-1.5 text-sm">{filas.map(([k, v]) => <div key={k} className="grid gap-1 sm:grid-cols-[13rem_1fr]"><dt className="text-muted-foreground">{k}</dt><dd className="break-all">{String(v)}</dd></div>)}</dl>
     <p className="text-xs text-muted-foreground">El motor de la app encadena archivos autorizados por sesión del reproductor. El reintento es local y no demuestra continuidad para todos los oyentes, salida a Icecast ni una emisión 24/7.</p>

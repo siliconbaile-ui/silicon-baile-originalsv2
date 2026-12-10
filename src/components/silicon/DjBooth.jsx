@@ -204,7 +204,7 @@ export default function DjBooth({ catalogo = [], programaActual = null }) {
           <div className="grid gap-1"><input id="dj-crossfader" type="range" min="-1" max="1" step="0.01" value={mezcla} onChange={e => actualizarMezcla(Number(e.target.value))} aria-valuetext={`Deck A ${porcentajeA} por ciento, Deck B ${porcentajeB} por ciento`} className="w-full accent-orange-500" /><div className="flex justify-between text-xs text-muted-foreground"><span>Deck A</span><span>Centro</span><span>Deck B</span></div></div>
         </div>
         {admin && <div className="grid gap-2 rounded-xl border border-border p-4">
-          <p className="sb-note">{programaActual ? `Programa al aire: ${programaActual.nombre}. El set se agregará al final de su secuencia para oyentes que inicien o reconecten la señal.` : 'No hay un programa publicado al aire. La parrilla no se puede modificar desde la cabina en este momento.'}</p>
+          <p className="sb-note">{programaActual ? `Bloque programado: ${programaActual.nombre}. El set se agregará al final de su secuencia para oyentes que inicien o reconecten la señal.` : 'No hay un bloque programado a esta hora. La parrilla no se puede modificar desde la cabina en este momento.'}</p>
           <button type="button" className="sb-primary justify-self-start" disabled={!puedePublicar || publicacion.isPending} onClick={() => {
             if (window.confirm(`¿Agregar Deck A y luego Deck B al final de la parrilla pública de «${programaActual.nombre}»?`)) publicacion.mutate();
           }}>{publicacion.isPending ? <Loader2 className="animate-spin" /> : <Radio />}Enviar secuencia A → B al playout propio</button>
