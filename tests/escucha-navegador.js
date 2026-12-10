@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-import { abrirFixture } from './fixtures/base44-local.js';
+import { abrirFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
 
 const worker = 'http://127.0.0.1:8796';
-test('P1 · escucha anónima en el Worker local con catálogo y borrador aislados', { timeout: 90000 }, async t => {
+test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout: 90000 }, async t => {
   const fixture = await abrirFixture();
   t.after(fixture.close);
   const headers = { 'Base44-App-Id': 'fixture-sdd-local', 'Base44-Service-Authorization': 'Bearer fixture-local', 'Base44-Api-Url': fixture.origin };
@@ -73,6 +73,11 @@ test('P1 · escucha anónima en el Worker local con catálogo y borrador aislado
   await page.getByText('15 fichas aprobadas', { exact: true }).waitFor();
   assert.equal(await page.getByText('Retirada QA', { exact: true }).count(), 0);
   assert.equal(await page.getByText('qa-titular-privado', { exact: true }).count(), 0);
+  const marcas = page.getByRole('region', { name: 'Tecnología y programas' });
+  await marcas.scrollIntoViewIfNeeded();
+  assert.deepEqual(await marcas.getByRole('img').evaluateAll(logos => logos.map(logo => logo.alt)),
+    ['ElevenLabs Grants', 'Neo4j®', 'Base44', 'GitHub']);
+  await page.waitForFunction(() => [...document.querySelectorAll('.sb-stack-logo img')].every(logo => logo.complete && logo.naturalWidth));
   await page.goto(worker + '/a-la-carta');
   await page.getByRole('link', { name: 'Primer episodio de prueba' }).click();
   const play = page.getByRole('button', { name: 'Escuchar episodio' });
@@ -140,5 +145,39 @@ test('P1 · escucha anónima en el Worker local con catálogo y borrador aislado
   await fallo.selectOption('');
   await control.getByRole('button', { name: 'Verificar señal' }).click();
   await control.getByText(/Sonda conforme · audio editorial/).waitFor();
+  const [emisor, receptor] = await Promise.all(['emisor', 'receptor'].map(async identidad => {
+    const sesion = await browser.newContext();
+    await sesion.addInitScript(token => localStorage.setItem('base44_access_token', token), 'qa-local-' + identidad);
+    await sesion.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== worker) return route.abort();
+      if (url.pathname.endsWith('/entities/User/me')) return route.fulfill({ json: cuentasStartupFixture[identidad] });
+      return route.continue({ headers: { ...route.request().headers(), ...headers } });
+    });
+    return sesion.newPage();
+  }));
+  await emisor.goto(worker + '/?pais=México');
+  await emisor.getByRole('list', { name: 'Fichas aprobadas' }).getByRole('button', { name: 'Solicitar conexión' }).click();
+  const enviar = emisor.getByRole('button', { name: 'Enviar solicitud', exact: true });
+  await enviar.waitFor();
+  assert.equal(await enviar.isDisabled(), true);
+  await emisor.getByRole('checkbox', { name: /ambas partes verán el correo/ }).check();
+  await enviar.click();
+  await emisor.getByRole('link', { name: 'Solicitud pendiente' }).waitFor();
+
+  await receptor.goto(worker + '/solicitudes');
+  const aceptar = receptor.getByRole('button', { name: 'Aceptar y compartir mi correo' });
+  await aceptar.waitFor();
+  assert.equal(await receptor.getByText(cuentasStartupFixture.emisor.email, { exact: true }).count(), 0);
+  await aceptar.click();
+  await receptor.getByText('No tienes solicitudes pendientes.').waitFor();
+  await Promise.all([emisor, receptor].map(p => p.goto(worker + '/mis-conexiones')));
+  await emisor.getByRole('link', { name: cuentasStartupFixture.receptor.email, exact: true }).waitFor();
+  await receptor.getByRole('link', { name: cuentasStartupFixture.emisor.email, exact: true }).waitFor();
+  await receptor.getByRole('button', { name: 'Retirar consentimiento' }).click();
+  await receptor.getByText('Aún no tienes conexiones aceptadas.').waitFor();
+  await emisor.reload();
+  await emisor.getByText('Aún no tienes conexiones aceptadas.').waitFor();
+  assert.equal(await emisor.getByRole('link', { name: cuentasStartupFixture.receptor.email, exact: true }).count(), 0);
   assert.deepEqual(fixture.inesperadas, []);
 });

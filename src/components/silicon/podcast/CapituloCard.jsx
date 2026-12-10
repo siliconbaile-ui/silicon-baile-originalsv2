@@ -15,6 +15,6 @@ export default function CapituloCard({ capitulo: c, onChange }) {
     {c.guion && <details><summary className="cursor-pointer text-sm text-primary">Ver guion</summary><Md className="mt-2 text-sm">{c.guion}</Md></details>}
     {c.notas_produccion && <p className="text-sm"><span className="text-muted-foreground">Producción:</span> {c.notas_produccion}</p>}
     {c.estado === 'cambios_pedidos' && c.comentario_titular && <p className="text-sm"><span className="text-muted-foreground">Tus cambios:</span> {c.comentario_titular}</p>}
-    {c.estado === 'en_revision' && <RevisionForm id={c.id} onDone={onChange} />}
+    {c.estado === 'en_revision' && <RevisionForm key={c.updated_date} capitulo={c} onDone={onChange} />}
   </article>;
 }

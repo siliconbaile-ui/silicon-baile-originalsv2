@@ -14,6 +14,24 @@ const audio = Buffer.concat(Array(frames).fill(frame));
 const master = { ...original, duracion_seg: frames * 1152 / 44100, tamano_bytes: audio.length,
   sha256: createHash('sha256').update(audio).digest('hex') };
 
+export const cuentasStartupFixture = {
+  emisor: { id: 'qa-emisor', email: 'emisor@example.invalid', full_name: 'Emisor QA', role: 'user' },
+  receptor: { id: 'qa-receptor', email: 'receptor@example.invalid', full_name: 'Receptor QA', role: 'user' },
+};
+
+const coincide = (fila, filtro) => Object.entries(filtro).every(([key, value]) => {
+  if (key === '$or') return value.some(f => coincide(fila, f));
+  if (value?.$in) return value.$in.includes(fila[key]);
+  if (value?.$lt) return fila[key] < value.$lt;
+  return fila[key] === value;
+});
+
+async function leerJson(req) {
+  const partes = [];
+  for await (const parte of req) partes.push(parte);
+  return JSON.parse(Buffer.concat(partes).toString());
+}
+
 export async function abrirFixture() {
   const tablas = {
     CapituloPodcast: [publicado, { ...publicado, id: 'episodio03', titulo: 'Segundo episodio de prueba' },
@@ -23,12 +41,16 @@ export async function abrirFixture() {
       ...Array.from({ length: 14 }, (_, i) => ({
         id: 'ficha-cl-' + i, nombre: 'Costera ' + (i + 1), pais: 'Chile', etapa: 'Seed',
         sector: 'Mar', actividad: 'Análisis de olas', busca: 'Pilotos y alianzas', estado: 'publicada',
-        owner_id: 'qa-titular-privado',
+        owner_id: i === 0 ? cuentasStartupFixture.emisor.id : 'qa-titular-privado',
       })),
       { id: 'ficha-mx', nombre: 'Salud Norte', pais: 'México', etapa: 'Growth', sector: 'Salud',
-        actividad: 'Salud rural', busca: 'Inversión local', estado: 'publicada' },
+        actividad: 'Salud rural', busca: 'Inversión local', estado: 'publicada', owner_id: cuentasStartupFixture.receptor.id },
       { id: 'ficha-privada', nombre: 'Retirada QA', pais: 'Chile', etapa: 'Idea', estado: 'retirada' },
     ],
+    StartupPassport: Object.values(cuentasStartupFixture).map(u => ({
+      id: 'passport-' + u.id, created_by_id: u.id, visibilidad: 'revision_directorio', nombre: u.full_name,
+    })),
+    ConexionStartup: [],
     ProgramaRadio: [
       { id: 'programatest', nombre: 'Bloque de prueba', estado: 'publicado', dias: ['lun','mar','mie','jue','vie','sab','dom'], hora_inicio: '00:00', hora_fin: '24:00', archivos: [] },
       { id: 'programaprivado', nombre: 'Parrilla privada', estado: 'borrador', dias: ['lun'], hora_inicio: '00:00', hora_fin: '24:00' },
@@ -60,18 +82,31 @@ export async function abrirFixture() {
     const json = (status, data) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(data)); };
     const match = /^\/api\/apps\/[^/]+\/entities\/([^/]+)(?:\/([^/]+))?$/.exec(url.pathname);
     const entorno = req.headers['x-data-env'] === 'dev' ? pruebas : tablas;
+    if (req.method === 'GET' && match?.[1] === 'User' && match[2] === 'me') {
+      const identidad = /^Bearer qa-local-(emisor|receptor)$/.exec(req.headers.authorization || '');
+      return identidad ? json(200, cuentasStartupFixture[identidad[1]]) : json(401, {});
+    }
+    if (match?.[1] === 'ConexionStartup' && req.method === 'POST' && !match[2]) {
+      const datos = await leerJson(req);
+      const fila = { ...datos, id: 'solicitud-' + (entorno.ConexionStartup.length + 1), created_date: new Date().toISOString() };
+      entorno.ConexionStartup.push(fila);
+      return json(200, fila);
+    }
+    if (match?.[1] === 'ConexionStartup' && req.method === 'PATCH' && match[2] === 'update-many') {
+      const { query, data } = await leerJson(req);
+      const filas = entorno.ConexionStartup.filter(row => coincide(row, query));
+      for (const fila of filas) Object.assign(fila, data.$set);
+      return json(200, { success: true, updated: filas.length, has_more: false });
+    }
     if (req.method === 'GET' && match && entorno[match[1]]) {
       const filas = entorno[match[1]];
+      const filtro = JSON.parse(url.searchParams.get('q') || '{}');
+      if (match[2] === 'count') return json(200, { count: filas.filter(f => coincide(f, filtro)).length });
       if (match[2]) {
         const row = filas.find(f => f.id === match[2]);
         return json(row ? 200 : 404, row || {});
       }
-      const filtro = JSON.parse(url.searchParams.get('q') || '{}');
-      const coinciden = filas.filter(f => Object.entries(filtro).every(([key, value]) => {
-        if (value?.$in) return value.$in.includes(f[key]);
-        if (value?.$lt) return f[key] < value.$lt;
-        return f[key] === value;
-      }));
+      const coinciden = filas.filter(f => coincide(f, filtro));
       if (url.searchParams.get('sort') === '-id') coinciden.sort((a,b) => b.id.localeCompare(a.id));
       return json(200, coinciden.slice(0, Number(url.searchParams.get('limit') || coinciden.length)));
     }

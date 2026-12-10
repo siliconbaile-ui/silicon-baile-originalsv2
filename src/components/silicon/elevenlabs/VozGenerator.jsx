@@ -13,8 +13,13 @@ export default function VozGenerator({ capitulo, voces, guionGuardado }) {
   const [voz, setVoz] = useState(voces[0]?.id ?? '');
   const [modelo, setModelo] = useState(MODELOS_VOZ[0].id);
   const mutation = useMutation({
-    mutationFn: () => send({ data: { id: capitulo.id, voice_id: voz, voz_nombre: voces.find(v => v.id === voz)?.nombre ?? '', model_id: modelo } }),
-    onSuccess: r => { toast.success(r.autorizado ? 'Voz generada y asignada a esta versión.' : 'Voz generada. Plan gratuito: revisa sus derechos en Archivos antes de asignarla.'); router.invalidate(); },
+    mutationFn: () => send({ data: { id: capitulo.id, revision: capitulo.updated_date, voice_id: voz, voz_nombre: voces.find(v => v.id === voz)?.nombre ?? '', model_id: modelo } }),
+    onSuccess: r => {
+      if (r.asignado) toast.success('Voz validada y asignada a esta versión.');
+      else if (r.autorizado) toast.info('Voz guardada en Archivos. El capítulo cambió durante la generación.');
+      else toast.info('Voz guardada en Archivos. Revisa sus derechos antes de asignarla.');
+      router.invalidate();
+    },
   });
   if (!voces.length) return null;
   return <fieldset className="grid gap-2 rounded-lg border border-border p-3">

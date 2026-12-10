@@ -12,3 +12,5 @@ Los filtros y la paginación usan la proyección pública existente de hasta 200
 Worker local con fixture de Base44 y Chromium. El directorio mostró 12 de 14 coincidencias en la primera página y dos en la segunda. Se comprobó el resultado vacío por interés, limpiar filtros y la exclusión de la ficha retirada. La suite mantiene la reproducción de P1, la sonda P2 y su ejercicio de contingencia.
 
 En Datos de prueba de Base44 se retiró una conexión sintética con un cambio condicional. El servidor actualizó una fila, vació ambos correos y rechazó una escritura basada en el estado anterior. Las pruebas unitarias cubren emisor, receptor y un tercero. El flujo con dos sesiones de usuario en Base44 queda pendiente.
+
+El Worker local pasó el recorrido de dos sesiones sintéticas con fichas aprobadas. El emisor consintió el intercambio, el receptor aceptó, ambas sesiones vieron el correo de la otra parte y el retiro lo ocultó en ambas al volver a consultar. Son cuentas del fixture de la suite. El recorrido con las sesiones reales del entorno Base44 permanece abierto.
