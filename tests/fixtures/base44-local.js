@@ -76,6 +76,7 @@ export async function abrirFixture() {
     { tipo:'mantenimiento', estado:'registrada', referencia:REFERENCIA_MANIFIESTO, detalle:JSON.stringify(config) },
   ] };
   const inesperadas = [];
+  const lecturas = [];
   let audioEnsayoPodcast;
   let origin;
   const server = createServer(async (req, res) => {
@@ -102,6 +103,7 @@ export async function abrirFixture() {
     if (req.method === 'GET' && match && entorno[match[1]]) {
       const filas = entorno[match[1]];
       const filtro = JSON.parse(url.searchParams.get('q') || '{}');
+      lecturas.push(match[1]);
       if (match[2] === 'count') return json(200, { count: filas.filter(f => coincide(f, filtro)).length });
       if (match[2]) {
         const row = filas.find(f => f.id === match[2]);
@@ -151,5 +153,5 @@ export async function abrirFixture() {
     });
     tablas.CapituloPodcast.push({ ...publicado, id: 'episodioensayo', titulo: 'Máster de ensayo P4', archivo_id: 'archivoensayo' });
   }
-  return { origin, inesperadas, incorporarEnsayoPodcast, prepararCatalogoDev: () => { pruebas.ArchivoAudio.push({ ...master, id: 'desarrollo01', titulo: 'Tonos de prueba', en_catalogo: true }); }, close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }) };
+  return { origin, inesperadas, lecturas, incorporarEnsayoPodcast, prepararCatalogoDev: () => { pruebas.ArchivoAudio.push({ ...master, id: 'desarrollo01', titulo: 'Tonos de prueba', en_catalogo: true }); }, close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }) };
 }

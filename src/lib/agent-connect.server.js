@@ -1,7 +1,9 @@
 import { secrets } from 'base44:runtime';
+import { getRequest } from '@tanstack/react-start/server';
 import { leerMensajesAgentConnectAura } from '@/lib/neo4j-aura.server';
+import { prepararAportesAgentConnect, sesionAgentConnectAura } from '@/lib/agent-connect-aportes';
 
-export const SALA_AGENT_CONNECT = 'startup-network-2027';
+export const enDatosDePruebaAgentConnect = () => getRequest().headers.get('X-Data-Env') === 'dev';
 
 export const credencialesAgentConnect = () => ({
   uri: secrets.get('NEO4J_URI'),
@@ -25,22 +27,11 @@ export async function elegibilidadAgentConnect(context) {
   return { elegible: true, moderador: false, estado: 'aprobado', passport, ficha };
 }
 
-export async function filtrarMensajesAgentConnectPublicados(entities, mensajes) {
-  if (!Array.isArray(mensajes) || !mensajes.length) return [];
-  const ids = mensajes.map(mensaje => mensaje.id);
-  const publicados = await entities.MensajeAgentConnect.filter({
-    sala_id: SALA_AGENT_CONNECT,
-    mensaje_id: { $in: ids },
-    estado_publicacion: 'publicado',
-  }, '-momento', 40);
-  const permitidos = new Set(publicados.map(mensaje => mensaje.mensaje_id));
-  return mensajes.filter(mensaje => permitidos.has(mensaje.id)).slice(0, 6);
-}
-
 export async function contextoAgentConnectParaLya(context, credentials) {
-  const elegibilidad = await elegibilidadAgentConnect(context);
-  if (!elegibilidad.elegible) return [];
-  const grafo = await leerMensajesAgentConnectAura(credentials, SALA_AGENT_CONNECT, 40);
-  if (!Array.isArray(grafo)) return null;
-  return filtrarMensajesAgentConnectPublicados(context.getBase44().asServiceRole.entities, grafo);
+  return prepararAportesAgentConnect({
+    permitido: (await elegibilidadAgentConnect(context)).elegible,
+    leer: sesion => leerMensajesAgentConnectAura(credentials, sesion, 40),
+    entities: context.getBase44().asServiceRole.entities,
+    sesion: sesionAgentConnectAura(enDatosDePruebaAgentConnect()),
+  });
 }

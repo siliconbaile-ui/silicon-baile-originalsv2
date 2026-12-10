@@ -15,6 +15,7 @@ export function getRouter() {
     defaultErrorComponent: DefaultCatchBoundary,
     defaultNotFoundComponent: () => <NotFound />,
     scrollRestoration: true,
+    scrollToTopSelectors: ['.sb-content-pane'],
   });
   // Provides QueryClientProvider and ships queries fetched during SSR to the browser cache.
   setupRouterSsrQueryIntegration({ router, queryClient });

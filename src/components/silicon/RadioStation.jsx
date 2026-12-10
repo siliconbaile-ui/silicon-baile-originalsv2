@@ -102,7 +102,7 @@ export default function RadioStation({ data }) {
         </section>)}
       </div>
 
-      <StackFooter compact />
+      <StackFooter orbital />
     </div>
   </section>;
 }

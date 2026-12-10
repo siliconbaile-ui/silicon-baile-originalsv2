@@ -23,9 +23,10 @@ export default function AgentVoiceCall() {
   const [usarMemoria, setUsarMemoria] = useState(false);
   const [usarAgentConnect, setUsarAgentConnect] = useState(false);
   const [probarHerramientas, setProbarHerramientas] = useState(false);
-  const memoria = useQuery({ queryKey: ['memoria-lya-call', user?.id], queryFn: () => leerMemoria(), enabled: !!user, staleTime: 0 });
-  const agentConnect = useQuery({ queryKey: ['agent-connect-lya', user?.id], queryFn: () => leerAgentConnect(), enabled: !!user, staleTime: 0 });
   const { activa, empezar } = call;
+  const prepararContexto = !!user && aceptado && !activa && !probarHerramientas;
+  const memoria = useQuery({ queryKey: ['memoria-lya-call', user?.id], queryFn: () => leerMemoria(), enabled: prepararContexto, staleTime: 0 });
+  const agentConnect = useQuery({ queryKey: ['agent-connect-lya', user?.id], queryFn: () => leerAgentConnect(), enabled: prepararContexto, staleTime: 0 });
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [call.mensajes.length]);
   return <section id="llamada-lya" className="sb-surface sb-room-voice" aria-labelledby="orbital-voz">
     <header className="sb-room-voice-header">
@@ -45,16 +46,17 @@ export default function AgentVoiceCall() {
       <input id="acepto-consentimiento-voz" type="checkbox" checked={aceptado} onChange={e => setAceptado(e.target.checked)} aria-describedby="consentimiento-voz" />
       <span>Acepto transmitir mi voz a ElevenLabs para esta llamada privada.</span>
     </label>}
-    {user && !activa && !probarHerramientas && memoria.data?.permitida && memoria.data?.grafoDisponible && memoria.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-memoria-voz">
+    {prepararContexto && (memoria.isPending || agentConnect.isPending) && <p className="sb-note" role="status">Consultando las opciones de contexto para esta llamada…</p>}
+    {prepararContexto && memoria.data?.permitida && memoria.data?.grafoDisponible && memoria.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-memoria-voz">
       <input id="incluir-memoria-voz" type="checkbox" checked={usarMemoria} onChange={e => setUsarMemoria(e.target.checked)} />
       <span>Incluir hasta los seis recuerdos personales más recientes ({memoria.data.cantidad} guardados) en esta llamada privada.</span>
     </label>}
-    {user && !activa && !probarHerramientas && memoria.data?.permitida && memoria.data?.grafoDisponible === false && <p className="sb-note" role="status">La memoria personal no está disponible para esta llamada.</p>}
-    {user && !activa && !probarHerramientas && agentConnect.data?.elegible && agentConnect.data?.grafoDisponible && agentConnect.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-agent-connect-voz">
+    {prepararContexto && (memoria.isError || (memoria.data?.permitida && memoria.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La memoria personal no está disponible para esta llamada.</p>}
+    {prepararContexto && agentConnect.data?.elegible && agentConnect.data?.grafoDisponible && agentConnect.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-agent-connect-voz">
       <input id="incluir-agent-connect-voz" type="checkbox" checked={usarAgentConnect} onChange={e => setUsarAgentConnect(e.target.checked)} />
       <span>Incluir hasta seis mensajes de Agent Connect consentidos por sus autores ({agentConnect.data.cantidad} disponibles) en esta llamada privada.</span>
     </label>}
-    {user && !activa && !probarHerramientas && agentConnect.data?.elegible && agentConnect.data?.grafoDisponible === false && <p className="sb-note" role="status">La conversación compartida no está disponible para esta llamada.</p>}
+    {prepararContexto && (agentConnect.isError || (agentConnect.data?.elegible && agentConnect.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La conversación compartida no está disponible para esta llamada.</p>}
     {user?.role === 'admin' && !activa && <LyaToolsPreview usar={probarHerramientas} onUsar={setProbarHerramientas} />}
     {call.herramienta && <p className="sb-note" role="status">Lya está consultando una herramienta…</p>}
     {call.fuentes.length > 0 && <details className="sb-room-voice-notice">
@@ -72,8 +74,10 @@ export default function AgentVoiceCall() {
           <button type="button" className="sb-btn" onClick={call.alternarMicro} aria-pressed={call.muted} disabled={call.estado !== 'en_llamada'}>{call.muted ? <MicOff /> : <Mic />}{call.muted ? 'Activar micrófono' : 'Silenciar'}</button>
           <button type="button" className="sb-primary" onClick={call.colgar}>{call.estado === 'conectando' ? <Loader2 className="animate-spin" /> : <PhoneOff />}Colgar</button>
         </> : <button type="button" className="sb-primary" disabled={!aceptado} onClick={() => {
-          empezar({ aceptado: true, version: VERSION_CONSENTIMIENTO_LLAMADA, usar_memoria: usarMemoria,
-            usar_agent_connect: usarAgentConnect, probar_herramientas: probarHerramientas });
+          empezar({ aceptado: true, version: VERSION_CONSENTIMIENTO_LLAMADA,
+            usar_memoria: prepararContexto && usarMemoria && memoria.data?.grafoDisponible === true,
+            usar_agent_connect: prepararContexto && usarAgentConnect && agentConnect.data?.grafoDisponible === true,
+            probar_herramientas: probarHerramientas });
           setAceptado(false);
           setUsarMemoria(false);
           setUsarAgentConnect(false);

@@ -1,22 +1,27 @@
 import { createFileRoute } from '@tanstack/react-router';
 import PodcastLibrary from '@/components/silicon/PodcastLibrary';
-import { cargarPaginaEpisodios } from '@/lib/podcast.functions';
+import { cargarBibliotecaPodcasts } from '@/lib/podcast.functions';
 import { headFor } from '@/lib/silicon-data';
-import { getRadioPublica } from '@/lib/radio-publica.functions';
+import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
+
+const bibliotecaQuery = cursor => queryOptions({
+  queryKey: ['biblioteca-podcasts', cursor ?? null],
+  queryFn: () => cargarBibliotecaPodcasts({ data: { cursor } }),
+  staleTime: 15_000,
+});
 
 export const Route = createFileRoute('/a-la-carta')({
   validateSearch: search => ({
     cursor: typeof search.cursor === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(search.cursor) ? search.cursor : undefined,
   }),
   loaderDeps: ({ search }) => ({ cursor: search.cursor }),
-  loader: async ({ deps }) => {
-    const [radio, pagina] = await Promise.all([getRadioPublica(), cargarPaginaEpisodios({ data: deps })]);
-    return { catalogo: radio.catalogo, pagina, cursor: deps.cursor, datosDePrueba: radio.datosDePrueba };
-  },
+  loader: async ({ context, deps }) => { await context.queryClient.fetchQuery(bibliotecaQuery(deps.cursor)); },
   head: headFor('A la carta'),
   component: ALaCartaPage,
 });
 
 function ALaCartaPage() {
-  return <PodcastLibrary {...Route.useLoaderData()} />;
+  const { cursor } = Route.useSearch();
+  const { data } = useSuspenseQuery(bibliotecaQuery(cursor));
+  return <PodcastLibrary {...data} />;
 }

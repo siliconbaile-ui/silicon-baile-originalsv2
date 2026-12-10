@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
 import { getRequest } from '@tanstack/react-start/server';
 import { paginaEpisodios, respuestaEpisodio, tieneFichaPublica } from '@/lib/escucha-publica.server';
+import { catalogoRadio } from '@/lib/catalogo-radio.server';
 import { ahoraIso, assertAdmin } from '@/lib/admin.server';
 
 import { aplicarRevisionPodcast, editaPodcast, estadoPodcastPublicado, revisaPodcast } from '@/lib/podcast-editorial';
@@ -29,9 +30,13 @@ export const leerEpisodioPublico = createServerFn({ method: 'GET' }).validator(z
   return res.json();
 });
 
-export const cargarPaginaEpisodios = createServerFn({ method: 'GET' })
+export const cargarBibliotecaPodcasts = createServerFn({ method: 'GET' })
   .validator(z.object({ cursor: z.string().regex(/^[A-Za-z0-9_-]{6,64}$/).optional() }))
-  .handler(({ context, data }) => paginaEpisodios(context.getBase44().asServiceRole.entities, data));
+  .handler(async ({ context, data }) => {
+    const entities = context.getBase44().asServiceRole.entities;
+    const [catalogo, pagina] = await Promise.all([catalogoRadio(entities), paginaEpisodios(entities, data)]);
+    return { catalogo, pagina, cursor: data.cursor, datosDePrueba: getRequest().headers.get('X-Data-Env') === 'dev' };
+  });
 
 export const listCapitulosPublicados = createServerFn({ method: 'GET' }).handler(async ({ context }) => {
   const e = context.getBase44().asServiceRole.entities;

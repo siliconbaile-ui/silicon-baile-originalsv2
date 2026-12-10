@@ -215,20 +215,6 @@
 .sb-orbital[data-panel=cabina] .sb-orbital-stage { display: none; }
 .sb-orbital[data-panel=cabina] .sb-orbital-tabs { justify-self: start; width: min(100%, 420px); }
 
-.sb-stack-compact {
-  grid-area: credits;
-  margin: 0;
-  padding: .18rem 0 0;
-}
-.sb-stack-compact .sb-eyebrow { font-size: .68rem; }
-.sb-stack-compact .sb-stack-marcas { grid-template-columns: minmax(78px, 1.32fr) repeat(3, minmax(0, 1fr)); gap: .18rem; margin: 0; }
-.sb-stack-compact .sb-stack-marca { padding: .12rem .28rem; }
-.sb-stack-compact .sb-stack-logo { min-height: 28px; }
-.sb-stack-compact .sb-stack-logo img { width: min(100%, 92px); height: 20px; }
-.sb-stack-compact .sb-note { display: none; }
-.sb-stack-logo .sb-el-mark { width: min(100%, 148px); }
-.sb-stack-logo .sb-el-mark img { width: 100%; height: auto; }
-
 @media (max-width: 950px) {
   .sb-radio-mode > .sb-body { display: flex; }
   .sb-radio-mode .sb-main { width: 100%; }
@@ -267,9 +253,6 @@
   .sb-orbital-stage .sb-program strong { font-size: clamp(13px, 3.8vw, 19px); }
   .sb-orbital-tabs { padding: .19rem; }
   .sb-orbital-tabs button { min-height: 44px; }
-  .sb-orbital .sb-stack-compact .sb-eyebrow { display: none; }
-  .sb-orbital .sb-stack-compact .sb-stack-logo { min-height: 24px; }
-  .sb-orbital .sb-stack-compact .sb-stack-logo img { height: 17px; width: min(100%, 72px); }
   .sb-radio-mode > .sb-player { gap: 3px; }
   .sb-radio-mode .sb-now { gap: 4px; }
   .sb-radio-mode .sb-now strong { font-size: 9px; }

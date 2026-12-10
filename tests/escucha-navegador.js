@@ -81,8 +81,21 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   await marcas.scrollIntoViewIfNeeded();
   assert.deepEqual(await marcas.getByRole('img').evaluateAll(logos => logos.map(logo => logo.alt)),
     ['ElevenLabs Grants', 'Neo4j®', 'Base44', 'GitHub']);
-  await page.waitForFunction(() => [...document.querySelectorAll('.sb-stack-logo img')].every(logo => logo.complete && logo.naturalWidth));
+  await page.waitForFunction(() => [...document.querySelectorAll('.sb-stack-marcas img')].every(logo => logo.complete && logo.naturalWidth));
+  const cabeEnVentana = () => page.evaluate(() => {
+    const doc = document.scrollingElement;
+    const player = document.querySelector('.sb-player').getBoundingClientRect();
+    const marcas = document.querySelector('.sb-stack-footer').getBoundingClientRect();
+    return doc.scrollWidth <= innerWidth + 1 && doc.scrollHeight <= innerHeight + 1
+      && marcas.height <= 35 && marcas.bottom <= player.top + 1 && player.bottom <= innerHeight + 1;
+  });
+  assert.ok(await cabeEnVentana(), 'Directorio con marcas y reproductor en la misma ventana');
+  await page.setViewportSize({ width: 360, height: 640 });
+  assert.ok(await cabeEnVentana(), 'Directorio móvil sin desplazar el documento');
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(worker + '/a-la-carta');
+  await page.waitForLoadState('networkidle');
+  fixture.lecturas.length = 0;
   await page.getByRole('link', { name: 'Primer episodio de prueba' }).click();
   const play = page.getByRole('button', { name: 'Escuchar episodio' });
   await play.waitFor();
@@ -92,9 +105,13 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   await page.waitForFunction(() => document.querySelector('audio[hidden]')?.currentTime > 1);
   await page.evaluate(() => { window.reproductorInicial = document.querySelector('audio[hidden]'); });
   await page.locator('article').getByRole('link', { name: 'A la carta' }).click();
+  assert.ok(await cabeEnVentana(), 'La biblioteca conserva el pie y el reproductor al navegar');
   assert.ok(await page.evaluate(() => window.reproductorInicial === document.querySelector('audio[hidden]') && !window.reproductorInicial.paused));
+  assert.ok(!fixture.lecturas.includes('ProgramaRadio'), 'Volver a A la carta no consulta la parrilla');
+  assert.ok(!fixture.lecturas.includes('LocutorConfig'), 'Volver a A la carta no consulta el locutor');
   await page.getByRole('link', { name: 'Volver a Orbital Radio' }).click();
   await page.getByText('Fuera del aire', { exact: true }).waitFor();
+  assert.ok(fixture.lecturas.filter(tabla => tabla === 'ProgramaRadio').length <= 1, 'Orbital y el reproductor comparten una lectura de parrilla');
   for (const [width, height] of [[1440, 900], [1280, 720], [1024, 600], [768, 800], [390, 844], [360, 640], [844, 390]]) {
     await page.setViewportSize({ width, height });
     const cabina = page.getByRole('tab', { name: 'Cabina', exact: true });

@@ -7,6 +7,7 @@
 @import './components/silicon/styles/player.css';
 @import './components/silicon/styles/brand.css';
 @import './components/silicon/styles/orbital.css';
+@import './components/silicon/styles/viewport.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
