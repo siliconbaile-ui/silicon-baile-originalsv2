@@ -1,18 +1,23 @@
+import base44Logo from '@/assets/marcas/base44.svg?no-inline';
+import elevenLabsGrants from '@/assets/marcas/elevenlabs-grants.png?no-inline';
+import githubLogo from '@/assets/marcas/github.svg?no-inline';
+import neo4jLogo from '@/assets/marcas/neo4j.svg?no-inline';
+
 const marcas = [
-  { nombre: 'ElevenLabs Grants', archivo: 'elevenlabs-grants.png', url: 'https://elevenlabs.io/startup-grants', uso: 'Voz y audio' },
-  { nombre: 'Neo4j®', archivo: 'neo4j.svg', url: 'https://neo4j.com/product/auradb/', uso: 'Grafo de conocimiento' },
-  { nombre: 'Base44', archivo: 'base44.svg', url: 'https://base44.com/', uso: 'Aplicación y datos' },
-  { nombre: 'GitHub', archivo: 'github.svg', url: 'https://github.com/siliconbaile-ui/silicon-baile-originalsv2', uso: 'Repositorio' },
+  { nombre: 'ElevenLabs Grants', logo: elevenLabsGrants, url: 'https://elevenlabs.io/startup-grants', uso: 'Voz y audio' },
+  { nombre: 'Neo4j®', logo: neo4jLogo, url: 'https://neo4j.com/product/auradb/', uso: 'Grafo de conocimiento' },
+  { nombre: 'Base44', logo: base44Logo, url: 'https://base44.com/', uso: 'Aplicación y datos' },
+  { nombre: 'GitHub', logo: githubLogo, url: 'https://github.com/siliconbaile-ui/silicon-baile-originalsv2', uso: 'Repositorio' },
 ];
 
 export default function StackFooter() {
   return <section className="sb-stack-footer" aria-labelledby="stack-siliconbaile">
     <h2 id="stack-siliconbaile" className="sb-eyebrow">Tecnología y programas</h2>
     <ul className="sb-stack-marcas">
-      {marcas.map(marca => <li key={marca.archivo}>
-        <a href={marca.url} className="sb-stack-marca">
+      {marcas.map(marca => <li key={marca.nombre}>
+        <a href={marca.url} target="_blank" rel="noreferrer" className="sb-stack-marca">
           <span className="sb-stack-logo">
-            <img src={'/marcas/' + marca.archivo} alt={marca.nombre} loading="lazy" decoding="async" />
+            <img src={marca.logo} alt={marca.nombre} decoding="async" />
           </span>
           <span className="sb-note">{marca.uso}</span>
         </a>
