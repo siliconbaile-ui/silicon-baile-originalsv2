@@ -37,7 +37,7 @@ export async function verificarYRegistrar(e, { actor, momento, soloCambios = fal
   await e.SenalRadio.update(senal.id, { estado: r.estado, ultima_verificacion: momento, detalle_verificacion: r.detalle_verificacion, oyentes: r.oyentes ?? undefined, cors_ok: r.cors_ok, ahora_suena: r.ahora_suena, url_stream: r.url_stream });
   const cambio = senal.estado !== r.estado;
   if (!soloCambios || cambio) await e.EventoEstacion.create({
-    tipo: 'verificacion', titulo: r.estado === 'verificada' ? 'Señal común verificada' : 'La señal común no pasó la verificación', detalle: r.detalle_verificacion,
+    tipo: 'verificacion', titulo: r.estado === 'verificada' ? 'Montaje de audio accesible' : 'El montaje no pasó la comprobación de acceso', detalle: r.detalle_verificacion,
     severidad: r.estado === 'verificada' ? 'info' : 'aviso', estado: 'registrada', momento, actor,
   });
   if (soloCambios && cambio && senal.publica && r.estado === 'sin_respuesta') await e.EventoEstacion.create({
@@ -58,7 +58,7 @@ export async function comprobarSenal(senal) {
   if (stream) {
     try {
       montaje = await probarMontaje(stream);
-      notas.push(montaje.ok ? `El montaje entrega audio (${montaje.tipo}).` : `El montaje no entregó audio (${montaje.tipo || 'sin tipo'}).`);
+      notas.push(montaje.ok ? `El montaje responde con tipo ${montaje.tipo}. Falta comprobar decodificación y avance.` : `El montaje no entregó audio (${montaje.tipo || 'sin tipo'}).`);
       if (montaje.ok && !montaje.cors) notas.push('Falta la cabecera CORS: el navegador no puede reproducir ni analizar la señal con seguridad.');
     } catch (err) { notas.push(`Montaje: ${err.name === 'TimeoutError' ? 'sin respuesta en 8 s' : err.message}.`); }
   } else notas.push('No hay una URL https de escucha.');

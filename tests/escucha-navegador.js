@@ -88,5 +88,31 @@ test('P1 · escucha anónima en el Worker local con catálogo y borrador aislado
   await page.waitForFunction(pos => document.querySelector('audio[hidden]')?.currentTime >= pos, Math.floor(pausado));
   assert.ok(await page.locator('audio[hidden]').evaluate(a => a.duration > 28 && a.duration < 34));
   assert.equal(await page.evaluate(() => window.solicitudesMic), 0);
+  const schedule = await fetch(worker + '/api/public/station/orbital/schedule', { headers }).then(r => r.json());
+  assert.equal(schedule.timezone, 'America/Santiago');
+  assert.equal(schedule.slots.length, 7);
+  assert.ok(schedule.slots.every(s => s.title === 'Bloque de prueba' && s.startsAt.endsWith('Z')));
+  assert.equal((await fetch(worker + '/api/radio/ensayo', { headers })).status, 404);
+  const dev = { ...headers, 'X-Data-Env': 'dev' };
+  const clientes = await Promise.all([0, 1].map(async () => {
+    const testCtx = await browser.newContext();
+    await testCtx.route('**/*', route => new URL(route.request().url()).origin === worker
+      ? route.continue({ headers: { ...route.request().headers(), ...dev } }) : route.abort());
+    const testPage = await testCtx.newPage();
+    await testPage.goto(worker + '/orbital-radio');
+    return testPage;
+  }));
+  await Promise.all(clientes.map(async visitante => {
+    await visitante.getByRole('heading', { name: 'Señal común de ensayo' }).waitFor();
+    await visitante.getByText('Fuera del aire', { exact: true }).waitFor();
+    await visitante.getByRole('button', { name: 'Escuchar señal de ensayo' }).click();
+    await visitante.getByText(/Órbita [AB] · ensayo · Segmento/).waitFor();
+  }));
+  const estados = await Promise.all(clientes.map(visitante => visitante.getByText(/· Segmento/).innerText()));
+  const secuencias = estados.map(v => Number(v.split(' ').at(-1)));
+  assert.ok(Math.abs(secuencias[0] - secuencias[1]) <= 1, estados.join(' / '));
+  await clientes[0].getByRole('button', { name: 'Verificar señal' }).click();
+  await clientes[0].getByText(/Sonda conforme/).waitFor();
+  await Promise.all(clientes.map(visitante => visitante.getByRole('button', { name: 'Detener ensayo' }).click()));
   assert.deepEqual(fixture.inesperadas, []);
 });

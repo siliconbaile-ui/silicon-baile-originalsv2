@@ -16,7 +16,10 @@ export async function abrirFixture() {
     CapituloPodcast: [publicado, { ...publicado, id: 'episodio03', titulo: 'Segundo episodio de prueba' },
       { ...publicado, id: 'episodio04', titulo: 'Episodio retirado', archivo_id: 'revocado01' }, borrador],
     ArchivoAudio: [master, privado, { ...master, id: 'revocado01', derechos: 'denegado' }],
-    ProgramaRadio: [], LocutorConfig: [],
+    ProgramaRadio: [
+      { id: 'programatest', nombre: 'Bloque de prueba', estado: 'publicado', dias: ['lun','mar','mie','jue','vie','sab','dom'], hora_inicio: '00:00', hora_fin: '24:00', archivos: [] },
+      { id: 'programaprivado', nombre: 'Parrilla privada', estado: 'borrador', dias: ['lun'], hora_inicio: '00:00', hora_fin: '24:00' },
+    ], LocutorConfig: [],
   };
   const pruebas = { ...tablas, CapituloPodcast: [], ArchivoAudio: [] };
   const inesperadas = [];
