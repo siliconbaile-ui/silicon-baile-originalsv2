@@ -17,9 +17,6 @@ function Emblema({ id }) {
 export default function ElevenLabsPlatforms() {
   return <section className="sb-el-band" aria-labelledby="elevenlabs-marca">
     <div className="sb-el-band-head">
-      <span className="sb-el-lockup"><span className="sb-el-plate" aria-hidden="true"><AudioLines aria-hidden="true" /></span>
-        <span><ElevenLabsLogo /><small>Voz, agentes y música</small></span>
-      </span>
       <div>
         <h2 id="elevenlabs-marca">La voz de SiliconBaile es ElevenLabs</h2>
         <p>Toda la capa sonora de la plataforma corre sobre ElevenLabs: la agente Lya, las locuciones de la radio, la música de la estación y la transcripción de los archivos. Una sola tecnología para que la voz suene humana en cada rincón.</p>
