@@ -10,3 +10,5 @@
 Las páginas de contenido privado conservan su control de sesión. Cada entrega de audio verifica en el servidor los derechos y la versión solicitada.
 
 El recorrido de Chromium con el Worker local verifica que volver a A la carta da cero lecturas de parrilla o locutor. Orbital comparte una sola lectura de parrilla con el reproductor cuando es necesario actualizar los datos. La misma prueba comprueba que el reproductor sigue sonando al navegar y que Orbital, Startup Connect y la biblioteca caben en la ventana.
+
+En tres peticiones por versión con el mismo fixture, la primera respuesta HTML de A la carta pasó de cinco lecturas de Base44 en `main` a tres en la rama. Se verificó un pie de 30 px, con los cuatro recursos cargados, en Startup Connect a 1440 × 900, Agent Connect a 390 × 844 y Orbital Radio a 1024 × 600.
