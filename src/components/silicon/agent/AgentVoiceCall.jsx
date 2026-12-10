@@ -41,4 +41,3 @@ export default function AgentVoiceCall() {
     </div>
   </section>;
 }
-

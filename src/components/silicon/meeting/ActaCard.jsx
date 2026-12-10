@@ -31,4 +31,3 @@ export default function ActaCard({ acta }) {
     {abierta && <div className="max-h-[32rem] overflow-auto rounded-md bg-well p-4"><Md>{acta.acta}</Md></div>}
   </article>;
 }
-

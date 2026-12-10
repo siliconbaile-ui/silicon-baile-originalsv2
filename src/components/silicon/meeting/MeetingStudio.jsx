@@ -22,4 +22,3 @@ export default function MeetingStudio({ data }) {
     <ElevenLabsStrip texto="Lya conversa por ElevenAgents. El acta se procesa con IA de Base44 solo cuando la solicitas." />
   </div>;
 }
-

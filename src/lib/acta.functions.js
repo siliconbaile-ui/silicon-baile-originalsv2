@@ -71,4 +71,3 @@ export const listActas = createServerFn({ method: 'GET' }).middleware([requireUs
 export const borrarActa = createServerFn({ method: 'POST' }).middleware([requireUser])
   .inputValidator(z.object({ id: z.string().min(1).max(64) }))
   .handler(({ data, context }) => context.getBase44().entities.ActaReunion.delete(data.id));
-

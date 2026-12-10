@@ -8,4 +8,3 @@ export default function RadioSidebar({ data }) {
     <section className="sb-surface sb-side-panel"><div className="flex items-center justify-between gap-2"><h2 className="sb-panel-heading"><Headphones />DJ Astroturista</h2><a href="#cabina-dj" className="sb-small-btn"><SlidersHorizontal />Cabina</a></div><p className="my-2 text-muted-foreground">Originales autorizados</p><TrackQueue catalogo={data.catalogo} /></section>
   </aside>;
 }
-

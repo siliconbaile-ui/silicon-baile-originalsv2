@@ -36,4 +36,3 @@ export default function ActaLlamada({ mensajes }) {
     {m.data?.tareas?.length > 0 && <section className="grid gap-2" aria-label="Tareas extraídas del acta"><h3 className="sb-h3">Tareas identificadas</h3><ul className="sb-list">{m.data.tareas.map((tarea, i) => <li key={`${i}-${tarea.descripcion}`}><strong>{tarea.descripcion}</strong><p className="sb-note mt-1">{tarea.responsable || 'Responsable por definir'} · {tarea.fecha || 'Fecha por definir'}</p></li>)}</ul></section>}
   </div>;
 }
-

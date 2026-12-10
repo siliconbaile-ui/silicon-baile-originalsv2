@@ -189,4 +189,3 @@ export default function DjBooth({ catalogo = [] }) {
     <audio ref={audioB} preload="none" hidden onLoadedMetadata={e => actualizar('b', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('b', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('b', { estado: 'reproduciendo' })} onPause={e => actualizar('b', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('b')} onError={() => actualizar('b', { estado: 'error' })} />
   </section>;
 }
-
