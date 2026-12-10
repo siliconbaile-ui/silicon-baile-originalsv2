@@ -22,6 +22,10 @@
     "aceptado": {
       "type": "boolean"
     },
+    "incluyo_memoria_personal": {
+      "type": "boolean",
+      "description": "Indica si recuerdos que la cuenta guardó manualmente se incluyeron en el contexto de esta llamada"
+    },
     "proveedor": {
       "type": "string",
       "enum": ["elevenlabs"]

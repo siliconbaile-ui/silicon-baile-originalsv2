@@ -8,6 +8,8 @@ import { TOPE_AGENTE_SEG_MES } from '@/lib/elevenlabs-constantes';
 import { claveElevenLabs, usadoMes } from '@/lib/elevenlabs.server';
 import { contextoAgente, conversacion, sincronizarAgente, urlFirmada } from '@/lib/agente.server';
 import { TEXTO_CONSENTIMIENTO_LLAMADA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
+import { VERSION_CONSENTIMIENTO_MEMORIA } from '@/lib/memoria-lya-consentimiento';
+import { leerMemoriasPersonalesAura } from '@/lib/neo4j-aura.server';
 
 const config = async sr => (await sr.entities.AgenteConfig.list('-updated_date', 1))[0] ?? null;
 const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -27,8 +29,8 @@ export const guardarAgente = createServerFn({ method: 'POST' }).middleware([requ
 
 // Signed-in members only: each call spends ElevenLabs minutes. The context is built here from published records.
 export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requireUser])
-  .validator(z.object({ aceptado: z.literal(true), version: z.literal(VERSION_CONSENTIMIENTO_LLAMADA) }))
-  .handler(async ({ context }) => {
+  .validator(z.object({ aceptado: z.literal(true), version: z.literal(VERSION_CONSENTIMIENTO_LLAMADA), usar_memoria: z.boolean().default(false) }))
+  .handler(async ({ data, context }) => {
   const sr = context.getBase44().asServiceRole;
   const c = await config(sr);
   if (!c?.activo || !c.agent_id || !claveElevenLabs()) return { disponible: false, motivo: 'El agente de voz está apagado por ahora.' };
@@ -40,16 +42,34 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
     password: secrets.get('NEO4J_PASSWORD'),
   };
   const auraConfigurada = Object.values(neo4jCredentials).every(value => typeof value === 'string' && value.trim());
-  const [signed_url, { contexto, hora }] = await Promise.all([
+  let memoriasPersonales = [];
+  if (data.usar_memoria && auraConfigurada) {
+    const [consentimiento] = await sr.entities.ConsentimientoMemoriaLya.filter({ user_id: context.user.id }, '-momento', 1);
+    if (consentimiento?.aceptado && consentimiento.version === VERSION_CONSENTIMIENTO_MEMORIA) {
+      memoriasPersonales = await leerMemoriasPersonalesAura(neo4jCredentials, context.user.id, 6) || [];
+      const [vigente] = await sr.entities.ConsentimientoMemoriaLya.filter({ user_id: context.user.id }, '-momento', 1);
+      if (!vigente?.aceptado || vigente.version !== VERSION_CONSENTIMIENTO_MEMORIA) memoriasPersonales = [];
+    }
+  }
+  const [signed_url, contextoInicial] = await Promise.all([
     urlFirmada(c.agent_id),
-    contextoAgente(sr, auraConfigurada ? neo4jCredentials : null),
+    contextoAgente(sr, auraConfigurada ? neo4jCredentials : null, memoriasPersonales),
   ]);
+  let { contexto, hora } = contextoInicial;
+  if (memoriasPersonales.length) {
+    const [vigente] = await sr.entities.ConsentimientoMemoriaLya.filter({ user_id: context.user.id }, '-momento', 1);
+    if (!vigente?.aceptado || vigente.version !== VERSION_CONSENTIMIENTO_MEMORIA) {
+      memoriasPersonales = [];
+      ({ contexto, hora } = await contextoAgente(sr, auraConfigurada ? neo4jCredentials : null));
+    }
+  }
   const consentimiento = await sr.entities.ConsentimientoLlamada.create({
     user_id: context.user.id,
     finalidad: 'llamada_privada_lya',
     version: VERSION_CONSENTIMIENTO_LLAMADA,
     texto: TEXTO_CONSENTIMIENTO_LLAMADA,
     aceptado: true,
+    incluyo_memoria_personal: memoriasPersonales.length > 0,
     proveedor: 'elevenlabs',
     momento: ahoraIso(),
   });

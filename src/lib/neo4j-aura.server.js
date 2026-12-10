@@ -10,7 +10,7 @@ function queryUrl(uri, database) {
   return `https://${host}/db/${encodeURIComponent(database)}/query/${API_VERSION}`;
 }
 
-async function queryAura(credentials, statement, parameters = {}, timeoutMs = 8000, maxExecutionTime = 5) {
+async function queryAura(credentials, statement, parameters = {}, timeoutMs = 8000, maxExecutionTime = 5, allowedQueryTypes = ['r']) {
   const { uri, database, username, password } = credentials || {};
   if (![uri, database, username, password].every(value => typeof value === 'string' && value.trim())) return null;
   const url = queryUrl(uri, database);
@@ -28,7 +28,7 @@ async function queryAura(credentials, statement, parameters = {}, timeoutMs = 80
       signal: AbortSignal.timeout(timeoutMs),
     });
     const payload = await response.json().catch(() => null);
-    if (response.status !== 202 || payload?.queryType !== 'r' || payload?.errors?.length) return null;
+    if (response.status !== 202 || !allowedQueryTypes.includes(payload?.queryType) || payload?.errors?.length) return null;
     return payload;
   } catch {
     return null;
@@ -47,7 +47,7 @@ export async function probarConexionAura(credentials) {
   };
 }
 
-// Lya receives only curated public facts. The graph itself is never written here.
+// Public facts are curated; private-memory writes go through consent-gated handlers.
 export async function leerHechosPublicosAura(credentials) {
   const payload = await queryAura(credentials, FACTS_QUERY, { limite: 6 }, 2500, 2);
   const fields = payload?.data?.fields || [];
@@ -60,4 +60,59 @@ export async function leerHechosPublicosAura(credentials) {
     texto: typeof row[textoIndex] === 'string' ? row[textoIndex].replace(/\s+/g, ' ').trim().slice(0, 500) : '',
     fuente: typeof row[fuenteIndex] === 'string' ? row[fuenteIndex].replace(/\s+/g, ' ').trim().slice(0, 120) : '',
   })).filter(fact => fact.texto && fact.fuente).slice(0, 6);
+}
+
+const MEMORIAS_QUERY = 'MATCH (:UsuarioSilicon {user_id: $userId})-[:CONSERVA]->(m:MemoriaPersonal {estado: "activa"}) RETURN m.memoria_id AS id, m.categoria AS categoria, m.texto AS texto, m.creado_en AS momento ORDER BY m.creado_en DESC LIMIT $limite';
+const CONTAR_MEMORIAS_QUERY = 'MATCH (:UsuarioSilicon {user_id: $userId})-[:CONSERVA]->(m:MemoriaPersonal {estado: "activa"}) RETURN count(m) AS total';
+const CREAR_MEMORIA_QUERY = 'MERGE (u:UsuarioSilicon {user_id: $userId}) CREATE (m:MemoriaPersonal {memoria_id: $memoryId, categoria: $categoria, texto: $texto, creado_en: $momento, estado: "activa"}) CREATE (u)-[:CONSERVA]->(m) RETURN m.memoria_id AS id';
+const BORRAR_MEMORIA_QUERY = 'MATCH (:UsuarioSilicon {user_id: $userId})-[r:CONSERVA]->(m:MemoriaPersonal {memoria_id: $memoryId}) DELETE r, m RETURN 1 AS borrada';
+const BORRAR_MEMORIAS_USUARIO_QUERY = 'MATCH (:UsuarioSilicon {user_id: $userId})-[:CONSERVA]->(m:MemoriaPersonal) DETACH DELETE m';
+const LIMPIAR_USUARIO_VACIO_QUERY = 'MATCH (u:UsuarioSilicon {user_id: $userId}) WHERE NOT (u)--() DELETE u';
+
+export async function leerMemoriasPersonalesAura(credentials, userId, limite = 12) {
+  if (typeof userId !== 'string' || !userId.trim()) return null;
+  const payload = await queryAura(credentials, MEMORIAS_QUERY, { userId, limite }, 3000, 3);
+  if (!payload) return null;
+  const fields = payload?.data?.fields || [];
+  const rows = payload?.data?.values;
+  if (!Array.isArray(rows)) return null;
+  const index = name => fields.indexOf(name);
+  if (['id', 'categoria', 'texto', 'momento'].some(name => index(name) < 0)) return null;
+  return rows.slice(0, limite).map(row => ({
+    id: typeof row[index('id')] === 'string' ? row[index('id')].slice(0, 64) : '',
+    categoria: typeof row[index('categoria')] === 'string' ? row[index('categoria')].slice(0, 32) : '',
+    texto: typeof row[index('texto')] === 'string' ? row[index('texto')].replace(/\s+/g, ' ').trim().slice(0, 500) : '',
+    momento: typeof row[index('momento')] === 'string' ? row[index('momento')].slice(0, 40) : '',
+  })).filter(memory => memory.id && memory.categoria && memory.texto);
+}
+
+export async function crearMemoriaPersonalAura(credentials, memory) {
+  const count = await contarMemoriasPersonalesAura(credentials, memory.userId);
+  if (count === null) return false;
+  if (count >= 40) throw new Error('Alcanzaste el límite de 40 recuerdos personales.');
+  const payload = await queryAura(credentials, CREAR_MEMORIA_QUERY, memory, 5000, 4, ['rw', 'w']);
+  const fields = payload?.data?.fields || [];
+  const row = payload?.data?.values?.[0] || [];
+  const idIndex = fields.indexOf('id');
+  return idIndex >= 0 && row[idIndex] === memory.memoryId;
+}
+
+export async function contarMemoriasPersonalesAura(credentials, userId) {
+  const payload = await queryAura(credentials, CONTAR_MEMORIAS_QUERY, { userId }, 3000, 3);
+  const fields = payload?.data?.fields || [];
+  const index = fields.indexOf('total');
+  const count = index >= 0 ? Number(payload?.data?.values?.[0]?.[index]) : NaN;
+  return Number.isFinite(count) ? count : null;
+}
+
+export async function borrarMemoriaPersonalAura(credentials, userId, memoryId) {
+  const payload = await queryAura(credentials, BORRAR_MEMORIA_QUERY, { userId, memoryId }, 5000, 4, ['rw', 'w']);
+  return Boolean(payload);
+}
+
+export async function borrarMemoriasPersonalesAura(credentials, userId) {
+  const borradas = await queryAura(credentials, BORRAR_MEMORIAS_USUARIO_QUERY, { userId }, 7000, 5, ['w', 'rw']);
+  if (!borradas) return false;
+  const usuarioBorrado = await queryAura(credentials, LIMPIAR_USUARIO_VACIO_QUERY, { userId }, 5000, 4, ['w', 'rw']);
+  return Boolean(usuarioBorrado);
 }
