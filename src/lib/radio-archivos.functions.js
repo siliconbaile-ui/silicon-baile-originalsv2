@@ -5,6 +5,18 @@ import { ahoraIso, assertAdmin, firma } from '@/lib/admin.server';
 import { diaSantiago } from '@/lib/fechas';
 import { MAX_AUDIO_BYTES } from '@/lib/radio-constantes';
 
+import { archivoParaRevision } from '@/lib/escucha-publica.server';
+
+export const obtenerAudioRevision = createServerFn({ method: 'POST' }).middleware([requireUser])
+  .validator(z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{6,64}$/) }))
+  .handler(async ({ data, context }) => {
+    const sr = context.getBase44().asServiceRole;
+    const archivo = await archivoParaRevision(sr.entities, context.user, data.id);
+    if (!archivo) throw new Error('Esta versión no está disponible para revisión.');
+    const { signed_url } = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: archivo.file_uri, expires_in: 120 });
+    return { url: signed_url };
+  });
+
 const Huella = z.string().regex(/^[a-f0-9]{64}$/);
 
 export const listArchivos = createServerFn({ method: 'GET' }).middleware([requireUser]).handler(async ({ context }) => {

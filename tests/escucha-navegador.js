@@ -1,0 +1,64 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { abrirFixture } from './fixtures/base44-local.js';
+
+const worker = 'http://127.0.0.1:8796';
+test('P1 · escucha anónima en el Worker local con catálogo y borrador aislados', { timeout: 90000 }, async t => {
+  const fixture = await abrirFixture();
+  t.after(fixture.close);
+  const headers = { 'Base44-App-Id': 'fixture-sdd-local', 'Base44-Service-Authorization': 'Bearer fixture-local', 'Base44-Api-Url': fixture.origin };
+  const estado = await fetch(worker + '/api/public/station/orbital/status', { headers });
+  assert.equal((await estado.json()).state, 'off_air');
+  for (const path of ['/api/public/episodes/episodio02', '/api/audio/archivo02', '/episodios/episodio02']) {
+    const res = await fetch(worker + path, { headers });
+    assert.equal(res.status, 404, path);
+    assert.ok(!(await res.text()).includes('Borrador privado'));
+  }
+  const ep = await fetch(worker + '/api/public/episodes/episodio01', { headers }).then(r => r.json());
+  const bytes = await fetch(ep.enclosureUrl, { headers: { ...headers, range: 'bytes=0-2' } });
+  assert.equal(bytes.status, 206);
+  assert.deepEqual([...new Uint8Array(await bytes.arrayBuffer())], [255,251,144]);
+
+  const browser = await chromium.launch(process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
+  t.after(() => browser.close());
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await ctx.route('**/*', route => {
+    if (new URL(route.request().url()).origin !== worker) return route.abort();
+    return route.continue({ headers: { ...route.request().headers(), ...headers } });
+  });
+  await ctx.addInitScript(() => {
+    window.solicitudesMic = 0;
+    navigator.mediaDevices.getUserMedia = async () => { window.solicitudesMic++; throw new Error('Micrófono bloqueado en QA'); };
+  });
+  const page = await ctx.newPage();
+  await page.goto(worker + '/a-la-carta');
+  await page.getByRole('link', { name: 'Primer episodio de prueba' }).click();
+  const play = page.getByRole('button', { name: 'Escuchar episodio' });
+  await play.waitFor();
+  assert.ok(await page.locator('audio[hidden]').evaluate(a => a.paused && !a.currentSrc));
+  await play.focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('audio[hidden]')?.currentTime > 1);
+  await page.evaluate(() => { window.reproductorInicial = document.querySelector('audio[hidden]'); });
+  await page.locator('article').getByRole('link', { name: 'A la carta' }).click();
+  assert.ok(await page.evaluate(() => window.reproductorInicial === document.querySelector('audio[hidden]') && !window.reproductorInicial.paused));
+  await page.getByRole('link', { name: 'Volver a Orbital Radio' }).click();
+  await page.getByText('Fuera del aire', { exact: true }).waitFor();
+  for (const width of [390,768,1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'overflow en ' + width);
+  }
+  assert.equal(await page.evaluate(() => window.solicitudesMic), 0);
+  await page.waitForFunction(() => document.querySelector('audio[hidden]')?.currentTime >= 3);
+  await page.getByRole('contentinfo').getByRole('button', { name: 'Pausar', exact: true }).click();
+  const pausado = await page.locator('audio[hidden]').evaluate(a => a.currentTime);
+  await page.goto(worker + '/episodios/episodio01');
+  await play.waitFor();
+  assert.ok(await page.locator('audio[hidden]').evaluate(a => a.paused && !a.currentSrc));
+  await play.click();
+  await page.waitForFunction(pos => document.querySelector('audio[hidden]')?.currentTime >= pos, Math.floor(pausado));
+  assert.ok(await page.locator('audio[hidden]').evaluate(a => a.duration > 28 && a.duration < 34));
+  assert.equal(await page.evaluate(() => window.solicitudesMic), 0);
+  assert.deepEqual(fixture.inesperadas, []);
+});

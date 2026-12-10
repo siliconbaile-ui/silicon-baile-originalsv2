@@ -17,7 +17,7 @@ export default function LocutorForm({ locutor, voces, locuciones }) {
   });
   return <form className="sb-form sb-surface content-start p-4" onSubmit={e => { e.preventDefault(); mutation.mutate(); }}>
     <h2 className="sb-h3 flex items-center gap-2"><Mic className="h-5 w-5 text-primary" />Locutor de la emisión</h2>
-    <p className="sb-note">Antes de cada pista del catálogo, el reproductor presenta el programa que está al aire en la parrilla de Chile y la pista que viene. Cada locución distinta se genera una vez y se reutiliza. {locuciones} en caché.</p>
+    <p className="sb-note">El oyente puede activar presentaciones ya preparadas para la pista y el bloque programado. {locuciones} en caché.</p>
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.activo} onChange={e => setForm({ ...form, activo: e.target.checked })} />Locuciones activas para los oyentes</label>
     <div className="grid gap-3 md:grid-cols-2">
       <label className="sb-field">Voz<select value={form.voice_id} onChange={e => setForm({ ...form, voice_id: e.target.value })}>{voces.map(v => <option key={v.id} value={v.id}>{v.nombre}{v.detalle ? ` · ${v.detalle}` : ''}</option>)}</select></label>

@@ -1,16 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { useSilicon } from '@/lib/silicon-session';
+import { posicionGuardada, guardarPosicion } from '@/lib/posicion-vod';
 import { offline } from '@/lib/silicon-data';
 import { getRadioPublica } from '@/lib/radio-publica.functions';
-import { registrarReproduccion } from '@/lib/radio-archivos.functions';
+import { obtenerAudioRevision, registrarReproduccion } from '@/lib/radio-archivos.functions';
 import { prepararLocucion } from '@/lib/locutor.functions';
 import { conectarAnalizador, segundosReproducidos } from '@/lib/audio-graph';
 import { ahoraChile, programaEn } from '@/lib/radio-constantes';
 
 const Engine = createContext(null);
 const ERRORES = { 2: 'Se cortó la red al cargar el audio.', 3: 'El navegador no pudo decodificar el archivo.', 4: 'La fuente no está disponible o su formato no es compatible.' };
-export const pistaDeArchivo = a => ({ id: a.id, kind: 'archivo', titulo: a.titulo, autoria: a.autoria || '', duracion: a.duracion ?? a.duracion_seg ?? 0, src: `/api/audio/${a.id}` });
+export const pistaDeArchivo = a => ({
+  id: a.id, kind: 'archivo', titulo: a.titulo, autoria: a.autoria || '',
+  duracion: a.duracion ?? a.duracion_seg ?? 0, version: a.version || null,
+  revision: a.revision === true, src: a.rutaAudio || `/api/audio/${a.id}`,
+});
 const pistaDeSenal = s => ({ id: 'senal', kind: 'senal', titulo: s.nombre, autoria: 'Señal común', duracion: 0, src: s.url });
 // The browser player can queue the block scheduled for now first, then the rest of the authorized catalog.
 export function colaEstacion({ programas = [], catalogo = [] } = {}) {
@@ -31,6 +36,7 @@ export default function AudioEngine({ children }) {
   const salto = useRef(0);
   const verificados = useRef(new Set());
   const presentando = useRef(null);
+  const ultimoGuardado = useRef(-1);
   const turno = useRef(0);
   const [locucion, setLocucion] = useState(null);
   const [estacion, setEstacion] = useState({ catalogo: [], senal: { disponible: false }, programas: [], lista: false, fallo: false });
@@ -73,11 +79,20 @@ export default function AudioEngine({ children }) {
     graph.current?.ctx.resume();
     intentos.current = 0;
     salto.current = desde;
+    ultimoGuardado.current = -1;
     presentando.current = null;
     const yo = ++turno.current;
     setCola({ items, index, lineal }); setError(''); setTime(desde); setDuration(pista.duracion); setStatus('loading'); setLocucion(null);
+    if (pista.revision) {
+      el.current.pause();
+      try {
+        const fuente = await obtenerAudioRevision({ data: { id: pista.id } });
+        if (turno.current === yo) sonar(fuente.url);
+      } catch (err) { if (turno.current === yo) fallo(err); }
+      return;
+    }
     // ElevenLabs voice-over: introduces the track from the current program in the grid, then hands over to it.
-    if (conVoz && pista.kind === 'archivo' && !desde && estacion.locutor && data.locutor !== false) {
+    if (conVoz && pista.kind === 'archivo' && !desde && estacion.locutor && data.locutor === true) {
       // The voice-over must never hold the music back: if it takes too long, the track starts and the voice stays cached.
       const loc = await Promise.race([
         prepararLocucion({ data: { archivo_id: pista.id } }).catch(() => null),
@@ -116,6 +131,15 @@ export default function AudioEngine({ children }) {
     // No voice-over between tracks: the grid hands over from the warmed cache so the station never goes silent.
     iniciar(items, i, 0, true, false);
   };
+  const recordar = (audio, forzar = false) => {
+    if (cola.lineal || presentando.current || !current?.version || current.revision
+      || audio.currentSrc !== new URL(current.src, window.location.origin).href || audio.ended) return;
+    const segundo = Math.floor(audio.currentTime);
+    if (segundo > 0 && (forzar || Math.abs(segundo - ultimoGuardado.current) >= 3)) {
+      ultimoGuardado.current = segundo;
+      try { guardarPosicion(window.sessionStorage, current, segundo); } catch { /* Storage is optional. */ }
+    }
+  };
   const verificar = audio => {
     if (presentando.current || user?.role !== 'admin' || current?.kind !== 'archivo' || verificados.current.has(current.id)) return;
     const segundos = segundosReproducidos(audio.played);
@@ -124,13 +148,14 @@ export default function AudioEngine({ children }) {
     registrarReproduccion({ data: { id: current.id, segundos, navegador: navigator.userAgent.slice(0, 200) } }).catch(() => verificados.current.delete(current.id));
   };
   const handlers = {
-    onLoadedMetadata: e => { const a = e.currentTarget; if (Number.isFinite(a.duration)) setDuration(a.duration); if (salto.current) { a.currentTime = salto.current; salto.current = 0; } },
-    onTimeUpdate: e => { setTime(e.currentTarget.currentTime); verificar(e.currentTarget); },
+    onLoadedMetadata: e => { const a = e.currentTarget; if (Number.isFinite(a.duration)) setDuration(a.duration); if (salto.current) { a.currentTime = Number.isFinite(a.duration) && salto.current >= a.duration ? 0 : salto.current; salto.current = 0; } },
+    onTimeUpdate: e => { setTime(e.currentTarget.currentTime); recordar(e.currentTarget); verificar(e.currentTarget); },
     onPlaying: () => { setStatus('playing'); setError(''); intentos.current = 0; },
     onWaiting: () => setStatus('buffering'),
-    onPause: e => { if (!e.currentTarget.ended && !e.currentTarget.error) setStatus('paused'); },
+    onPause: e => { recordar(e.currentTarget, true); if (!e.currentTarget.ended && !e.currentTarget.error) setStatus('paused'); },
     onEnded: () => {
       if (presentando.current) return entregar();
+      if (!cola.lineal) { try { guardarPosicion(window.sessionStorage, current, 0); } catch { /* Storage is optional. */ } }
       // A live signal should not end: reconnect instead of leaving the listener in silence.
       if (current?.kind === 'senal') return setTimeout(() => iniciar(cola.items, 0, 0), 1500);
       if (cola.lineal) return siguiente();
@@ -162,7 +187,12 @@ export default function AudioEngine({ children }) {
   const value = {
     current, cola, status, time, duration, error, estacion, toggle, step, locucion, refrescarEstacion,
     seek: s => { if (current?.kind === 'archivo' && !presentando.current) { el.current.currentTime = s; setTime(s); } },
-    reproducir: (items, i = 0) => iniciar(items.map(pistaDeArchivo), i),
+    reproducir: (items, i = 0) => {
+      const pistas = items.map(pistaDeArchivo);
+      let desde = 0;
+      try { desde = posicionGuardada(window.sessionStorage, pistas[i]); } catch { /* First play starts at zero. */ }
+      return iniciar(pistas, i, desde);
+    },
     escucharSenal: (senal = estacion.senal) => {
       if (senal?.disponible) return iniciar([pistaDeSenal(senal)], 0);
       const items = colaEstacion(estacion);

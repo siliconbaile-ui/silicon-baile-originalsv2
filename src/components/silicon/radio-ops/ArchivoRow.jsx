@@ -26,7 +26,7 @@ export default function ArchivoRow({ archivo }) {
       {archivo.reproduccion_verificada_en ? <p className="text-xs text-mint">Reproducción verificada · {archivo.reproduccion_detalle}</p>
         : autorizado && <p className="text-xs text-amber">Pendiente: reprodúcelo al menos 15 segundos para registrar la prueba.</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="sb-btn text-sm" disabled={!autorizado} onClick={() => reproducir([archivo], 0)}>{sonando ? <Volume2 className="h-4 w-4" /> : <Play className="h-4 w-4" />}{!autorizado ? 'Se reproduce al autorizar' : sonando ? 'Sonando' : 'Reproducir'}</button>
+        <button type="button" className="sb-btn text-sm" disabled={!autorizado} onClick={() => reproducir([{ ...archivo, revision: true }], 0)}>{sonando ? <Volume2 className="h-4 w-4" /> : <Play className="h-4 w-4" />}{!autorizado ? 'Se reproduce al autorizar' : sonando ? 'Sonando' : 'Reproducir'}</button>
         <button type="button" className="sb-btn text-sm" onClick={abrir}><ExternalLink className="h-4 w-4" />Abrir original</button>
       </div>
       <TranscripcionArchivo archivo={archivo} />

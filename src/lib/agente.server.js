@@ -94,7 +94,7 @@ export async function contextoAgente(sr, neo4jCredentials = null, memoriasPerson
   const ahora = programaEn(programas, minuto);
   const luego = siguientePrograma(programas, minuto);
   const lineas = [
-    ahora ? `Al aire en Orbital Radio: ${ahora.nombre}${ahora.conduccion ? `, con ${ahora.conduccion}` : ''}. ${corta(ahora.descripcion, 160)}` : 'Ahora no hay programa publicado al aire.',
+    ahora ? `Según la parrilla de Orbital Radio: ${ahora.nombre}${ahora.conduccion ? `, con ${ahora.conduccion}` : ''}. ${corta(ahora.descripcion, 160)}` : 'Ahora no hay un programa previsto en la parrilla.',
     luego ? `Próximo programa: ${luego.nombre}, ${luego.dias?.join(', ')} a las ${luego.hora_inicio}.` : '',
     fichas.length ? `Startups del directorio aprobado (${fichas.length}):` : 'El directorio aprobado aún no tiene startups.',
     ...fichas.map(f => `- ${f.nombre} (${[f.pais, f.sector, f.etapa].filter(Boolean).join(', ')}): ${corta(f.actividad, 140)}${f.busca ? ` Busca: ${corta(f.busca, 80)}.` : ''}`),

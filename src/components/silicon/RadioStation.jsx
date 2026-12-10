@@ -18,12 +18,12 @@ export default function RadioStation({ data }) {
     : status === 'playing' && current ? `Reproduciendo ${current.kind === 'senal' ? 'la señal' : 'un original'} en este dispositivo`
       : ['loading', 'buffering'].includes(status) && current ? 'Conectando con el audio…'
         : status === 'error' && current ? 'No se pudo reproducir el audio'
-          : data.catalogo.length ? 'Catálogo autorizado disponible · señal 24/7 pendiente de certificación'
+          : data.catalogo.length ? 'Fuera del aire · catálogo autorizado disponible'
             : 'Fuera del aire · sin material autorizado';
   return <section><header className="sb-radio-top"><div><h1 className="sb-h1">Orbital Radio</h1><p className="sb-lead">La estación latinoamericana de startups, tecnología y música.</p></div><span className="sb-status-off"><i className="sb-dot" aria-hidden="true" />{estado}</span></header>
     <div className="sb-radio-grid"><div className="min-w-0"><VinylScene large /><RadioPrograms programas={data.programas} /></div><RadioSidebar data={data} /></div>
     <div className="mt-6"><DjBooth catalogo={data.catalogo} programaActual={programaActual} /></div>
-    <div className="sb-radio-actions"><Transport station /><div className="sb-radio-buttons"><button type="button" className="sb-primary" onClick={() => (escuchaActiva ? toggle() : escucharSenal(data.senal))}><Radio />{status === 'paused' && current ? 'Reanudar escucha' : escuchaActiva ? 'Pausar escucha' : 'Escuchar programación'}</button><Link to="/a-la-carta" className="sb-btn"><TvMinimal />A la carta (podcasts)</Link></div></div>
+    <div className="sb-radio-actions"><Transport station /><div className="sb-radio-buttons"><button type="button" className="sb-primary" disabled={!escuchaActiva && !data.senal.disponible && !data.catalogo.length} onClick={() => (escuchaActiva ? toggle() : escucharSenal(data.senal))}><Radio />{status === 'paused' && current ? 'Reanudar escucha' : escuchaActiva ? 'Pausar escucha' : 'Escuchar catálogo autorizado'}</button><Link to="/a-la-carta" className="sb-btn"><TvMinimal />A la carta (podcasts)</Link></div></div>
     <ProgramSchedule programas={data.programas} />
     <ElevenLabsStrip texto="La locución, la música y la voz de los agentes de Orbital Radio se generan con ElevenLabs." />
   </section>;
