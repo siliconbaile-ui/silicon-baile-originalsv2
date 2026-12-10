@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## Desarrollo guiado por especificaciones
+
+Parte del comportamiento y de los datos autorizados que ya existen. Conecta cada historia con su requisito, contrato, aceptación y prueba negativa antes de cambiar el producto. Conserva las versiones y permisos de las integraciones existentes. Registra el entorno, el commit y lo observado, y distingue la evidencia local, de integración y de operación. La matriz de los doce módulos está en `docs/sdd/mapa.json` y el primer recorrido en `docs/sdd/escucha.md`.
+
 ## Project Context
 
 This is a Base44 app repository built with **TanStack Start** (React 19, plain JavaScript — no TypeScript): file-based routes, server functions and server routes, server-side rendering by default. Treat it as user-owned application code, keep changes focused on the user's request, and preserve the conventions below.
