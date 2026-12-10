@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { ArrowLeft, Loader2, ShieldAlert } from 'lucide-react';
 import { aprobarFicha, retirarFicha } from '@/lib/conexiones.functions';
+import ClubAccessReview from '@/components/silicon/connect/ClubAccessReview';
 
 export default function DirectorioRevision({ data }) {
   const router = useRouter();
@@ -26,5 +27,6 @@ export default function DirectorioRevision({ data }) {
         </div>
       </article>;
     })}
+    <ClubAccessReview solicitudes={data.solicitudesClub} />
   </div>;
 }

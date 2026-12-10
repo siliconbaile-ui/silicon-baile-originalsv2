@@ -7,6 +7,7 @@ import { LogIn } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { getMyPassport } from '@/lib/passport.functions';
 import PassportForm from '@/components/silicon/PassportForm';
+import ClubPassportRequest from '@/components/silicon/passport/ClubPassportRequest';
 
 export default function PassportGate() {
   const { user, isLoadingAuth, navigateToLogin } = useAuth();
@@ -23,5 +24,5 @@ export default function PassportGate() {
     </div>
     {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
   </section>;
-  return <PassportForm key={query.data?.updated_date ?? 'nuevo'} passport={query.data} onSaved={() => query.refetch()} />;
+  return <div className="grid gap-4"><PassportForm key={query.data?.updated_date ?? 'nuevo'} passport={query.data} onSaved={() => query.refetch()} /><ClubPassportRequest passport={query.data} /></div>;
 }

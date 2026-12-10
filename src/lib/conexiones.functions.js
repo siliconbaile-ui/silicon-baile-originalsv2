@@ -80,7 +80,20 @@ export const listRevision = createServerFn({ method: 'GET' }).middleware([requir
     const f = porPassport.get(p.id);
     return { ...p, ficha: f ? { id: f.id, estado: f.estado, aprobada_en: f.aprobada_en } : null, cambios: Boolean(f && f.aprobada_en && p.updated_date > f.aprobada_en) };
   });
-  return { forbidden: false, items };
+  const solicitudesClub = await e.SolicitudAccesoClub.filter({ estado: 'pendiente' }, 'momento', 100);
+  const passportsClub = solicitudesClub.length
+    ? await e.StartupPassport.filter({ id: { $in: solicitudesClub.map(solicitud => solicitud.passport_id) } }, '-updated_date', 100)
+    : [];
+  const porIdClub = new Map(passportsClub.map(passport => [passport.id, passport]));
+  const accesosClub = solicitudesClub.map(solicitud => {
+    const passport = porIdClub.get(solicitud.passport_id);
+    return passport && passport.updated_date === solicitud.passport_updated_date ? {
+      id: solicitud.id, user_id: solicitud.user_id, user_name: solicitud.user_name || '', user_email: solicitud.user_email || '', momento: solicitud.momento,
+      nombre: passport.nombre, pais: passport.pais, sector: passport.sector || '', etapa: passport.etapa || '',
+      actividad: passport.actividad, sitio_web: passport.sitio_web || '',
+    } : null;
+  });
+  return { forbidden: false, items, solicitudesClub: accesosClub.filter(Boolean) };
 });
 
 export const aprobarFicha = createServerFn({ method: 'POST' }).middleware([requireUser]).inputValidator(z.object({ passport_id: Id })).handler(async ({ data, context }) => {
