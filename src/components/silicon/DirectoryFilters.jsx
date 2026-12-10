@@ -1,14 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Search } from 'lucide-react';
-import { startups } from '@/lib/silicon-data';
-const fields = [['País', 'pais', 'country', 'Todos'], ['Sector', 'sector', 'sector', 'Todos'], ['Etapa', 'etapa', 'stage', 'Todas']];
-export default function DirectoryFilters({ search, change }) {
-  const [expanded, setExpanded] = useState(Boolean(search.q));
-  const input = useRef(null);
-  useEffect(() => { if (expanded) input.current?.focus(); }, [expanded]);
-  return <><div className="sb-filters">{fields.map(([label, key, prop, all]) => <label className="sb-filter" key={key}><span>{label}</span>
-    <select value={search[key] || ''} onChange={e => change({ [key]: e.target.value })} aria-label={`Filtrar por ${label.toLowerCase()}`}><option value="">{all}</option>{[...new Set(startups.map(s => s[prop]))].map(v => <option key={v}>{v}</option>)}</select><ChevronDown aria-hidden="true" /></label>)}
-    <button type="button" className="sb-search-toggle sb-icon" aria-label={expanded ? 'Cerrar búsqueda' : 'Buscar startups'} aria-expanded={expanded} aria-controls="startup-search" onClick={() => { if (expanded) change({ q: '' }); setExpanded(!expanded); }}><Search /></button></div>
-    {expanded && <div id="startup-search" className="sb-search-box"><input ref={input} type="search" className="sb-input" value={search.q || ''} maxLength={100} aria-label="Buscar por nombre o actividad" placeholder="Busca por nombre o actividad…" onChange={e => change({ q: e.target.value })} onKeyDown={e => { if (e.key === 'Escape') { change({ q: '' }); setExpanded(false); } }} /></div>}
-  </>;
+import { ChevronDown } from 'lucide-react';
+
+const campos = [['País', 'pais', 'Todos'], ['Sector', 'sector', 'Todos'], ['Etapa', 'etapa', 'Todas']];
+
+export default function DirectoryFilters({ search, change, opciones }) {
+  return <div className="grid gap-2">
+    <div className="sb-filters flex-wrap !my-0">
+      {campos.map(([label, key, all]) => <label className="sb-filter min-w-28" key={key}>
+        <span>{label}</span>
+        <select value={search[key] || ''} onChange={e => change({ [key]: e.target.value })}>
+          <option value="">{all}</option>
+          {search[key] && !opciones[key].includes(search[key]) && <option>{search[key]}</option>}
+          {opciones[key].map(valor => <option key={valor}>{valor}</option>)}
+        </select>
+        <ChevronDown aria-hidden="true" />
+      </label>)}
+    </div>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <label className="grid gap-1 sb-note">Buscar startups
+        <input type="search" className="sb-input" value={search.q || ''} maxLength={100}
+          placeholder="Nombre o actividad" onChange={e => change({ q: e.target.value })} />
+      </label>
+      <label className="grid gap-1 sb-note">Interés declarado
+        <input type="search" className="sb-input" value={search.interes || ''} maxLength={100}
+          placeholder="Pilotos, inversión o alianzas" onChange={e => change({ interes: e.target.value })} />
+      </label>
+    </div>
+  </div>;
 }

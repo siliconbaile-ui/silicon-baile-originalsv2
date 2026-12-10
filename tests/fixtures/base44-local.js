@@ -19,6 +19,16 @@ export async function abrirFixture() {
     CapituloPodcast: [publicado, { ...publicado, id: 'episodio03', titulo: 'Segundo episodio de prueba' },
       { ...publicado, id: 'episodio04', titulo: 'Episodio retirado', archivo_id: 'revocado01' }, borrador],
     ArchivoAudio: [master, privado, { ...master, id: 'revocado01', derechos: 'denegado' }],
+    FichaDirectorio: [
+      ...Array.from({ length: 14 }, (_, i) => ({
+        id: 'ficha-cl-' + i, nombre: 'Costera ' + (i + 1), pais: 'Chile', etapa: 'Seed',
+        sector: 'Mar', actividad: 'Análisis de olas', busca: 'Pilotos y alianzas', estado: 'publicada',
+        owner_id: 'qa-titular-privado',
+      })),
+      { id: 'ficha-mx', nombre: 'Salud Norte', pais: 'México', etapa: 'Growth', sector: 'Salud',
+        actividad: 'Salud rural', busca: 'Inversión local', estado: 'publicada' },
+      { id: 'ficha-privada', nombre: 'Retirada QA', pais: 'Chile', etapa: 'Idea', estado: 'retirada' },
+    ],
     ProgramaRadio: [
       { id: 'programatest', nombre: 'Bloque de prueba', estado: 'publicado', dias: ['lun','mar','mie','jue','vie','sab','dom'], hora_inicio: '00:00', hora_fin: '24:00', archivos: [] },
       { id: 'programaprivado', nombre: 'Parrilla privada', estado: 'borrador', dias: ['lun'], hora_inicio: '00:00', hora_fin: '24:00' },
