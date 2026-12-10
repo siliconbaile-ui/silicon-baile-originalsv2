@@ -17,9 +17,7 @@ export const ejecutarHerramientaLya = createServerFn({ method: 'POST' }).middlew
   .handler(async ({ context, data }) => {
     assertAdmin(context);
     try {
-      if (data.nombre === LYA_TOOL.web) {
-        return await buscarWebLya(data.parametros.consulta, context.getBase44().asServiceRole.integrations.Core);
-      }
+      if (data.nombre === LYA_TOOL.web) return await buscarWebLya(data.parametros.consulta);
       if (data.nombre === LYA_TOOL.numeros) return calcularLya(data.parametros);
       return await comunicacionesLya(context.getBase44().asServiceRole.entities, context.user.id, data.parametros.dias);
     } catch {
