@@ -16,13 +16,13 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
   const tocando = estado === 'reproduciendo';
   const id = `dj-pista-${lado}`;
   const seekId = `dj-seek-${lado}`;
-  return <article className="sb-surface grid gap-4 p-4" aria-label={`Tornamesa ${lado}`}>
+  return <article className="sb-surface sb-dj-deck grid gap-4 p-4" data-deck={lado} aria-label={`Tornamesa ${lado}`}>
     <div className="flex items-center justify-between gap-3">
-      <div><p className="sb-eyebrow">Deck {lado}</p><h3 className="sb-h3">Tornamesa {lado}</h3></div>
+      <h3 className="sb-h3">Tornamesa {lado}</h3>
       <span className="sb-chip" role="status">{estado === 'error' ? 'Audio no disponible' : tocando ? 'Reproduciendo local' : estado === 'pausado' ? 'En pausa' : 'Lista'}</span>
     </div>
-    <div className="flex flex-col items-center gap-4 sm:flex-row">
-      <div className={`relative grid aspect-square w-36 shrink-0 place-items-center rounded-full border border-white/10 shadow-xl ${tocando ? 'animate-spin' : ''}`} style={{ background: 'repeating-radial-gradient(circle, #171717 0 4px, #262626 5px 6px)', animationDuration: '3s' }} aria-hidden="true">
+    <div className="sb-dj-deck-body flex flex-col items-center gap-4 sm:flex-row">
+      <div className={`sb-dj-vinilo relative grid aspect-square w-36 shrink-0 place-items-center rounded-full border border-white/10 shadow-xl ${tocando ? 'animate-spin' : ''}`} style={{ background: 'repeating-radial-gradient(circle, #171717 0 4px, #262626 5px 6px)', animationDuration: '3s' }} aria-hidden="true">
         <div className="grid h-14 w-14 place-items-center rounded-full border border-orange-200/30 bg-orange-500 text-[10px] font-bold tracking-[0.18em] text-zinc-950">SB</div>
         <Disc3 className="absolute right-2 top-2 h-4 w-4 text-white/50" />
       </div>
@@ -62,6 +62,7 @@ export default function DjBooth({ catalogo = [], programaActual = null }) {
   const audioContext = useRef(null);
   const [seleccion, setSeleccion] = useState({ a: '', b: '' });
   const [mezcla, setMezcla] = useState(0);
+  const [deckActivo, setDeckActivo] = useState('A');
   const [decks, setDecks] = useState({
     a: { estado: 'lista', actual: 0, duracion: 0 },
     b: { estado: 'lista', actual: 0, duracion: 0 },
@@ -184,14 +185,18 @@ export default function DjBooth({ catalogo = [], programaActual = null }) {
       <div className="grid gap-2">
         <p className="sb-eyebrow flex items-center gap-2"><AudioLines className="h-4 w-4" />DJ Astroturista · Cabina A/B</p>
         <h2 id="cabina-dj-titulo" className="sb-h2">Prepara la mezcla</h2>
-        <p className="sb-note max-w-3xl">Preescucha y combina dos originales con derechos autorizados. Como admin puedes sumar la secuencia A → B a la parrilla del playout propio. El crossfader sigue siendo local y no se emite como mezcla central.</p>
+        <p className="sb-note max-w-3xl">Preescucha y mezcla tus originales en este dispositivo.</p>
       </div>
       <span className="sb-chip justify-self-start">Vista previa local</span>
     </header>
     {!catalogo.length
       ? <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted-foreground">Cuando haya originales autorizados en la biblioteca, aparecerán aquí para preparar la mezcla.</p>
       : <>
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="sb-dj-deck-switch" role="group" aria-label="Tornamesa visible">
+          {['A', 'B'].map(lado => <button key={lado} className="sb-small-btn" type="button"
+            aria-pressed={deckActivo === lado} onClick={() => setDeckActivo(lado)}>Deck {lado}</button>)}
+        </div>
+        <div className="sb-dj-decks grid gap-4" data-activo={deckActivo}>
           <Deck lado="A" pista={pistaA} pistas={catalogo} estado={decks.a.estado} tiempoActual={decks.a.actual} duracion={decks.a.duracion}
             onElegir={id => elegir('a', id)} onPlay={() => reproducir('a')} onPausa={() => pausar('a')} onDetener={() => detener('a')}
             onSeek={valor => { if (audioA.current) audioA.current.currentTime = valor; }} />
@@ -199,7 +204,7 @@ export default function DjBooth({ catalogo = [], programaActual = null }) {
             onElegir={id => elegir('b', id)} onPlay={() => reproducir('b')} onPausa={() => pausar('b')} onDetener={() => detener('b')}
             onSeek={valor => { if (audioB.current) audioB.current.currentTime = valor; }} />
         </div>
-        <div className="grid gap-3 rounded-xl border border-border bg-well p-4">
+        <div className="sb-dj-mix grid gap-3 rounded-xl border border-border bg-well p-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><label htmlFor="dj-crossfader" className="sb-h3 flex items-center gap-2"><RotateCcw className="h-4 w-4 text-primary" />Crossfader</label><p className="sb-note">Equilibra el volumen entre ambas pistas.</p></div><span className="sb-chip">A {porcentajeA}% · B {porcentajeB}%</span></div>
           <div className="grid gap-1"><input id="dj-crossfader" type="range" min="-1" max="1" step="0.01" value={mezcla} onChange={e => actualizarMezcla(Number(e.target.value))} aria-valuetext={`Deck A ${porcentajeA} por ciento, Deck B ${porcentajeB} por ciento`} className="w-full accent-orange-500" /><div className="flex justify-between text-xs text-muted-foreground"><span>Deck A</span><span>Centro</span><span>Deck B</span></div></div>
         </div>

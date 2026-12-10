@@ -24,3 +24,9 @@ Corre `npm run test:sdd`, `npm run lint` y `npm run build`. Con `npm run preview
 Para la prueba independiente, ejecuta `npm run orbital:origen` en una terminal y `npm run orbital:sonda` en otra. La sonda imprime un resultado JSON y sale con código distinto de cero cuando falta evidencia.
 
 En la vista previa de Base44, activa Datos de prueba, abre Orbital Radio y usa **Escuchar señal de ensayo** y **Verificar señal**. La parrilla muestra los datos editoriales de ese entorno. Los tonos se generan en código sin usar proveedores de voz ni almacenamiento privado.
+
+## Interfaz de una pantalla · RAD-01 y RAD-05
+
+Orbital ocupa el alto visible del navegador. En escritorio, la portada, Ahora y A continuación, el área de trabajo y el reproductor caben sin desplazar el documento. Fichas extensas, listas largas y la cabina pueden desplazar su propio panel. El control activo y los modos siguen accesibles con teclado.
+
+En móvil, la vista inicial prioriza el vinilo y los dos botones de escucha. Originales, Parrilla, Cabina y Ensayo usan el mismo espacio de pantalla. El reproductor persistente conserva la reproducción al cambiar de modo. El registro de ensayo permanece montado cuando se ve otra pestaña. El distintivo ElevenLabs Grants conserva su tratamiento anterior y comparte el pie tecnológico con Neo4j, Base44 y GitHub.

@@ -95,10 +95,30 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   assert.ok(await page.evaluate(() => window.reproductorInicial === document.querySelector('audio[hidden]') && !window.reproductorInicial.paused));
   await page.getByRole('link', { name: 'Volver a Orbital Radio' }).click();
   await page.getByText('Fuera del aire', { exact: true }).waitFor();
-  for (const width of [390,768,1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'overflow en ' + width);
+  for (const [width, height] of [[1440, 900], [1280, 720], [1024, 600], [768, 800], [390, 844], [360, 640], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    const cabina = page.getByRole('tab', { name: 'Cabina', exact: true });
+    assert.ok(await page.evaluate(() => {
+      const doc = document.scrollingElement;
+      const panel = document.querySelector('.sb-orbital').getBoundingClientRect();
+      const player = document.querySelector('.sb-player').getBoundingClientRect();
+      return doc.scrollWidth <= innerWidth + 1 && doc.scrollHeight <= innerHeight + 1
+        && panel.bottom <= player.top + 1 && panel.height > 0;
+    }), `Orbital debe caber en ${width} × ${height}`);
+    assert.ok(await page.locator('.sb-orbital-listen').isVisible(), 'La acción de escucha sigue visible');
+    await cabina.click();
+    await page.getByRole('heading', { name: 'Prepara la mezcla' }).waitFor();
+    assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1));
+    await page.getByRole('tab', { name: 'Radio', exact: true }).click();
   }
+  const radioTab = page.getByRole('tab', { name: 'Radio', exact: true });
+  await radioTab.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.getByRole('heading', { name: 'Originales autorizados' }).waitFor();
+  await page.getByRole('tab', { name: 'Parrilla', exact: true }).click();
+  await page.getByRole('heading', { name: 'Parrilla de hoy · hora de Chile' }).waitFor();
+  await radioTab.click();
+  await page.setViewportSize({ width: 1440, height: 900 });
   assert.equal(await page.evaluate(() => window.solicitudesMic), 0);
   await page.waitForFunction(() => window.reproductorInicial?.isConnected && window.reproductorInicial.currentTime >= 3);
   await page.getByRole('contentinfo').getByRole('button', { name: 'Pausar', exact: true }).click();
@@ -124,9 +144,19 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
     await testPage.goto(worker + '/orbital-radio');
     return testPage;
   }));
+  const móvil = clientes[1];
+  await móvil.setViewportSize({ width: 390, height: 844 });
+  await móvil.getByRole('tab', { name: 'Cabina', exact: true }).click();
+  await móvil.getByRole('button', { name: 'Deck B', exact: true }).click();
+  await móvil.getByRole('heading', { name: 'Tornamesa B' }).waitFor();
+  assert.equal(await móvil.getByRole('heading', { name: 'Tornamesa A' }).isVisible(), false);
+  assert.ok(await móvil.getByRole('slider', { name: 'Crossfader' }).isVisible());
+  await móvil.setViewportSize({ width: 1440, height: 900 });
+
   await Promise.all(clientes.map(async visitante => {
-    await visitante.getByRole('heading', { name: 'Señal común de ensayo' }).waitFor();
     await visitante.getByText('Fuera del aire', { exact: true }).waitFor();
+    await visitante.getByRole('tab', { name: 'Ensayo', exact: true }).click();
+    await visitante.getByRole('heading', { name: 'Señal común de ensayo' }).waitFor();
     await visitante.getByRole('button', { name: 'Escuchar señal de ensayo' }).click();
     await visitante.getByText(/Principal del fixture · Segmento/).waitFor();
   }));
@@ -149,6 +179,14 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   await fallo.selectOption('');
   await control.getByRole('button', { name: 'Verificar señal' }).click();
   await control.getByText(/Sonda conforme · audio editorial/).waitFor();
+  await control.getByText('Registro de 72 horas', { exact: true }).click();
+  await control.getByRole('button', { name: 'Iniciar registro 72 h' }).click();
+  await control.getByText('Registro activo en este equipo').waitFor();
+  await control.getByRole('tab', { name: 'Radio', exact: true }).click();
+  await control.getByRole('tab', { name: 'Ensayo', exact: true }).click();
+  await control.getByText('Registro activo en este equipo').waitFor();
+  await control.getByRole('button', { name: 'Detener registro' }).click();
+
   const [emisor, receptor] = await Promise.all(['emisor', 'receptor'].map(async identidad => {
     const sesion = await browser.newContext();
     await sesion.addInitScript(token => localStorage.setItem('base44_access_token', token), 'qa-local-' + identidad);

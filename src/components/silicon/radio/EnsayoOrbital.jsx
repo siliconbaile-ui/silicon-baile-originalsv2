@@ -108,7 +108,7 @@ export default function EnsayoOrbital() {
     finally { medida.current = null; }
   }
 
-  return <section className="sb-surface mt-6 grid gap-3 p-5" aria-labelledby="ensayo-orbital">
+  return <section id="orbital-ensayo-panel-content" className="sb-surface mt-6 grid gap-3 p-5" aria-labelledby="ensayo-orbital">
     <h2 className="sb-h2" id="ensayo-orbital">Señal común de ensayo</h2>
     <p className="sb-note">El manifiesto de ensayo selecciona el medio por ventana UTC y verifica su autorización. El reloj de Orbital sincroniza los tramos.</p>
     <div className="flex flex-wrap gap-2">

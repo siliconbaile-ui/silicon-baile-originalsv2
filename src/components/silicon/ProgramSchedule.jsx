@@ -16,7 +16,7 @@ export default function ProgramSchedule({ programas, slots }) {
   return <section className="sb-schedule">
     <h2>Parrilla de hoy · hora de Chile</h2>
     {!bloques.length ? <p className="sb-empty">{now ? 'La parrilla de hoy todavía no tiene programas publicados.' : 'Cargando horarios…'}</p>
-      : <div className="sb-schedule-grid" style={{ gridTemplateColumns: `repeat(${bloques.length}, minmax(0, 1fr))` }} aria-label="Parrilla publicada, hora de Santiago">
+      : <div className="sb-schedule-grid" aria-label="Parrilla publicada, hora de Santiago">
         {bloques.map(slot => {
           const p = programas.find(item => item.id === slot.programId);
           const vigente = actual?.slotId === slot.slotId;
