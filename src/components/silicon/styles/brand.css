@@ -81,15 +81,15 @@
   min-block-size: 29px;
   padding-inline: clamp(.15rem, .55vw, .5rem);
   border-radius: .3rem;
-  opacity: .8;
+  opacity: .88;
   transition: opacity .15s ease;
 }
 .sb-stack-marca:is(:hover, :focus-visible) { opacity: 1; }
 .sb-stack-marca > img {
   display: block;
-  width: auto;
-  max-inline-size: clamp(58px, 8vw, 84px);
-  max-block-size: clamp(12px, 1.2vw, 16px);
+  inline-size: clamp(47px, 15vw, 84px);
+  block-size: clamp(12px, 1.2vw, 16px);
+  object-fit: contain;
 }
 .sb-stack-marca .sb-el-mark { height: 13px; padding: 2px 4px; }
 .sb-stack-orbital {

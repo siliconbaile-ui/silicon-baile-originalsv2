@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ensayarPodcast } from '../scripts/podcast-ensayo.js';
-import { abrirFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
+import { abrirFixture, aporteRetirableFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
 
 const worker = 'http://127.0.0.1:8796';
 test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout: 90000 }, async t => {
@@ -20,9 +20,13 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
     assert.ok(!(await res.text()).includes('Borrador privado'));
   }
   const leerBiblioteca = async env => {
+    const inicio = fixture.lecturas.length;
     const res = await fetch(worker + '/a-la-carta', { headers: { ...headers, 'X-Data-Env': env } });
     assert.equal(res.status, 200);
-    return res.text();
+    const html = await res.text();
+    assert.ok(!fixture.lecturas.slice(inicio).some(tabla => ['ProgramaRadio', 'LocutorConfig'].includes(tabla)),
+      'La primera respuesta HTML de la biblioteca no necesita parrilla ni locutor');
+    return html;
   };
   const vacio = await leerBiblioteca('dev');
   assert.ok(vacio.includes('Este catálogo de prueba está vacío.'), 'Estado vacío específico del entorno de prueba');
@@ -82,7 +86,7 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   assert.deepEqual(await marcas.getByRole('img').evaluateAll(logos => logos.map(logo => logo.alt)),
     ['ElevenLabs Grants', 'Neo4j®', 'Base44', 'GitHub']);
   await page.waitForFunction(() => [...document.querySelectorAll('.sb-stack-marcas img')].every(logo => logo.complete && logo.naturalWidth));
-  const cabeEnVentana = () => page.evaluate(() => {
+  const cabeEnVentana = (vista = page) => vista.evaluate(() => {
     const doc = document.scrollingElement;
     const player = document.querySelector('.sb-player').getBoundingClientRect();
     const marcas = document.querySelector('.sb-stack-footer').getBoundingClientRect();
@@ -93,6 +97,14 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   await page.setViewportSize({ width: 360, height: 640 });
   assert.ok(await cabeEnVentana(), 'Directorio móvil sin desplazar el documento');
   await page.setViewportSize({ width: 1440, height: 900 });
+  const vistaCompacta = await ctx.newPage();
+  await vistaCompacta.setViewportSize({ width: 360, height: 640 });
+  for (const ruta of ['/agent-connect', '/the-club', '/podcast-factory', '/mi-startup-passport']) {
+    await vistaCompacta.goto(worker + ruta);
+    await vistaCompacta.getByRole('region', { name: 'Tecnología y programas' }).waitFor();
+    assert.ok(await cabeEnVentana(vistaCompacta), `${ruta} conserva marcas y reproductor en móvil`);
+  }
+  await vistaCompacta.close();
   await page.goto(worker + '/a-la-carta');
   await page.waitForLoadState('networkidle');
   fixture.lecturas.length = 0;
@@ -215,6 +227,16 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
     });
     return sesion.newPage();
   }));
+  await Promise.all([emisor, receptor].map(p => p.goto(worker + '/agent-connect')));
+  await Promise.all([emisor, receptor].map(p => p.getByText('Revisa tu Startup Passport', { exact: true }).waitFor()));
+  assert.equal(await receptor.getByText(aporteRetirableFixture, { exact: true }).count(), 0);
+  await emisor.getByText('Gestionar mis aportes anteriores', { exact: true }).click();
+  await emisor.getByText(aporteRetirableFixture, { exact: true }).waitFor();
+  emisor.once('dialog', dialog => dialog.accept());
+  await emisor.getByRole('button', { name: 'Borrar mi aporte' }).click();
+  await emisor.getByText(/Neo4j no confirmó todavía el borrado/).waitFor();
+  assert.equal(await emisor.getByText(aporteRetirableFixture, { exact: true }).count(), 0);
+
   await emisor.goto(worker + '/?pais=México');
   await emisor.getByRole('list', { name: 'Fichas aprobadas' }).getByRole('button', { name: 'Solicitar conexión' }).click();
   const enviar = emisor.getByRole('button', { name: 'Enviar solicitud', exact: true });

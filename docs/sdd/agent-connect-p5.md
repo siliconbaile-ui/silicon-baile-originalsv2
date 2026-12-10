@@ -10,6 +10,8 @@
 
 Base44 es la fuente del texto, el consentimiento y la publicación. Neo4j confirma que el aporte pertenece al grafo de la sala. Solo un aporte presente en ambos almacenes con el mismo autor y un consentimiento válido pasa a Lya. El borrado limpia el texto de Base44 en la primera transición y deja el consentimiento para auditoría.
 
+Un titular que ya no cumple el requisito de Startup Passport vigente puede gestionar sus propios aportes desde la sala. Su cuenta no recibe la cola ni los aportes de otras personas.
+
 Datos de prueba usa una sesión propia en Neo4j. Se conserva la identidad histórica de la sala en producción. En pruebas, el reintento de eliminación también busca el ID exacto del aporte del autor en la sesión histórica para limpiar aportes de prueba anteriores al aislamiento. Solo se lee la sesión de prueba para preparar el contexto de Lya en ese entorno.
 
 La expiración y la exclusión entre concesiones simultáneas en toda la sala se verifican en QA-41. Esta iteración cubre QA-57.

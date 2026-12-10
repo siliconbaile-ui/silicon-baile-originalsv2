@@ -45,6 +45,10 @@ export default function AgentConnectTextConversation() {
       await cache.invalidateQueries({ queryKey: ['agent-connect-lya'] });
     },
   });
+  const confirmarRetiro = id => {
+    if (window.confirm('¿Borrar este aporte de Agent Connect y solicitar su eliminación de Neo4j?')) borrar.mutate({ id, retry: false });
+  };
+  const errorRetiro = borrar.error && <p className="text-sm text-destructive" role="alert">{borrar.error.message || 'No se pudo borrar el aporte.'}</p>;
   useEffect(() => { if (lista.current) lista.current.scrollTop = lista.current.scrollHeight; }, [room.data?.mensajes?.length]);
 
   if (isLoadingAuth) return <p className="sb-note" role="status">Consultando tu sesión…</p>;
@@ -59,6 +63,14 @@ export default function AgentConnectTextConversation() {
   const pendientesBorrado = room.data.borradoPendiente > 0 && <div className="grid gap-2"><p className="sb-note" role="status">Neo4j no confirmó todavía el borrado de {room.data.borradoPendiente} aporte(s). Ya no se muestran en la cola ni se incluyen en el contexto de Lya.</p>{room.data.pendientesBorrado.map(id => <button key={id} type="button" className="sb-small-btn justify-self-start" disabled={borrar.isPending} onClick={() => borrar.mutate({ id, retry: true })}>Reintentar borrado de {id.slice(0, 8)}</button>)}</div>;
   if (room.data.elegibilidad !== 'aprobado' && !room.data.moderador) return <div className="grid gap-2">
     {pendientesBorrado}
+    {room.data.aportesRevocables?.length > 0 && <details className="sb-room-voice-notice">
+      <summary>Gestionar mis aportes anteriores</summary>
+      <ul className="sb-list mt-2">{room.data.aportesRevocables.map(aporte => <li key={aporte.id}>
+        <p>{aporte.texto}</p>
+        <button type="button" className="sb-small-btn mt-2" disabled={borrar.isPending} onClick={() => confirmarRetiro(aporte.id)}><Trash2 />Borrar mi aporte</button>
+      </li>)}</ul>
+    </details>}
+    {errorRetiro}
     <div className="sb-room-empty sb-room-gate">
       <MessageSquare aria-hidden="true" />
       <strong>Revisa tu Startup Passport</strong>
@@ -71,7 +83,7 @@ export default function AgentConnectTextConversation() {
     <div ref={lista} role="log" aria-label="Mensajes compartidos de Agent Connect" aria-live="polite" className="sb-chat-list max-h-[28rem]">
       {room.data.mensajes.length ? room.data.mensajes.map(mensaje => <article key={mensaje.id} className="sb-msg">
         <div className="sb-msg-body"><div className="sb-msg-head"><strong>{mensaje.propio ? 'Tú' : mensaje.startup}</strong><small>· {mensaje.sector || 'Startup Passport'}</small><time>{hora(mensaje.momento)}</time></div><p>{mensaje.texto}</p>
-          {mensaje.propio && <button type="button" className="sb-small-btn mt-2" disabled={borrar.isPending} onClick={() => window.confirm('¿Borrar este aporte de Agent Connect y solicitar su eliminación de Neo4j?') && borrar.mutate({ id: mensaje.id, retry: false })}>{borrar.isPending && borrar.variables?.id === mensaje.id ? <Loader2 className="animate-spin" /> : <Trash2 />}Borrar mi aporte</button>}
+          {mensaje.propio && <button type="button" className="sb-small-btn mt-2" disabled={borrar.isPending} onClick={() => confirmarRetiro(mensaje.id)}>{borrar.isPending && borrar.variables?.id === mensaje.id ? <Loader2 className="animate-spin" /> : <Trash2 />}Borrar mi aporte</button>}
         </div>
       </article>) : <div className="sb-room-empty"><MessageSquare aria-hidden="true" /><strong>La conversación está vacía</strong><p className="sb-note">{room.data.moderador ? 'Aquí aparecerán los aportes de los participantes.' : 'Pide un turno para compartir el primer aporte.'}</p></div>}
     </div>
@@ -84,6 +96,6 @@ export default function AgentConnectTextConversation() {
         </form>
         : null}
     {enviar.error && <p className="text-sm text-destructive" role="alert">{enviar.error.message || 'No se pudo compartir el aporte.'}</p>}
-    {borrar.error && <p className="text-sm text-destructive" role="alert">{borrar.error.message || 'No se pudo borrar el aporte.'}</p>}
+    {errorRetiro}
   </div>;
 }

@@ -39,11 +39,17 @@ export const obtenerSalaAgentConnect = createServerFn({ method: 'GET' }).middlew
   const elegibilidad = await elegibilidadAgentConnect(context);
   const entities = context.getBase44().asServiceRole.entities;
   const pendientes = await entities.MensajeAgentConnect.filter({ sala_id: SALA_AGENT_CONNECT, user_id: context.user.id, estado_publicacion: 'borrado_pendiente' }, '-momento', 20);
-  if (!elegibilidad.elegible) return {
-    elegibilidad: elegibilidad.estado, moderador: false, turnos: [], mensajes: [],
-    miTurno: null, turnoActivo: null, borradoPendiente: pendientes.length,
-    pendientesBorrado: pendientes.map(mensaje => mensaje.mensaje_id),
-  };
+  if (!elegibilidad.elegible) {
+    const propios = await entities.MensajeAgentConnect.filter({
+      sala_id: SALA_AGENT_CONNECT, user_id: context.user.id, estado_publicacion: 'publicado',
+    }, '-momento', 50, 0, ['mensaje_id', 'texto']);
+    return {
+      elegibilidad: elegibilidad.estado, moderador: false, turnos: [], mensajes: [],
+      miTurno: null, turnoActivo: null, borradoPendiente: pendientes.length,
+      pendientesBorrado: pendientes.map(mensaje => mensaje.mensaje_id),
+      aportesRevocables: propios.map(mensaje => ({ id: mensaje.mensaje_id, texto: mensaje.texto })),
+    };
+  }
   const [turnos, mensajes] = await Promise.all([
     entities.TurnoAgentConnect.filter({ sala_id: SALA_AGENT_CONNECT, estado: estadosCola }, 'momento', 50),
     entities.MensajeAgentConnect.filter({ sala_id: SALA_AGENT_CONNECT, estado_publicacion: 'publicado' }, '-momento', 50),

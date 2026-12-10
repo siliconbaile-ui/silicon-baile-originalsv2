@@ -19,6 +19,8 @@ export const cuentasStartupFixture = {
   receptor: { id: 'qa-receptor', email: 'receptor@example.invalid', full_name: 'Receptor QA', role: 'user' },
 };
 
+export const aporteRetirableFixture = 'Aporte privado de la cuenta emisora del fixture';
+
 const coincide = (fila, filtro) => Object.entries(filtro).every(([key, value]) => {
   if (key === '$or') return value.some(f => coincide(fila, f));
   if (value?.$in) return value.$in.includes(fila[key]);
@@ -51,6 +53,11 @@ export async function abrirFixture() {
       id: 'passport-' + u.id, created_by_id: u.id, visibilidad: 'revision_directorio', nombre: u.full_name,
     })),
     ConexionStartup: [],
+    MensajeAgentConnect: [{
+      id: 'aporte-qa-emisor', mensaje_id: '34cac041-9763-43bd-a3b2-16300406c96d',
+      sala_id: 'startup-network-2027', user_id: cuentasStartupFixture.emisor.id,
+      estado_publicacion: 'publicado', texto: aporteRetirableFixture, momento: '2026-12-10T12:00:00Z',
+    }],
     ProgramaRadio: [
       { id: 'programatest', nombre: 'Bloque de prueba', estado: 'publicado', dias: ['lun','mar','mie','jue','vie','sab','dom'], hora_inicio: '00:00', hora_fin: '24:00', archivos: [] },
       { id: 'programaprivado', nombre: 'Parrilla privada', estado: 'borrador', dias: ['lun'], hora_inicio: '00:00', hora_fin: '24:00' },
@@ -94,9 +101,9 @@ export async function abrirFixture() {
       entorno.ConexionStartup.push(fila);
       return json(200, fila);
     }
-    if (match?.[1] === 'ConexionStartup' && req.method === 'PATCH' && match[2] === 'update-many') {
+    if (['ConexionStartup', 'MensajeAgentConnect'].includes(match?.[1]) && req.method === 'PATCH' && match[2] === 'update-many') {
       const { query, data } = await leerJson(req);
-      const filas = entorno.ConexionStartup.filter(row => coincide(row, query));
+      const filas = entorno[match[1]].filter(row => coincide(row, query));
       for (const fila of filas) Object.assign(fila, data.$set);
       return json(200, { success: true, updated: filas.length, has_more: false });
     }

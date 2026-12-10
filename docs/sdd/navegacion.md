@@ -8,3 +8,5 @@
 | Ventana de la aplicación | Separar contenido, marcas y reproductor en filas de altura acotada. | El documento no se desplaza en móvil ni escritorio. Los listados y formularios largos se recorren en el panel central. La navegación y el reproductor conservan su posición. |
 
 Las páginas de contenido privado conservan su control de sesión. Cada entrega de audio verifica en el servidor los derechos y la versión solicitada.
+
+El recorrido de Chromium con el Worker local verifica que volver a A la carta da cero lecturas de parrilla o locutor. Orbital comparte una sola lectura de parrilla con el reproductor cuando es necesario actualizar los datos. La misma prueba comprueba que el reproductor sigue sonando al navegar y que Orbital, Startup Connect y la biblioteca caben en la ventana.

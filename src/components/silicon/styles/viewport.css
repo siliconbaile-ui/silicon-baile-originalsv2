@@ -39,6 +39,16 @@
 .sb-content-pane { padding-block: clamp(.55rem, 1.7dvh, 1.6rem); }
 .sb-workspace > .sb-stack-footer { z-index: 1; }
 
+.sb-shell:not(.sb-radio-mode) .sb-sidebar { padding: clamp(6px, 1.3dvh, 14px) 10px; }
+.sb-sidebar .sb-nav { gap: clamp(2px, .4dvh, 5px); }
+.sb-sidebar .sb-nav-item {
+  min-height: clamp(31px, 5dvh, 47px);
+  padding: .42em .7em;
+  gap: .72em;
+  font-size: clamp(12px, 1.15vw, 16px);
+}
+.sb-sidebar .sb-nav-item svg { width: clamp(17px, 1.5vw, 23px); }
+
 .sb-shell > .sb-player {
   position: relative;
   min-height: clamp(48px, 8.5dvh, var(--bar));
