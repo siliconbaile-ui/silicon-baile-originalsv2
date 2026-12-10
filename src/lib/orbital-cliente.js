@@ -1,11 +1,10 @@
 import { observarAudio } from './orbital-sonda.js';
+import { pedirEnsayoOrbital } from './orbital-ensayo.functions.js';
 import { SEGMENTO_MS } from './orbital-senal-ensayo.js';
 
-const endpoint = '/api/radio/ensayo';
-async function pedir(params, signal) {
-  const query = new URLSearchParams(params);
-  const res = await fetch(endpoint + (query.size ? '?' + query : ''), {
-    cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+async function pedir(data, signal) {
+  const res = await pedirEnsayoOrbital({
+    data, signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
@@ -19,7 +18,7 @@ export async function estadoOrbitalEnsayo(signal, fallo) {
 }
 
 export function leerSegmentoOrbital(sequence, session, signal, fallo) {
-  return pedir({ segmento: sequence, sesion: session, ...(fallo && { fallo }) }, signal);
+  return pedir({ segmento: String(sequence), sesion: session, ...(fallo && { fallo }) }, signal);
 }
 
 export async function sondearOrbital(signal, fallo) {
