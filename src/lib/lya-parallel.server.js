@@ -42,9 +42,12 @@ export async function investigarParallelLya(consulta, clave, fetcher = fetch) {
       mode: 'fast',
       max_chars_total: 3600,
       advanced_settings: { max_results: MAX_RESULTADOS },
-    }, 4200, fetcher);
+    }, 7800, fetcher);
   } catch (error) {
-    return { ok: false, estado: Number.isInteger(error.status) ? `HTTP ${error.status}` : 'sin_respuesta' };
+    const estado = Number.isInteger(error.status) ? `HTTP ${error.status}`
+      : error.name === 'TimeoutError' || error.name === 'AbortError' ? 'tiempo_agotado'
+        : error instanceof SyntaxError ? 'respuesta_invalida' : 'sin_conexion';
+    return { ok: false, estado };
   }
   const fuentes = [];
   const vistas = new Set();
