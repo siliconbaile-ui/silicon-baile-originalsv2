@@ -1,6 +1,7 @@
 const API_VERSION = 'v2';
 const PROBE_QUERY = "OPTIONAL MATCH (f:KnowledgeFact {estado: 'aprobado', visibilidad: 'publica', vigente: true}) RETURN 1 AS conectado, f IS NOT NULL AS hayHechos LIMIT 1";
 const FACTS_QUERY = "MATCH (f:KnowledgeFact {estado: 'aprobado', visibilidad: 'publica', vigente: true}) WHERE f.texto IS NOT NULL AND trim(f.texto) <> '' AND f.fuente IS NOT NULL AND trim(f.fuente) <> '' RETURN f.texto AS texto, f.fuente AS fuente ORDER BY f.actualizado_en DESC LIMIT $limite";
+const RESEARCH_QUERY = "MATCH (f:KnowledgeFact {estado: 'aprobado', visibilidad: 'publica', vigente: true}) WHERE f.texto IS NOT NULL AND f.fuente STARTS WITH 'https://' WITH f, size([t IN $terminos WHERE toLower(f.texto) CONTAINS t]) AS afinidad WHERE afinidad > 0 RETURN f.texto AS texto, f.fuente AS fuente ORDER BY afinidad DESC, f.actualizado_en DESC LIMIT 6";
 
 function queryUrl(uri, database) {
   const match = /^neo4j\+s?:\/\/([a-z0-9.-]+)(?::\d+)?\/?$/i.exec((uri || '').trim());
@@ -24,7 +25,8 @@ async function queryAura(credentials, statement, parameters = {}, timeoutMs = 80
         accept: 'application/json',
         'content-type': 'application/json',
       },
-      body: JSON.stringify({ statement, parameters, maxExecutionTime, txMetadata: { appName: 'SiliconBaile' } }),
+      body: JSON.stringify({ statement, parameters, maxExecutionTime, txMetadata: { appName: 'SiliconBaile' },
+        ...(allowedQueryTypes.length === 1 && allowedQueryTypes[0] === 'r' ? { accessMode: 'Read' } : {}) }),
       signal: AbortSignal.timeout(timeoutMs),
     });
     const payload = await response.json().catch(() => null);
@@ -62,9 +64,25 @@ export async function leerHechosPublicosAura(credentials) {
   })).filter(fact => fact.texto && fact.fuente).slice(0, 6);
 }
 
+export async function leerReferenciasInvestigacionAura(credentials, tema) {
+  const palabras = tema.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || [];
+  const terminos = [...new Set(palabras)].slice(0, 12);
+  const payload = await queryAura(credentials, RESEARCH_QUERY, { terminos }, 3200, 2);
+  if (!payload) return null;
+  const fields = payload.data?.fields || [];
+  const filas = payload.data?.values;
+  const texto = fields.indexOf('texto');
+  const fuente = fields.indexOf('fuente');
+  if (!Array.isArray(filas) || texto < 0 || fuente < 0) return null;
+  return filas.flatMap(fila => typeof fila[texto] === 'string' && typeof fila[fuente] === 'string' ? [{
+    texto: fila[texto].replace(/\s+/g, ' ').trim().slice(0, 450),
+    fuente: fila[fuente].slice(0, 400),
+  }] : []);
+}
+
 const MEMORIAS_QUERY = 'MATCH (:UsuarioSilicon {user_id: $userId})-[:CONSERVA]->(m:MemoriaPersonal {estado: "activa"}) RETURN m.memoria_id AS id, m.categoria AS categoria, m.texto AS texto, m.creado_en AS momento ORDER BY m.creado_en DESC LIMIT $limite';
 const CONTAR_MEMORIAS_QUERY = 'MATCH (:UsuarioSilicon {user_id: $userId})-[:CONSERVA]->(m:MemoriaPersonal {estado: "activa"}) RETURN count(m) AS total';
-const CREAR_MEMORIA_QUERY = 'MERGE (u:UsuarioSilicon {user_id: $userId}) CREATE (m:MemoriaPersonal {memoria_id: $memoryId, categoria: $categoria, texto: $texto, creado_en: $momento, estado: "activa"}) CREATE (u)-[:CONSERVA]->(m) RETURN m.memoria_id AS id';
+const CREAR_MEMORIA_QUERY = 'MERGE (u:UsuarioSilicon {user_id: $userId}) MERGE (u)-[:CONSERVA]->(m:MemoriaPersonal {memoria_id: $memoryId}) ON CREATE SET m.categoria = $categoria, m.texto = $texto, m.creado_en = $momento, m.estado = "activa", m.origen = $origen RETURN m.memoria_id AS id';
 const BORRAR_MEMORIA_QUERY = 'MATCH (:UsuarioSilicon {user_id: $userId})-[r:CONSERVA]->(m:MemoriaPersonal {memoria_id: $memoryId}) DELETE r, m RETURN 1 AS borrada';
 const BORRAR_MEMORIAS_USUARIO_QUERY = 'MATCH (:UsuarioSilicon {user_id: $userId})-[:CONSERVA]->(m:MemoriaPersonal) DETACH DELETE m';
 const LIMPIAR_USUARIO_VACIO_QUERY = 'MATCH (u:UsuarioSilicon {user_id: $userId}) WHERE NOT (u)--() DELETE u';
@@ -94,7 +112,7 @@ export async function crearMemoriaPersonalAura(credentials, memory) {
   const count = await contarMemoriasPersonalesAura(credentials, memory.userId);
   if (count === null) return false;
   if (count >= 40) throw new Error('Alcanzaste el límite de 40 recuerdos personales.');
-  const payload = await queryAura(credentials, CREAR_MEMORIA_QUERY, memory, 5000, 4, ['rw', 'w']);
+  const payload = await queryAura(credentials, CREAR_MEMORIA_QUERY, { origen: null, ...memory }, 5000, 4, ['rw', 'w']);
   const fields = payload?.data?.fields || [];
   const row = payload?.data?.values?.[0] || [];
   const idIndex = fields.indexOf('id');

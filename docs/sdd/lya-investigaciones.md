@@ -1,0 +1,18 @@
+# Investigaciones de Lya y memoria del cliente
+
+AGT-03, QA-40, QA-42 y CMD-03.
+
+| Flujo | Contrato | Aceptación |
+| --- | --- | --- |
+| Encargar una investigación | La cuenta inicia una solicitud de tema público con autorización explícita. El identificador de solicitud se conserva en los reintentos. Base44 registra el encargo antes de llamar a Parallel Task Lite. | Cerrar la llamada no interrumpe el encargo. Otro titular no puede leerlo, actualizarlo ni guardarlo. Un reintento con el mismo identificador recupera la solicitud existente. |
+| Consultar el grafo editorial | Consulta parametrizada de hechos aprobados, vigentes y públicos con `accessMode: Read` de Neo4j Query API. En producción se usan credenciales dedicadas de solo lectura. | Solo pasan a Parallel coincidencias públicas con fuente HTTPS. La falta de coincidencias o una caída del grafo permite buscar por web y queda identificada en el resultado. |
+| Recibir un aviso | Parallel envía `task_run.status`. Base44 valida la firma del cuerpo original y la hora, comprueba el run registrado y consulta su resultado en Parallel antes de aplicar una transición terminal. | Una firma falsa, un evento viejo o un identificador ajeno no cambia datos. Repetir un envío completo no duplica el resultado. La consulta manual permite recuperar resultados aun si no llega el aviso. |
+| Decidir qué entra en memoria | El resultado queda en el historial privado. Solo un resumen breve editado y confirmado por el titular con permiso vigente se guarda como recuerdo separado. | La verificación de correo, el registro, la llamada, los archivos y el webhook no crean recuerdos personales. Guardar dos veces conserva un solo recuerdo. La revocación impide nuevas escrituras y aplica el flujo de borrado existente. |
+
+## Separación por entorno
+
+La prueba usa solo Datos de prueba en la rama. Las cuentas de Base44 se comparten, por lo que las memorias de QA usan un identificador separado en Neo4j. Los registros de investigaciones se filtran por titular y entorno. La integración utiliza `PARALLEL_API_KEY` o el alias existente `ARALLEL_API_KEY`. Para suscribir un webhook se configuran `PARALLEL_WEBHOOK_SECRET` y la URL HTTPS de la ruta `/api/lya/parallel-webhook` en el entorno correspondiente.
+
+En el servidor, `NEO4J_RESEARCH_USERNAME` y `NEO4J_RESEARCH_PASSWORD` corresponden exclusivamente al lector editorial. En QA puede verificarse la consulta fija con la credencial ya configurada y modo de lectura explícito. La escritura de un recuerdo solicitado por el titular usa el flujo separado de memoria privada.
+
+[Parallel Task](https://docs.parallel.ai/task-api/quickstart) · [Webhooks de Task](https://docs.parallel.ai/task-api/webhooks) · [Modo de lectura de Neo4j](https://neo4j.com/docs/query-api/current/routing/)

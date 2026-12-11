@@ -12,6 +12,7 @@ import LyaToolsPreview, { FuentesLya } from '@/components/silicon/agent/LyaTools
 import { TEXTO_CONSENTIMIENTO_LLAMADA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
 import LyaCallComposer from '@/components/silicon/agent/LyaCallComposer';
 import MarcelaPreview from '@/components/silicon/agent/MarcelaPreview';
+import LyaResearchDialog from '@/components/silicon/agent/LyaResearchDialog';
 
 const ESTADO = { idle: 'Listo para llamar', conectando: 'Conectando con Lya…', en_llamada: 'En llamada', terminada: 'Llamada terminada', error: 'Sin conexión' };
 
@@ -102,6 +103,7 @@ export default function AgentVoiceCall() {
           setProbarHerramientas(false);
           setVoto(null);
         }}><PhoneCall />{probarHerramientas ? 'Llamar a Lya con herramientas' : call.estado === 'terminada' ? 'Llamar de nuevo' : 'Llamar a Lya'}</button>}
+      {!isLoadingAuth && user && <LyaResearchDialog key={user.id} usuarioId={user.id} />}
     </div>
   </section>;
 }

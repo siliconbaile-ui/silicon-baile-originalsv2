@@ -7,19 +7,23 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
 import { strToU8, zipSync } from 'fflate';
+import { fromJSON } from 'seroval';
 import { abrirFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
 
 const worker = 'http://127.0.0.1:8796';
 const conversacion = 'conv_lya_qa';
 
-async function iniciarRpc() {
+async function resolverRpc(...funciones) {
   const carpeta = 'dist/server/assets';
   const nombre = (await readdir(carpeta)).find(f => /server-fn-resolver.*\.js$/.test(f));
   assert.ok(nombre, 'Se necesita npm run build.');
   const codigo = await readFile(join(carpeta, nombre), 'utf8');
-  const id = codigo.match(/["']([0-9a-f]+)["']:\s*\{\s*functionName:\s*["']iniciarAgente_createServerFn_handler["']/)?.[1];
-  assert.ok(id, 'La compilación debe exponer iniciarAgente.');
-  return '/_serverFn/' + id;
+  const ids = new Map([...codigo.matchAll(/["']([0-9a-f]+)["']:\s*\{\s*functionName:\s*["'](\w+)_createServerFn_handler["']/g)]
+    .map(([, id, funcion]) => [funcion, id]));
+  return Object.fromEntries(funciones.map(funcion => {
+    assert.ok(ids.has(funcion), 'La compilación debe exponer ' + funcion);
+    return [funcion, '/_serverFn/' + ids.get(funcion)];
+  }));
 }
 
 test('Lya · texto largo, archivos y video en la misma llamada simulada', { timeout: 75_000 }, async t => {
@@ -31,7 +35,7 @@ test('Lya · texto largo, archivos y video en la misma llamada simulada', { time
   const capturas = [];
   const adjuntos = [];
   let socket;
-  const rpc = await iniciarRpc();
+  const rpc = await resolverRpc('iniciarAgente', 'cargarAdjuntoPrivadoLya');
   const headers = { 'Base44-App-Id': 'fixture-sdd-local', 'Base44-Service-Authorization': 'Bearer fixture-local', 'Base44-Api-Url': fixture.origin };
   await contexto.addInitScript(() => {
     localStorage.setItem('base44_access_token', 'qa-local-emisor');
@@ -54,16 +58,22 @@ test('Lya · texto largo, archivos y video en la misma llamada simulada', { time
   await contexto.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
-    if (url.href === `https://api.elevenlabs.io/v1/convai/conversations/${conversacion}/files`) {
+    if (url.origin !== worker) return route.abort();
+    if (url.pathname === rpc.cargarAdjuntoPrivadoLya) {
       const formulario = await new Response(req.postDataBuffer(), { headers: { 'content-type': req.headers()['content-type'] } }).formData();
-      const archivo = formulario.get('file');
+      const archivo = formulario.get('archivo');
+      assert.equal(formulario.get('permiso'), 'permiso-fixture');
       adjuntos.push({ nombre: archivo.name, mime: archivo.type, bytes: archivo.size, texto: archivo.type === 'text/plain' ? await archivo.text() : null });
       const rechazado = archivo.name.startsWith('rechazar');
-      return route.fulfill({ status: rechazado ? 422 : 200, json: { file_id: 'file_' + adjuntos.length }, headers: { 'access-control-allow-origin': worker } });
+      return route.fulfill({ json: { result: rechazado
+        ? { ok: false, estado: 422, mensaje: 'ElevenLabs rechazó el archivo por tamaño o formato.' }
+        : { ok: true, id: 'file_' + adjuntos.length } } });
     }
-    if (url.origin !== worker) return route.abort();
-    if (url.pathname === rpc) return route.fulfill({
-      json: { result: { disponible: true, signed_url: 'wss://lya-fixture.invalid/llamada', variables: { nombre: 'QA' } } },
+    if (url.pathname === rpc.iniciarAgente) return route.fulfill({
+      json: { result: {
+        disponible: true, signed_url: 'wss://lya-fixture.invalid/llamada', variables: { nombre: 'QA' },
+        adjuntos: { id: conversacion, permiso: 'permiso-fixture' },
+      } },
     });
     if (url.pathname.endsWith('/entities/User/me')) return route.fulfill({ json: cuentasStartupFixture.emisor });
     return route.continue({ headers: { ...req.headers(), ...headers } });
@@ -140,4 +150,87 @@ test('Lya · texto largo, archivos y video en la misma llamada simulada', { time
   }
   await pagina.getByRole('button', { name: 'Colgar' }).click();
   assert.equal(await editor.count(), 0);
+});
+
+test('Lya · investiga fuera de la llamada y conserva solo el aprendizaje confirmado', { timeout: 60_000 }, async t => {
+  const fixture = await abrirFixture();
+  t.after(fixture.close);
+  const navegador = await chromium.launch(process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
+  t.after(() => navegador.close());
+  const contexto = await navegador.newContext({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
+  const headers = { 'Base44-App-Id': 'fixture-sdd-local', 'Base44-Service-Authorization': 'Bearer fixture-local', 'Base44-Api-Url': fixture.origin };
+  const rpc = await resolverRpc('listarInvestigacionesLya', 'iniciarInvestigacionLya', 'actualizarInvestigacionLya',
+    'guardarAprendizajeInvestigacionLya', 'estadoMemoriaParaLlamada');
+  const consulta = 'Convocatorias públicas para energía limpia de Chile';
+  const aprendizaje = 'Revisar las convocatorias de energía para próximos pilotos.';
+  let resultadoListo = false;
+  let investigacion = null;
+  let guardados = 0;
+  let lecturasEstado = 0;
+  await contexto.addInitScript(() => localStorage.setItem('base44_access_token', 'qa-local-emisor'));
+  await contexto.route('**/*', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.origin !== worker) return route.abort();
+    const responder = result => route.fulfill({ json: { result } });
+    if (url.pathname.endsWith('/entities/User/me')) return route.fulfill({ json: cuentasStartupFixture.emisor });
+    if (url.pathname === rpc.listarInvestigacionesLya) return responder({ investigaciones: investigacion ? [investigacion] : [] });
+    if (url.pathname === rpc.iniciarInvestigacionLya) {
+      const { data } = fromJSON(req.postDataJSON());
+      assert.deepEqual(Object.keys(data).sort(), ['aceptado', 'consulta', 'solicitud_id']);
+      assert.equal(data.consulta, consulta);
+      assert.equal(data.aceptado, true);
+      assert.match(data.solicitud_id, /^[0-9a-f-]{36}$/);
+      investigacion = { id: 'investigacion-qa', consulta, estado: 'en_curso', grafo: 'consultado', guardada: false };
+      return responder({ investigacion });
+    }
+    if (url.pathname === rpc.actualizarInvestigacionLya) {
+      lecturasEstado += 1;
+      assert.deepEqual(fromJSON(req.postDataJSON()).data, { id: 'investigacion-qa' });
+      if (resultadoListo) investigacion = { ...investigacion, estado: 'completada', resumen: 'Informe de prueba.',
+        fuentes: [{ titulo: 'Portal público', url: 'https://example.org/informe' }, { titulo: 'Enlace no válido', url: 'javascript:void(0)' }] };
+      return responder({ investigacion });
+    }
+    if (url.pathname === rpc.estadoMemoriaParaLlamada) return responder({ permitida: true, grafoDisponible: true, cantidad: 0 });
+    if (url.pathname === rpc.guardarAprendizajeInvestigacionLya) {
+      assert.deepEqual(fromJSON(req.postDataJSON()).data, { id: 'investigacion-qa', texto: aprendizaje, aceptado: true });
+      guardados += 1;
+      investigacion = { ...investigacion, guardada: true };
+      return responder({ investigacion });
+    }
+    return route.continue({ headers: { ...req.headers(), ...headers } });
+  });
+
+  const pagina = await contexto.newPage();
+  await pagina.goto(worker + '/agent-connect');
+  const botonAbrir = pagina.getByRole('button', { name: 'Investigar con Lya' });
+  await botonAbrir.click();
+  const dialogo = pagina.getByRole('dialog');
+  await dialogo.getByRole('textbox', { name: 'Tema público' }).fill(consulta);
+  const empezar = dialogo.getByRole('button', { name: 'Iniciar investigación' });
+  assert.ok(await empezar.isDisabled());
+  await dialogo.getByRole('checkbox', { name: 'Autorizo enviar este tema a Parallel para investigar fuentes públicas.' }).check();
+  await empezar.click();
+  await dialogo.getByRole('heading', { name: consulta }).waitFor();
+  await pagina.waitForFunction(() => [...document.querySelectorAll('[role=dialog] button')].some(el => el.textContent.trim() === 'Actualizar estado' && !el.disabled));
+  assert.ok(lecturasEstado > 0);
+  resultadoListo = true;
+  await dialogo.getByRole('button', { name: 'Actualizar estado' }).click();
+  await dialogo.getByText('Informe de prueba.').waitFor();
+  assert.equal(await dialogo.getByRole('link', { name: 'Portal público' }).getAttribute('href'), 'https://example.org/informe');
+  assert.equal(await dialogo.getByText('Enlace no válido').count(), 0);
+  assert.equal(guardados, 0);
+  await dialogo.getByRole('textbox', { name: '¿Qué quieres que Lya recuerde?' }).fill(aprendizaje);
+  const conservar = dialogo.getByRole('button', { name: 'Guardar aprendizaje' });
+  assert.ok(await conservar.isDisabled());
+  await dialogo.getByRole('checkbox', { name: 'Guardar este texto como recuerdo privado para futuras llamadas.' }).check();
+  await conservar.click();
+  await dialogo.getByText('Aprendizaje guardado en tu memoria personal').waitFor();
+  assert.equal(guardados, 1);
+  assert.equal(await pagina.evaluate(() => document.scrollingElement.scrollHeight), 568);
+  await pagina.keyboard.press('Escape');
+  assert.equal(await dialogo.count(), 0);
+  await botonAbrir.click();
+  await dialogo.getByRole('button', { name: new RegExp(consulta) }).click();
+  await dialogo.getByText('Aprendizaje guardado en tu memoria personal').waitFor();
 });
