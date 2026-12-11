@@ -127,31 +127,6 @@ export async function inspeccionarWebhookTask({ clave, runId, destino, fetcher }
   };
 }
 
-export async function probarReceptorWebhookTask({ secreto, destino }) {
-  if (typeof secreto !== 'string' || !destino) return null;
-  const clave = secreto.trim().startsWith('whsec_') && base64(secreto.trim().slice(6));
-  if (!clave) return { formatoValido: false, http: null };
-  const id = 'qa_' + crypto.randomUUID();
-  const sello = Math.floor(Date.now() / 1000).toString();
-  // A signed event without a local or provider run can only reach the ignored-event branch.
-  const body = JSON.stringify({ type: EVENTO_ESTADO, data: { run_id: 'trun_' + crypto.randomUUID(), status: 'completed' } });
-  const key = await crypto.subtle.importKey('raw', clave, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode([id, sello, body].join('.'))));
-  const headers = {
-    'content-type': 'application/json', 'webhook-id': id, 'webhook-timestamp': sello,
-    'webhook-signature': 'v1,' + btoa(String.fromCharCode(...bytes)),
-  };
-  const [local, r] = await Promise.all([
-    verificarWebhookParallel(new Request(destino, { method: 'POST', body, headers }), secreto),
-    fetch(destino, { method: 'POST', redirect: 'manual', body, headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
-  ]);
-  return {
-    formatoValido: true, validaLocalmente: Boolean(local), http: r?.status ?? null,
-    headersRecibidos: r?.headers.get('x-lya-webhook-headers') ?? null,
-    envoltorioQa: { destino, body, headers },
-  };
-}
-
 function fuentesResultado(basis, cantidadHallazgos) {
   const fuentes = new Map();
   for (const elemento of basis.slice(0, 24)) {
