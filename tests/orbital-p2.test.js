@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { construirParrilla } from '../src/lib/orbital-parrilla.js';
 import { respuestaEnsayo, estadoEnsayo, SEGMENTO_MS } from '../src/lib/orbital-senal-ensayo.js';
 import { observarAudio } from '../src/lib/orbital-sonda.js';
-import { esEnsayoOrbital } from '../src/lib/orbital-entorno.server.js';
+import { esRamaConDatosDePrueba } from '../src/lib/silicon-entorno.server.js';
 import { crearOrigenOrbital } from '../scripts/orbital-origen.js';
 
 const diaCompleto = { id: 'semanal', nombre: 'Orbital', dias: ['lun','mar','mie','jue','vie','sab','dom'], hora_inicio: '00:00', hora_fin: '24:00' };
@@ -60,13 +60,13 @@ test('RAD-04 · el ensayo requiere el sandbox de rama y datos de prueba', () => 
   const id = '6b15f1edda67264c4d534193';
   const headers = { 'base44-app-id': id, 'x-data-env': 'dev' };
   const branch = 'https://preview-sandbox--' + id + '--b-aabb00.base44.app';
-  assert.ok(esEnsayoOrbital(new Request(branch, { headers })));
-  assert.ok(!esEnsayoOrbital(new Request('https://siliconbaileoriginals.base44.app', { headers })));
-  assert.ok(!esEnsayoOrbital(new Request(branch, { headers: { ...headers, 'x-data-env': 'prod' } })));
-  assert.ok(!esEnsayoOrbital(new Request('https://preview-sandbox--' + id + '.base44.app', { headers })));
+  assert.ok(esRamaConDatosDePrueba(new Request(branch, { headers })));
+  assert.ok(!esRamaConDatosDePrueba(new Request('https://siliconbaileoriginals.base44.app', { headers })));
+  assert.ok(!esRamaConDatosDePrueba(new Request(branch, { headers: { ...headers, 'x-data-env': 'prod' } })));
+  assert.ok(!esRamaConDatosDePrueba(new Request('https://preview-sandbox--' + id + '.base44.app', { headers })));
   const version = 'branch:' + 'a'.repeat(24);
-  assert.ok(esEnsayoOrbital(new Request('https://worker.internal', { headers }), version));
-  assert.ok(!esEnsayoOrbital(new Request('https://worker.internal', { headers: { ...headers, 'x-data-env': 'prod' } }), version));
+  assert.ok(esRamaConDatosDePrueba(new Request('https://worker.internal', { headers }), version));
+  assert.ok(!esRamaConDatosDePrueba(new Request('https://worker.internal', { headers: { ...headers, 'x-data-env': 'prod' } }), version));
 });
 
 test('RAD-02 · el origen avanza sin oyentes y rechaza heartbeat vencido', async t => {

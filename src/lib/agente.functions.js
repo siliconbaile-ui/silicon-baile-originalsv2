@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { getRequest } from '@tanstack/react-start/server';
 import { secrets } from 'base44:runtime';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
@@ -11,6 +12,7 @@ import { TEXTO_CONSENTIMIENTO_LLAMADA, TEXTO_PRUEBA_LYA, VERSION_CONSENTIMIENTO_
 import { VERSION_CONSENTIMIENTO_MEMORIA } from '@/lib/memoria-lya-consentimiento';
 import { leerMemoriasPersonalesAura } from '@/lib/neo4j-aura.server';
 import { contextoAgentConnectParaLya } from '@/lib/agent-connect.server';
+import { esRamaConDatosDePrueba } from '@/lib/silicon-entorno.server';
 
 const config = async sr => (await sr.entities.AgenteConfig.list('-updated_date', 1))[0] ?? null;
 const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -55,12 +57,15 @@ export const guardarAgente = createServerFn({ method: 'POST' }).middleware([requ
 export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requireUser])
   .validator(z.object({ aceptado: z.literal(true), version: z.literal(VERSION_CONSENTIMIENTO_LLAMADA), usar_memoria: z.boolean().default(false), usar_agent_connect: z.boolean().default(false), probar_herramientas: z.boolean().default(false) }))
   .handler(async ({ data, context }) => {
-  const sr = context.getBase44().asServiceRole;
-  const c = await config(sr);
-  if (!c?.activo || !c.agent_id || !claveElevenLabs()) return { disponible: false, motivo: 'El agente de voz está apagado por ahora.' };
-  if (await usadoMes(sr.entities, 'agente') >= TOPE_AGENTE_SEG_MES) return { disponible: false, motivo: 'Se usaron todos los minutos del agente de este mes.' };
   if (data.probar_herramientas) assertAdmin(context);
-  const agente = data.probar_herramientas ? await agenteLyaPrueba().catch(() => null) : c.agent_id;
+  const sr = context.getBase44().asServiceRole;
+  const pruebaEnRama = data.probar_herramientas && esRamaConDatosDePrueba(getRequest());
+  const c = pruebaEnRama ? null : await config(sr);
+  if (!claveElevenLabs() || (!pruebaEnRama && (!c?.activo || !c.agent_id))) {
+    return { disponible: false, motivo: 'El agente de voz está apagado por ahora.' };
+  }
+  if (await usadoMes(sr.entities, 'agente') >= TOPE_AGENTE_SEG_MES) return { disponible: false, motivo: 'Se usaron todos los minutos del agente de este mes.' };
+  const agente = data.probar_herramientas ? await agenteLyaPrueba().catch(() => null) : c?.agent_id;
   if (!agente) return { disponible: false, motivo: 'Prepara la versión de prueba de Lya antes de llamar.' };
   const neo4jCredentials = {
     uri: secrets.get('NEO4J_URI'),

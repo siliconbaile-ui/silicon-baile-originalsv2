@@ -1,4 +1,4 @@
-export function esEnsayoOrbital(request, version = import.meta.env?.VITE_BASE44_FUNCTIONS_VERSION) {
+export function esRamaConDatosDePrueba(request, version = import.meta.env?.VITE_BASE44_FUNCTIONS_VERSION) {
   if (request.headers.get('x-data-env') !== 'dev') return false;
   const host = new URL(request.url).hostname;
   const app = request.headers.get('base44-app-id');

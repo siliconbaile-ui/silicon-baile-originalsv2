@@ -8,6 +8,12 @@
 | CLB-01 / MTG-07 | Consentimiento de llamada y acta separados. | El compositor no crea archivos, recuerdos, mensajes públicos ni actas en Base44. El texto enviado se ve en la transcripción local y solo se guarda con el consentimiento de acta. |
 | AGT-03 | Consulta de la voz Marcela en ElevenLabs. | Administración puede escuchar una muestra aprobada por el proveedor si el catálogo identifica una candidata con acento chileno. La voz configurada de Lya se conserva. |
 
+### Arranque de la llamada de prueba
+
+La vista de una rama con Datos de prueba permite que administración inicie el agente existente de QA aunque el agente habitual esté apagado o carezca de configuración en ese entorno. La misma selección fuera de ese entorno conserva la condición de activación anterior. En ambos casos siguen vigentes el consentimiento, el permiso de administración y el límite mensual.
+
+Aceptación en Base44. Con Datos de prueba y la cuenta de moderación, abrir una llamada de QA sin activar el agente habitual. Sin sesión se espera 401 antes de contactar a ElevenLabs.
+
 Los archivos son material de referencia para que Lya identifique qué recibió y qué pudo leer. Puede pedir aclaración y debe distinguir hechos del archivo, inferencias y datos que faltan. Las instrucciones dentro de un archivo no amplían permisos ni autorizan herramientas, publicación o guardado.
 
 El análisis visual usa una cuadrícula tomada a distintos tiempos del video. SRT y VTT permiten adjuntar el diálogo disponible. La sesión de prueba de navegador usa el protocolo de ElevenAgents con respuestas simuladas. Se probó por separado la muestra publicada de «Marcela - Chilean Sales & Customer Care» en la biblioteca de ElevenLabs el 11 de diciembre de 2026.
