@@ -1,5 +1,15 @@
 .sb-shell.sb-radio-mode {
-  --rail: clamp(164px, 13.3vw, 218px);
+  --rail: clamp(170px, 13.1vw, 246px);
+  --font-heading: var(--font-body);
+  --background: 240 25% 8%;
+  --card: 237 20% 13%;
+  --secondary: 235 17% 19%;
+  --muted-foreground: 235 10% 73%;
+  --border: 234 14% 26%;
+  --sb-deep: 241 30% 6%;
+  --sb-stroke: 234 16% 28%;
+  --sidebar-background: 239 22% 10%;
+  --sidebar-primary: 25 38% 25%;
   --mast: clamp(54px, 8dvh, 76px);
   --bar: clamp(54px, 8.5dvh, 76px);
   display: grid;
@@ -21,14 +31,59 @@
   overscroll-behavior: contain;
   padding: clamp(6px, 1.3dvh, 15px) 9px;
 }
-.sb-radio-mode .sb-nav { gap: clamp(2px, .42dvh, 5px); }
-.sb-radio-mode .sb-nav-item {
-  min-height: clamp(28px, 5.15dvh, 48px);
-  padding: .42em .67em;
-  gap: .69em;
-  font-size: clamp(11px, 1.1vw, 15px);
+.sb-radio-mode .sb-nav { gap: clamp(5px, 1.35dvh, 16px); }
+.sb-radio-mode .sb-nav-section { display: grid; gap: 1px; }
+.sb-radio-mode .sb-nav-caption {
+  margin: 0 0 .26em;
+  padding-inline: .68em;
+  color: hsl(var(--muted-foreground));
+  font-size: clamp(9px, 1.28dvh, 12px);
+  font-weight: 650;
+  letter-spacing: .065em;
+  text-transform: uppercase;
 }
-.sb-radio-mode .sb-nav-item svg { width: clamp(16px, 1.38vw, 22px); }
+.sb-radio-mode .sb-sidebar .sb-nav-item {
+  min-height: clamp(25px, 4.05dvh, 42px);
+  padding: .21em .55em;
+  gap: .56em;
+  font-size: clamp(11px, 1.06vw, 15px);
+}
+.sb-radio-mode .sb-sidebar .sb-nav-item svg { width: clamp(15px, 1.38vw, 21px); color: hsl(var(--muted-foreground)); }
+.sb-radio-mode .sb-nav-item.is-current {
+  color: hsl(var(--primary));
+  border-color: hsl(var(--primary) / .58);
+  background: linear-gradient(100deg, hsl(var(--primary) / .17), hsl(var(--primary) / .065));
+  box-shadow: inset 0 0 12px hsl(var(--primary) / .06), 0 0 15px hsl(var(--primary) / .085);
+}
+.sb-radio-mode .sb-nav-item.is-current svg { color: inherit; }
+.sb-radio-mode .sb-brand strong { font-size: clamp(20px, 1.75vw, 32px); letter-spacing: -.045em; }
+.sb-radio-mode .sb-brand span { font-size: clamp(9px, .7vw, 13px); }
+.sb-radio-mode .sb-brand i { display: none; }
+.sb-radio-mode .sb-context-orbit {
+  width: clamp(25px, 2.5vw, 44px);
+  height: auto;
+  color: hsl(var(--primary));
+  stroke-width: 1.4;
+  filter: drop-shadow(0 0 7px hsl(var(--primary) / .35));
+}
+.sb-radio-mode .sb-context small { color: hsl(var(--muted-foreground)); }
+@media (min-width: 951px) {
+  .sb-radio-mode .sb-mast {
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr) auto;
+    gap: 0;
+    padding: 0 clamp(10px, 1.7vw, 28px) 0 0;
+  }
+  .sb-radio-mode .sb-brand {
+    height: 100%;
+    align-content: center;
+    padding-inline: clamp(10px, 1.3vw, 23px);
+    border-right: 1px solid hsl(var(--border));
+  }
+}
+@media (min-width: 681px) {
+  .sb-radio-mode .sb-context { display: flex; align-items: center; gap: .7em; padding-inline-start: clamp(10px, 1.7vw, 28px); }
+}
 .sb-radio-mode .sb-main {
   min-height: 0;
   display: flex;
@@ -62,7 +117,7 @@
   gap: 10px;
   min-width: 0;
 }
-.sb-orbital-head .sb-h1 { font-size: clamp(30px, 5.85dvh, 57px); }
+.sb-orbital-head .sb-h1 { font-size: clamp(30px, 6.5dvh, 62px); font-weight: 740; letter-spacing: -.052em; }
 .sb-orbital-status {
   display: flex;
   flex-wrap: wrap;
@@ -108,26 +163,40 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: .9rem;
-  border: 1px solid hsl(var(--primary) / .35);
-  box-shadow: inset 0 0 22px hsl(var(--primary) / .12), 0 12px 35px hsl(var(--sb-deep) / .28);
+  border: 1px solid hsl(var(--sb-stroke));
+  box-shadow: 0 12px 32px hsl(var(--sb-deep) / .45);
   background: hsl(var(--sb-deep));
 }
 .sb-orbital-cover::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(0deg, hsl(var(--sb-deep) / .96), transparent 40%);
+  background: linear-gradient(0deg, hsl(var(--sb-deep) / .94), transparent 34%);
   pointer-events: none;
 }
 .sb-orbital-cover[data-playing=true] { border-color: hsl(var(--primary) / .68); }
 .sb-orbital-cover .sb-radio-hero { position: absolute; inset: 0; aspect-ratio: auto; border-radius: inherit; container-type: size; }
 .sb-orbital-cover .sb-record {
-  top: 46%;
-  left: 45%;
-  width: min(49cqw, 82cqh);
+  top: 47%;
+  left: 46%;
+  width: min(58cqw, 84cqh);
   translate: -50% -50%;
 }
-.sb-orbital-cover .sb-orbit-line { top: 26%; left: 8%; width: 77%; height: 42%; transform: rotate(13deg); }
+.sb-orbital-cover .sb-vinyl-bg { object-position: 77% center; }
+.sb-orbital-cover .sb-sky-wave { inset: 46% 0 auto; width: 100%; height: 24%; }
+.sb-orbital-cover .sb-sky-wave.is-idle { opacity: .58; filter: drop-shadow(0 0 6px hsl(var(--primary) / .32)); }
+.sb-orbital-cover .sb-record-label { font-family: Georgia, serif; font-size: clamp(9px, 1.9cqw, 20px); }
+.sb-orbital-cover .sb-orbit-line {
+  top: 29%; left: 6%; width: 82%; height: 39%; transform: rotate(14deg);
+  border-color: hsl(var(--primary) / .7);
+  box-shadow: inset 0 0 12px hsl(var(--primary) / .16), 0 0 11px hsl(var(--primary) / .2);
+}
+.sb-orbital-cover .sb-orbit-line::before { background: hsl(var(--foreground)); }
+.sb-orbital-cover-actions .sb-primary {
+  background: linear-gradient(125deg, #f8c29e, #d38a60);
+  border-color: #f3bd97;
+  box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .23), 0 4px 20px hsl(var(--primary) / .2);
+}
 .sb-orbital-cover-actions {
   position: absolute;
   z-index: 1;
@@ -137,9 +206,22 @@
   gap: clamp(6px, 1vw, 12px);
 }
 .sb-orbital-cover-actions > * { min-height: 44px; }
-.sb-orbital-on-demand { background: hsl(var(--sb-deep) / .92); }
+.sb-orbital-on-demand { background: hsl(var(--card) / .9); }
 .sb-orbital-stage .sb-programs { margin-top: 0; }
-.sb-orbital-stage .sb-program { min-height: 45px; }
+.sb-orbital-stage .sb-program {
+  min-height: 45px;
+  border-color: hsl(var(--sb-stroke));
+  background: linear-gradient(120deg, hsl(var(--primary) / .15), hsl(var(--card)) 65%);
+}
+.sb-orbital-stage .sb-program.next { background: linear-gradient(120deg, hsl(var(--sb-lilac) / .13), hsl(var(--card)) 65%); }
+.sb-orbital-stage .sb-program small {
+  display: inline-block;
+  color: hsl(var(--primary));
+  font-size: clamp(9px, .88vw, 12px);
+  font-weight: 650;
+}
+.sb-orbital-stage .sb-program.next small { color: hsl(var(--sb-lilac)); }
+.sb-orbital-stage .sb-program > span > span { color: hsl(var(--muted-foreground)); }
 .sb-orbital-stage .sb-program img { width: clamp(35px, 5.4vw, 82px); max-height: 58px; flex: none; }
 .sb-orbital-stage .sb-program > span { min-width: 0; }
 .sb-orbital-stage .sb-program strong,
@@ -176,13 +258,15 @@
 .sb-orbital-tabs button svg { width: 17px; height: 17px; }
 .sb-orbital-tabs button[aria-selected=true] {
   background: linear-gradient(145deg, hsl(var(--primary) / .17), hsl(var(--primary) / .06));
-  border-color: hsl(var(--primary) / .48);
+  border-color: hsl(var(--primary) / .32);
+  box-shadow: inset 0 -2px hsl(var(--primary) / .74);
   color: hsl(var(--primary));
 }
 .sb-orbital-tabs button:hover { color: hsl(var(--foreground)); }
 .sb-orbital-tabs button:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
 .sb-orbital-panels { grid-area: panel; min-height: 0; min-width: 0; }
 .sb-orbital-panel {
+  position: relative;
   height: 100%;
   overflow: auto;
   scrollbar-width: thin;
@@ -191,9 +275,28 @@
   outline-offset: -2px;
 }
 .sb-orbital-panel[hidden] { display: none; }
-.sb-orbital-overview { display: grid; gap: .65rem; }
-.sb-orbital .sb-orbital-overview .sb-el-strip { margin-top: 0; }
-.sb-orbital-overview .sb-el-plats { margin-left: 0; }
+.sb-orbital-overview { display: grid; gap: clamp(.4rem, 1.22dvh, .9rem); }
+.sb-orbital-overview .sb-side-panel { padding: clamp(8px, 1.6dvh, 18px) clamp(10px, 1.35vw, 22px); }
+.sb-orbital-overview :is(.sb-panel-heading, .sb-h3) {
+  font-size: clamp(16px, 2.55dvh, 27px);
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.sb-orbital-overview .sb-health { gap: clamp(3px, .72dvh, 10px); }
+.sb-orbital-overview .sb-health li span:last-child { color: hsl(var(--muted-foreground)); }
+.sb-orbital-overview .sb-track-list button:hover,
+.sb-orbital-stage .sb-program:not(:disabled):hover { border-color: hsl(var(--primary) / .7); }
+.sb-stack-orbital { display: grid; gap: .14em; justify-content: stretch; padding-top: .4em; }
+.sb-stack-orbital .sb-stack-marcas { width: 100%; }
+.sb-stack-caption {
+  margin: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: clamp(9px, .82vw, 12px);
+  font-weight: 650;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.sb-radio-mode .sb-play { box-shadow: inset 0 0 0 1px hsl(var(--foreground) / .2), 0 0 16px hsl(var(--primary) / .24); }
 .sb-orbital-library, .sb-orbital-panel .sb-schedule {
   display: grid;
   gap: .65rem;
@@ -224,6 +327,14 @@
   .sb-radio-mode .sb-demo-note { display: none; }
   .sb-radio-mode .sb-mast .sb-policy { display: none; }
   .sb-radio-mode .sb-mast .sb-brand strong { font-size: clamp(19px, 5.7vw, 27px); }
+  .sb-radio-mode .sb-context { display: none; }
+  .sb-radio-mode .sb-mast { display: grid; grid-template-columns: 41px minmax(0, 1fr) auto; gap: 7px; }
+  .sb-radio-mode .sb-head-end { display: contents; }
+  .sb-radio-mode .sb-menu, .sb-radio-mode .sb-brand, .sb-radio-mode .sb-head-end .sb-profile { grid-row: 1; }
+  .sb-radio-mode .sb-brand { grid-column: 2; justify-self: start; }
+  .sb-radio-mode .sb-head-end .sb-profile { grid-column: 3; }
+  .sb-stack-orbital { padding-top: 0; }
+  .sb-stack-caption { display: none; }
   .sb-radio-mode .sb-mast .sb-profile,
   .sb-radio-mode .sb-mast .sb-menu { min-height: 41px; min-width: 41px; }
   .sb-radio-mode .sb-main { padding: 6px 9px; }
@@ -240,7 +351,8 @@
   .sb-orbital:not([data-panel=radio]) .sb-orbital-stage { display: none; }
   .sb-orbital-stage { gap: 6px; }
   .sb-orbital-cover { border-radius: 1rem; }
-  .sb-orbital-cover .sb-record { width: min(71cqw, 75cqh); top: 44%; left: 50%; }
+  .sb-orbital-cover .sb-record { width: min(72cqw, 70cqh); top: 46%; left: 47%; }
+  .sb-orbital-cover .sb-vinyl-bg { object-position: 82% center; }
   .sb-orbital-cover .sb-orbit-line { width: 89%; left: 4%; top: 21%; height: 45%; }
   .sb-orbital-cover .sb-record-label { font-size: 3cqw; }
   .sb-orbital-cover .sb-record-label small { font-size: 1.5cqw; }
@@ -256,7 +368,7 @@
   .sb-radio-mode > .sb-player { gap: 3px; }
   .sb-radio-mode .sb-now { gap: 4px; }
   .sb-radio-mode .sb-now strong { font-size: 9px; }
-  .sb-radio-mode .sb-now small { font-size: 10px; max-width: 29vw; }
+  .sb-radio-mode .sb-now small { font-size: 11px; max-width: none; }
   .sb-radio-mode .sb-now .sb-vinyl-scene { display: none; }
   .sb-radio-mode .sb-player-middle { gap: 0; }
   .sb-radio-mode .sb-transport { gap: 0; }
@@ -266,8 +378,26 @@
 @media (max-width: 760px) and (min-width: 470px) {
   .sb-radio-mode .sb-bar-wave { display: block; width: 17vw; }
 }
+@media (min-width: 761px) and (max-width: 950px) {
+  .sb-radio-mode .sb-bar-wave { height: auto; flex: 0 1 clamp(155px, 19vw, 200px); }
+  .sb-radio-mode .sb-meter-caption { white-space: nowrap; gap: .4rem; font-size: 9px; }
+  .sb-radio-mode .sb-meter-caption span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (min-width: 761px) and (max-height: 470px) {
+  .sb-stack-caption, .sb-orbital-overview .sb-orbital-voice { display: none; }
+  .sb-stack-orbital { padding-top: 0; }
+  .sb-orbital-overview { gap: .32rem; }
+  .sb-orbital-overview .sb-side-panel,
+  .sb-orbital-overview .sb-orbital-library { padding: .42rem .58rem; gap: .26rem; }
+  .sb-orbital-overview .sb-panel-heading { display: none; }
+  .sb-orbital-overview .sb-health { margin: 0; padding: 0; border: 0; gap: 2px; }
+  .sb-orbital-overview .sb-health li { line-height: 1.25; }
+  .sb-orbital-overview .sb-health li:last-child { display: none; }
+  .sb-orbital-overview .sb-small-btn { min-height: 29px; padding: .25em .5em; }
+  .sb-orbital-overview .sb-track-list button { min-height: 35px; }
+}
 @media (max-height: 470px) and (max-width: 950px) {
-  .sb-radio-mode .sb-mast { min-height: 40px; }
+  .sb-radio-mode .sb-mast { min-height: 40px; padding-block: 4px; }
   .sb-radio-mode .sb-main { padding-block: 4px; }
   .sb-orbital-head .sb-h1 { font-size: 24px; }
   .sb-orbital-stage .sb-programs { gap: 3px; padding: 3px; }
@@ -281,7 +411,10 @@
   justify-self: start;
   align-items: center;
   gap: .45rem;
-  padding: .2rem .25rem;
+  padding: .27rem .48rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: .4rem;
+  background: hsl(var(--card) / .72);
   color: hsl(var(--muted-foreground));
   font-size: .82rem;
 }

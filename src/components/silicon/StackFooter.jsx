@@ -12,6 +12,7 @@ const marcas = [
 
 export default function StackFooter({ orbital = false }) {
   return <section className={'sb-stack-footer' + (orbital ? ' sb-stack-orbital' : '')} aria-label="Tecnología y programas">
+    {orbital && <p className="sb-stack-caption" aria-hidden="true">Tecnología y programas</p>}
     <ul className="sb-stack-marcas">
       {marcas.map(marca => <li key={marca.nombre}>
         <a href={marca.url} target="_blank" rel="noreferrer" className="sb-stack-marca" title={marca.uso}>

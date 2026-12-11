@@ -11,7 +11,7 @@ const frame = Buffer.alloc(417);
 frame.set([0xff, 0xfb, 0x90, 0xc0]);
 const frames = 1200;
 const audio = Buffer.concat(Array(frames).fill(frame));
-const master = { ...original, duracion_seg: frames * 1152 / 44100, tamano_bytes: audio.length,
+const master = { ...original, en_catalogo: true, duracion_seg: frames * 1152 / 44100, tamano_bytes: audio.length,
   sha256: createHash('sha256').update(audio).digest('hex') };
 
 export const cuentasStartupFixture = {
@@ -38,7 +38,7 @@ export async function abrirFixture() {
   const tablas = {
     CapituloPodcast: [publicado, { ...publicado, id: 'episodio03', titulo: 'Segundo episodio de prueba' },
       { ...publicado, id: 'episodio04', titulo: 'Episodio retirado', archivo_id: 'revocado01' }, borrador],
-    ArchivoAudio: [master, privado, { ...master, id: 'revocado01', derechos: 'denegado' }],
+    ArchivoAudio: [master, { ...master, id: 'catalogoextra', titulo: 'Otro original de prueba' }, privado, { ...master, id: 'revocado01', derechos: 'denegado' }],
     FichaDirectorio: [
       ...Array.from({ length: 14 }, (_, i) => ({
         id: 'ficha-cl-' + i, nombre: 'Costera ' + (i + 1), pais: 'Chile', etapa: 'Seed',
