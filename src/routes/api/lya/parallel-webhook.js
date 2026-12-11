@@ -13,7 +13,10 @@ export const Route = createFileRoute('/api/lya/parallel-webhook')({
         const secreto = secretoWebhookParallelLya();
         if (!secreto) return new Response(null, { status: 503 });
         const evento = await verificarWebhookParallel(request, secreto);
-        if (!evento) return new Response(null, { status: 401 });
+        if (!evento) {
+          if (entorno === 'dev' && request.headers.has('webhook-signature')) console.info('Lya webhook: firma o evento rechazado');
+          return new Response(null, { status: 401 });
+        }
         try {
           const tabla = context.getBase44().asServiceRole.entities.InvestigacionLya;
           let registro = await buscarInvestigacionLya(tabla, { entorno, proveedor_run_id: evento.runId });
@@ -33,7 +36,8 @@ export const Route = createFileRoute('/api/lya/parallel-webhook')({
             || registro.estado !== 'en_curso' || registro.evento_proveedor === evento.eventoId) return new Response(null, { status: 204 });
           const final = await conciliarInvestigacionLya(tabla, registro, 'webhook', evento.eventoId);
           return new Response(null, { status: final.estado === 'en_curso' ? 503 : 204 });
-        } catch {
+        } catch (error) {
+          if (entorno === 'dev') console.info('Lya webhook: conciliación pendiente', Number.isInteger(error?.status) ? error.status : '');
           return new Response(null, { status: 503 });
         }
       },

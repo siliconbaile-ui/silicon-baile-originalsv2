@@ -6,6 +6,7 @@ import { borrarMemoriaPersonalAura, borrarMemoriasPersonalesAura, contarMemorias
 import { TEXTO_CONSENTIMIENTO_MEMORIA, TEXTO_REVOCACION_MEMORIA, VERSION_CONSENTIMIENTO_MEMORIA } from '@/lib/memoria-lya-consentimiento';
 import { credencialesMemoriaAura as credencialesAura, memoriaAuraConfigurada as configurada, ultimoConsentimientoMemoria as ultimoConsentimiento } from '@/lib/memoria-lya.server';
 import { titularMemoriaAura } from '@/lib/silicon-entorno.server';
+import { entornoInvestigacionLya } from '@/lib/lya-investigacion.server';
 
 const categorias = ['preferencia', 'relacion', 'acuerdo', 'objetivo'];
 const titularAura = context => titularMemoriaAura(context.user.id, getRequest());
@@ -104,11 +105,17 @@ export const borrarRecuerdoLya = createServerFn({ method: 'POST' }).middleware([
   .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data, context }) => {
     const base44 = context.getBase44();
-    const ultimo = await ultimoConsentimiento(base44.asServiceRole.entities, context.user.id);
+    const entities = base44.asServiceRole.entities;
+    const ultimo = await ultimoConsentimiento(entities, context.user.id);
     if (!ultimo?.aceptado || ultimo.version !== VERSION_CONSENTIMIENTO_MEMORIA) throw new Error('El permiso de memoria está revocado.');
     const credentials = credencialesAura();
     if (!configurada(credentials)) throw new Error('La conexión privada con Neo4j no está configurada.');
     const borrada = await borrarMemoriaPersonalAura(credentials, titularAura(context), data.id);
     if (!borrada) throw new Error('No pudimos borrar ese recuerdo de Neo4j.');
+    const entorno = entornoInvestigacionLya(getRequest());
+    if (entorno) await entities.InvestigacionLya.updateMany({
+      user_id: context.user.id, entorno, memoria_id: data.id,
+    }, { $unset: { memoria_id: '', memoria_consentimiento_id: '', memoria_version_guardado: '', memoria_guardada_en: '' } })
+      .catch(error => { if (error?.status !== 404) throw error; });
     return { id: data.id };
   });

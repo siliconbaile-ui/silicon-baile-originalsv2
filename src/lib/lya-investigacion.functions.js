@@ -101,10 +101,9 @@ export const actualizarInvestigacionLya = createServerFn({ method: 'POST' }).mid
   .handler(async ({ context, data }) => {
     const { tabla, propio, entities } = recursos(context);
     const registro = await registroPropio(tabla, propio, data.id);
-    const corte = new Date(Date.now() - 10_000).toISOString();
-    const reclamada = registro.estado === 'en_curso' && (await tabla.updateMany({
-      ...propio, id: registro.id, estado: 'en_curso',
-      $or: [{ consultada_en: { $exists: false } }, { consultada_en: { $lte: corte } }],
+    const ultima = Date.parse(registro.consultada_en) || 0;
+    const reclamada = registro.estado === 'en_curso' && Date.now() - ultima >= 10_000 && (await tabla.updateMany({
+      ...propio, id: registro.id, estado: 'en_curso', consultada_en: registro.consultada_en ?? null,
     }, { $set: { consultada_en: ahoraInvestigacion() } })).updated === 1;
     const [actual, consentimientoId] = await Promise.all([
       reclamada ? conciliarInvestigacionLya(tabla, registro, 'consulta') : registro, permisoActual(entities, context.user.id),
