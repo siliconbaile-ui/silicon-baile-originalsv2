@@ -15,7 +15,10 @@ export const Route = createFileRoute('/api/lya/parallel-webhook')({
         const evento = await verificarWebhookParallel(request, secreto);
         if (!evento) {
           if (entorno === 'dev' && request.headers.has('webhook-signature')) console.info('Lya webhook: firma o evento rechazado');
-          return new Response(null, { status: 401 });
+          const presentes = ['webhook-id', 'webhook-timestamp', 'webhook-signature'].filter(nombre => request.headers.has(nombre)).length;
+          return new Response(null, { status: 401,
+            headers: entorno === 'dev' ? { 'x-lya-webhook-headers': String(presentes) } : undefined,
+          });
         }
         try {
           const tabla = context.getBase44().asServiceRole.entities.InvestigacionLya;

@@ -137,14 +137,18 @@ export async function probarReceptorWebhookTask({ secreto, destino }) {
   const body = JSON.stringify({ type: EVENTO_ESTADO, data: { run_id: 'trun_' + crypto.randomUUID(), status: 'completed' } });
   const key = await crypto.subtle.importKey('raw', clave, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode([id, sello, body].join('.'))));
-  const r = await fetch(destino, {
-    method: 'POST', redirect: 'manual', body, signal: AbortSignal.timeout(6000),
-    headers: {
-      'content-type': 'application/json', 'webhook-id': id, 'webhook-timestamp': sello,
-      'webhook-signature': 'v1,' + btoa(String.fromCharCode(...bytes)),
-    },
-  }).catch(() => null);
-  return { formatoValido: true, http: r?.status ?? null };
+  const headers = {
+    'content-type': 'application/json', 'webhook-id': id, 'webhook-timestamp': sello,
+    'webhook-signature': 'v1,' + btoa(String.fromCharCode(...bytes)),
+  };
+  const [local, r] = await Promise.all([
+    verificarWebhookParallel(new Request(destino, { method: 'POST', body, headers }), secreto),
+    fetch(destino, { method: 'POST', redirect: 'manual', body, headers, signal: AbortSignal.timeout(6000) }).catch(() => null),
+  ]);
+  return {
+    formatoValido: true, validaLocalmente: Boolean(local), http: r?.status ?? null,
+    headersRecibidos: r?.headers.get('x-lya-webhook-headers') ?? null,
+  };
 }
 
 function fuentesResultado(basis, cantidadHallazgos) {
