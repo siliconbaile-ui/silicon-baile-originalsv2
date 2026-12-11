@@ -148,6 +148,7 @@ export async function probarReceptorWebhookTask({ secreto, destino }) {
   return {
     formatoValido: true, validaLocalmente: Boolean(local), http: r?.status ?? null,
     headersRecibidos: r?.headers.get('x-lya-webhook-headers') ?? null,
+    envoltorioQa: { destino, body, headers },
   };
 }
 
