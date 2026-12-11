@@ -90,10 +90,12 @@ export async function cargarArchivoConversacionLya(id, archivo) {
   const body = new FormData();
   body.append('file', archivo);
   const respuesta = await el(`/v1/convai/conversations/${encodeURIComponent(id)}/files`, {
-    method: 'POST', body, signal: AbortSignal.timeout(20_000), redirect: 'error',
+    method: 'POST', body, signal: AbortSignal.timeout(20_000), redirect: 'manual',
   });
   const fileId = respuesta?.file_id;
-  if (typeof fileId !== 'string' || !/^[a-z0-9_-]{1,128}$/i.test(fileId)) throw new Error('ElevenLabs no confirmó el archivo.');
+  if (typeof fileId !== 'string' || !/^[a-z0-9_-]{1,128}$/i.test(fileId)) {
+    throw Object.assign(new Error('ElevenLabs no confirmó el archivo.'), { estadoCarga: 'respuesta_invalida' });
+  }
   return fileId;
 }
 

@@ -149,7 +149,8 @@ export const cargarAdjuntoPrivadoLya = createServerFn({ method: 'POST' }).middle
     try {
       return { ok: true, id: await cargarArchivoConversacionLya(id, archivo) };
     } catch (error) {
-      const estado = Number.isInteger(error.proveedorStatus) ? error.proveedorStatus : 'sin_respuesta';
+      const estado = Number.isInteger(error.proveedorStatus) ? error.proveedorStatus
+        : error.estadoCarga ?? (error instanceof SyntaxError ? 'respuesta_invalida' : error.name === 'TimeoutError' ? 'tiempo_agotado' : 'sin_respuesta');
       const mensaje = estado === 413 || estado === 422
         ? 'ElevenLabs rechazó el archivo por tamaño o formato.'
         : 'ElevenLabs no pudo adjuntar el archivo a esta llamada.';
