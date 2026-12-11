@@ -28,9 +28,10 @@ export const comprobarNeo4jAura = createServerFn({ method: 'POST' }).middleware(
     password: secrets.get('NEO4J_PASSWORD'),
   };
   if (!estaConfigurada(Object.values(credentials))) return { configurada: false, conectada: false };
+  const entorno = entornoInvestigacionLya(getRequest());
   const [conexion, investigacion] = await Promise.all([
     probarConexionAura(credentials),
-    entornoInvestigacionLya(getRequest()) ? referenciasInvestigacionLya('SiliconBaile Orbital') : null,
+    entorno ? referenciasInvestigacionLya('SiliconBaile Orbital', entorno) : null,
   ]);
   return {
     configurada: true, ...conexion,

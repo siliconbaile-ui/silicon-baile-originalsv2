@@ -72,7 +72,7 @@ export const iniciarInvestigacionLya = createServerFn({ method: 'POST' }).middle
     }
 
     const webhookUrl = urlWebhookParallelLya(request);
-    const { grafo, referencias } = await referenciasInvestigacionLya(data.consulta);
+    const { grafo, referencias } = await referenciasInvestigacionLya(data.consulta, propio.entorno);
     await tabla.updateMany({ ...llave, id: registro.id, estado: 'iniciando' }, {
       $set: { grafo, notificacion: Boolean(webhookUrl) },
     });

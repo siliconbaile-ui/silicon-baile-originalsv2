@@ -4,30 +4,42 @@ import { leerReferenciasInvestigacionAura } from './neo4j-aura.server.js';
 import { getParallelTask, getParallelTaskResult } from './lya-parallel-task.server.js';
 
 export const VERSION_INVESTIGACION_LYA = 'investigacion-publica-lya-v1';
+const APP = '6b15f1edda67264c4d534193';
+const HOST_RAMA = /^preview(?:-sandbox)?--6b15f1edda67264c4d534193--b-[a-f0-9]+\.base44\.app$/;
+const HOST_PUBLICO = 'siliconbaileoriginals.base44.app';
 export const claveParallelLya = () => secrets.get('PARALLEL_API_KEY') || secrets.get('ARALLEL_API_KEY');
 export const secretoWebhookParallelLya = () => secrets.get('PARALLEL_WEBHOOK_SECRET');
-export const entornoInvestigacionLya = request => esRamaConDatosDePrueba(request) ? 'dev' : null;
 export const ahoraInvestigacion = () => new Date().toISOString();
 
+export function entornoInvestigacionLya(request) {
+  if (esRamaConDatosDePrueba(request)) return 'dev';
+  if (request.headers.get('base44-app-id') !== APP || request.headers.get('x-data-env') === 'dev'
+    || new URL(request.url).hostname !== HOST_PUBLICO || secrets.get('LYA_TASK_PRODUCTION') !== 'true') return null;
+  return 'prod';
+}
+
 export function urlWebhookParallelLya(request) {
-  if (!secretoWebhookParallelLya() || !entornoInvestigacionLya(request)) return null;
+  const entorno = entornoInvestigacionLya(request);
+  if (!secretoWebhookParallelLya() || !entorno) return null;
   try {
     const origen = new URL(request.url);
-    const host = request.headers.get('x-forwarded-host');
-    const url = new URL(secrets.get('PARALLEL_TASK_WEBHOOK_URL') || '/api/lya/parallel-webhook',
-      host && /^[a-z0-9.-]+$/i.test(host) ? 'https://' + host : origen.origin);
-    if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash
-      || url.pathname !== '/api/lya/parallel-webhook' || url.search
-      || !/^preview(?:-sandbox)?--6b15f1edda67264c4d534193--b-[a-f0-9]+\.base44\.app$/.test(url.hostname)) return null;
-    url.searchParams.set('base44_data_env', 'dev');
+    const host = entorno === 'dev' ? request.headers.get('x-forwarded-host') : null;
+    const base = host && HOST_RAMA.test(host) ? 'https://' + host : origen.origin;
+    const destino = entorno === 'dev' ? secrets.get('PARALLEL_TASK_WEBHOOK_URL') : null;
+    const url = new URL(destino || '/api/lya/parallel-webhook', base);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash || url.search
+      || url.pathname !== '/api/lya/parallel-webhook') return null;
+    if (entorno === 'dev' ? !HOST_RAMA.test(url.hostname) : url.hostname !== HOST_PUBLICO) return null;
+    if (entorno === 'dev') url.searchParams.set('base44_data_env', 'dev');
     return url.href;
   } catch { return null; }
 }
 
-export async function referenciasInvestigacionLya(consulta) {
+export async function referenciasInvestigacionLya(consulta, entorno) {
   const lector = [secrets.get('NEO4J_RESEARCH_USERNAME'), secrets.get('NEO4J_RESEARCH_PASSWORD')];
-  const [username, password] = lector.every(value => typeof value === 'string' && value.trim())
-    ? lector : [secrets.get('NEO4J_USERNAME'), secrets.get('NEO4J_PASSWORD')];
+  const dedicada = lector.every(value => typeof value === 'string' && value.trim());
+  if (entorno !== 'dev' && !dedicada) return { grafo: 'no_disponible', referencias: [] };
+  const [username, password] = dedicada ? lector : [secrets.get('NEO4J_USERNAME'), secrets.get('NEO4J_PASSWORD')];
   const referencias = await leerReferenciasInvestigacionAura({
     uri: secrets.get('NEO4J_URI'), database: secrets.get('NEO4J_DATABASE'), username, password,
   }, consulta);
