@@ -70,5 +70,5 @@ test('Parallel acota los resultados y extrae solo una fuente pública de la bús
   assert.equal(r.fuentes.length, 1);
   assert.equal(r.fuentes[0].tipo, 'documento');
   assert.equal(r.fuentes[0].extracto, 'Pasaje del documento.');
-  assert.equal(await investigarParallelLya('ALMA', 'clave-de-fixture', async () => new Response(null, { status: 503 })), null);
+  assert.deepEqual(await investigarParallelLya('ALMA', 'clave-de-fixture', async () => new Response(null, { status: 503 })), { ok: false, estado: 'HTTP 503' });
 });

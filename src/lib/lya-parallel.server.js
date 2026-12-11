@@ -26,21 +26,26 @@ async function pedirParallel(clave, recurso, datos, espera, fetcher) {
     redirect: 'error',
     signal: AbortSignal.timeout(espera),
   });
-  if (!response.ok) return [];
+  if (!response.ok) throw Object.assign(new Error('Parallel rechazó la consulta.'), { status: response.status });
   const { results } = await response.json();
   return Array.isArray(results) ? results : [];
 }
 
 export async function investigarParallelLya(consulta, clave, fetcher = fetch) {
-  if (!clave) return null;
+  if (!clave) return { ok: false, estado: 'sin_clave' };
   const objective = `Encuentra fuentes públicas primarias y pasajes verificables sobre ${consulta}. Incluye organismos oficiales, documentos originales y referencias con fecha cuando estén disponibles.`;
-  const resultados = await pedirParallel(clave, 'search', {
-    objective,
-    search_queries: [consulta],
-    mode: 'fast',
-    max_chars_total: 3600,
-    advanced_settings: { max_results: MAX_RESULTADOS },
-  }, 3200, fetcher).catch(() => []);
+  let resultados;
+  try {
+    resultados = await pedirParallel(clave, 'search', {
+      objective,
+      search_queries: [consulta],
+      mode: 'fast',
+      max_chars_total: 3600,
+      advanced_settings: { max_results: MAX_RESULTADOS },
+    }, 4200, fetcher);
+  } catch (error) {
+    return { ok: false, estado: Number.isInteger(error.status) ? `HTTP ${error.status}` : 'sin_respuesta' };
+  }
   const fuentes = [];
   const vistas = new Set();
   for (const item of resultados.slice(0, MAX_RESULTADOS)) {
@@ -53,7 +58,7 @@ export async function investigarParallelLya(consulta, clave, fetcher = fetch) {
     fuentes.push({ titulo: item.title.trim().slice(0, 220), url: url.href, fuente: url.hostname,
       fecha, tipo: 'referencia', ...(extracto && { extracto }) });
   }
-  if (!fuentes.length) return null;
+  if (!fuentes.length) return { ok: false, estado: 'sin_fuentes' };
 
   const candidatas = fuentes.filter(f => !new URL(f.url).search);
   const pdf = candidatas.find(f => /\.pdf$/i.test(new URL(f.url).pathname));

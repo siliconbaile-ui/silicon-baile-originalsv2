@@ -85,12 +85,13 @@ async function referencias(consulta) {
   });
 }
 
-export async function buscarWebLya(consulta, claveParallel) {
+export async function buscarWebLya(consulta, parallel) {
   if (/@|https?:|\b\d{7,}\b/i.test(consulta)) {
     return { ok: false, mensaje: 'Escribe un tema público sin enlaces, correos ni identificadores personales.' };
   }
-  const paralela = await investigarParallelLya(consulta, claveParallel);
-  if (paralela) return paralela;
+  const paralela = parallel ? await investigarParallelLya(consulta, parallel.clave) : null;
+  if (paralela?.ok) return paralela;
+  const diagnostico = paralela ? { estado_parallel: paralela.estado } : {};
   const resultados = await Promise.allSettled([noticias(consulta), referencias(consulta)]);
   const fuentes = resultados.flatMap(result => result.status === 'fulfilled' ? result.value : []);
   if (!fuentes.length) {
@@ -100,9 +101,9 @@ export async function buscarWebLya(consulta, claveParallel) {
         : /^HTTP \d{3}$/.test(result.reason?.message) ? result.reason.message : 'sin conexión';
       return `${proveedor}: ${estado}`;
     });
-    return { ok: false, mensaje: `No obtuve fuentes para esta búsqueda. ${estados.join('. ')}.` };
+    return { ok: false, ...diagnostico, mensaje: `No obtuve fuentes para esta búsqueda. ${estados.join('. ')}.` };
   }
-  return { ok: true, consulta, consultado_en: new Date().toISOString(), fuentes, alcance: 'Titulares y referencias. No se ha leído el contenido completo de los enlaces.' };
+  return { ok: true, ...diagnostico, consulta, consultado_en: new Date().toISOString(), fuentes, alcance: 'Titulares y referencias. No se ha leído el contenido completo de los enlaces.' };
 }
 
 export async function comunicacionesLya(entities, userId, dias) {
