@@ -5,17 +5,20 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
 import { ahoraIso, assertAdmin, firma } from '@/lib/admin.server';
 import { diaSantiago } from '@/lib/fechas';
-import { TOPE_AGENTE_SEG_MES } from '@/lib/elevenlabs-constantes';
+import { MAX_LLAMADA_SEG, TOPE_AGENTE_SEG_MES } from '@/lib/elevenlabs-constantes';
 import { claveElevenLabs, muestrasMarcelaElevenLabs, usadoMes } from '@/lib/elevenlabs.server';
-import { agenteLyaPrueba, contextoAgente, conversacion, prepararAgenteLyaPrueba, sincronizarAgente, urlFirmada } from '@/lib/agente.server';
+import { agenteLyaPrueba, cargarArchivoConversacionLya, contextoAgente, conversacion, prepararAgenteLyaPrueba, sincronizarAgente, urlFirmada } from '@/lib/agente.server';
 import { TEXTO_CONSENTIMIENTO_LLAMADA, TEXTO_PRUEBA_LYA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
 import { VERSION_CONSENTIMIENTO_MEMORIA } from '@/lib/memoria-lya-consentimiento';
 import { leerMemoriasPersonalesAura } from '@/lib/neo4j-aura.server';
 import { contextoAgentConnectParaLya } from '@/lib/agent-connect.server';
 import { esRamaConDatosDePrueba } from '@/lib/silicon-entorno.server';
+import { emitirPermisoAdjuntoLya, verificarPermisoAdjuntoLya } from '@/lib/lya-adjunto-permiso.server';
+import { formatoAdjuntoLya } from '@/lib/lya-chat';
 
 const config = async sr => (await sr.entities.AgenteConfig.list('-updated_date', 1))[0] ?? null;
 const espera = ms => new Promise(r => setTimeout(r, ms));
+const alcanceAdjuntos = request => esRamaConDatosDePrueba(request) ? 'datos-prueba' : 'app';
 
 export const buscarMuestraMarcela = createServerFn({ method: 'GET' }).middleware([requireUser])
   .handler(async ({ context }) => {
@@ -119,8 +122,40 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
     proveedor: 'elevenlabs',
     momento: ahoraIso(),
   });
-  return { disponible: true, signed_url, herramientas: data.probar_herramientas, variables: { nombre: (context.user.full_name || 'oyente').split(' ')[0], hora, contexto } };
+  const adjuntos = await emitirPermisoAdjuntoLya({
+    url: signed_url, usuario: context.user.id, alcance: alcanceAdjuntos(getRequest()),
+    clave: claveElevenLabs(), duracion: MAX_LLAMADA_SEG,
+  });
+  return { disponible: true, signed_url, adjuntos, herramientas: data.probar_herramientas, variables: { nombre: (context.user.full_name || 'oyente').split(' ')[0], hora, contexto } };
 });
+
+export const cargarAdjuntoPrivadoLya = createServerFn({ method: 'POST' }).middleware([requireUser])
+  .inputValidator(z.instanceof(FormData))
+  .handler(async ({ data, context }) => {
+    const id = await verificarPermisoAdjuntoLya({
+      permiso: data.get('permiso'), usuario: context.user.id, alcance: alcanceAdjuntos(getRequest()), clave: claveElevenLabs(),
+    });
+    if (!id) return { ok: false, estado: 'sesion_invalida', mensaje: 'Abre una nueva llamada con Lya para adjuntar archivos.' };
+    const archivo = data.get('archivo');
+    if (!(archivo instanceof File)) return { ok: false, estado: 'formato', mensaje: 'Selecciona un archivo para adjuntar.' };
+    try {
+      const formato = formatoAdjuntoLya(archivo);
+      const textoPreparado = formato.modo === 'texto' && archivo.type === 'text/plain';
+      const nativo = formato.modo === 'nativo' && archivo.type === formato.mime;
+      if (!textoPreparado && !nativo) return { ok: false, estado: 'formato', mensaje: 'Prepara el archivo como PDF, imagen o texto.' };
+    } catch (error) {
+      return { ok: false, estado: 'formato', mensaje: error.message };
+    }
+    try {
+      return { ok: true, id: await cargarArchivoConversacionLya(id, archivo) };
+    } catch (error) {
+      const estado = Number.isInteger(error.proveedorStatus) ? error.proveedorStatus : 'sin_respuesta';
+      const mensaje = estado === 413 || estado === 422
+        ? 'ElevenLabs rechazó el archivo por tamaño o formato.'
+        : 'ElevenLabs no pudo adjuntar el archivo a esta llamada.';
+      return { ok: false, estado, mensaje };
+    }
+  });
 
 // Records the real duration reported by ElevenLabs, once per conversation of our own agent.
 export const cerrarAgente = createServerFn({ method: 'POST' }).middleware([requireUser])

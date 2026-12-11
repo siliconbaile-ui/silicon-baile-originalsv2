@@ -23,7 +23,7 @@ async function pedirParallel(clave, recurso, datos, espera, fetcher) {
     method: 'POST',
     headers: { 'x-api-key': clave, 'content-type': 'application/json' },
     body: JSON.stringify(datos),
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(espera),
   });
   if (!response.ok) throw Object.assign(new Error('Parallel rechazó la consulta.'), { status: response.status });
@@ -48,9 +48,13 @@ export async function investigarParallelLya(consulta, clave, fetcher = (url, ini
       advanced_settings: { max_results: MAX_RESULTADOS },
     }, 7800, fetcher);
   } catch (error) {
+    const codigo = error.cause?.code;
+    const red = ['ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET', 'UND_ERR_CONNECT_TIMEOUT', 'CERT_HAS_EXPIRED'].includes(codigo)
+      ? codigo
+      : /blocked|not (?:allowed|permitted)|policy/i.test(error.message) ? 'salida_restringida' : 'sin_conexion';
     const estado = Number.isInteger(error.status) ? `HTTP ${error.status}`
       : error.name === 'TimeoutError' || error.name === 'AbortError' ? 'tiempo_agotado'
-        : error instanceof SyntaxError ? 'respuesta_invalida' : 'sin_conexion';
+        : error instanceof SyntaxError ? 'respuesta_invalida' : red;
     return { ok: false, estado };
   }
   const fuentes = [];

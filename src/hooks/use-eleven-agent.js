@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { cerrarAgente, iniciarAgente } from '@/lib/agente.functions';
+import { cargarAdjuntoPrivadoLya, cerrarAgente, iniciarAgente } from '@/lib/agente.functions';
 import { aBase64, abrirMicrofono, crearAltavoz } from '@/lib/agent-audio';
 import { ejecutarHerramientaLya } from '@/lib/lya-tools.functions';
 import { LYA_TOOL } from '@/lib/lya-tools';
-import { cargarAdjuntoLya, MAX_LYA_ARCHIVOS_LLAMADA, MAX_LYA_ARCHIVOS_TURNO, turnoLya } from '@/lib/lya-chat';
+import { MAX_LYA_ARCHIVOS_LLAMADA, MAX_LYA_ARCHIVOS_TURNO, turnoLya } from '@/lib/lya-chat';
 
 export function useElevenAgent() {
   const iniciar = useServerFn(iniciarAgente);
   const cerrar = useServerFn(cerrarAgente);
   const ejecutar = useServerFn(ejecutarHerramientaLya);
+  const cargar = useServerFn(cargarAdjuntoPrivadoLya);
   const [estado, setEstado] = useState('idle');
   const [error, setError] = useState('');
   const [mensajes, setMensajes] = useState([]);
@@ -62,6 +63,7 @@ export function useElevenAgent() {
       if (sesion.current !== s) return;
       if (!r.disponible) { sesion.current = null; setError(r.motivo); return setEstado('error'); }
       s.herramientas = r.herramientas;
+      s.adjuntos = r.adjuntos;
       s.mic = await abrirMicrofono(chunk => { if (s.ws?.readyState === 1 && s.listo) s.ws.send(JSON.stringify({ user_audio_chunk: aBase64(chunk) })); });
       if (sesion.current !== s) { s.mic.cerrar(); void s.mic.ctx.close(); return; }
       s.altavoz = crearAltavoz(s.mic.ctx);
@@ -76,7 +78,7 @@ export function useElevenAgent() {
         if (m.type === 'conversation_initiation_metadata') {
           s.conversationId = m.conversation_initiation_metadata_event?.conversation_id;
           s.listo = true;
-          setArchivosDisponibles(Boolean(s.conversationId));
+          setArchivosDisponibles(Boolean(s.adjuntos && s.adjuntos.id === s.conversationId));
           setEstado('en_llamada');
         }
         else if (m.type === 'audio') s.altavoz.reproducir(m.audio_event.audio_base_64);
@@ -120,14 +122,19 @@ export function useElevenAgent() {
     try {
       const ids = [];
       if (archivos.length) {
+        if (!s.adjuntos || s.conversationId !== s.adjuntos.id) throw new Error('Los adjuntos no están habilitados para esta llamada.');
         const { prepararAdjuntoLya } = await import('@/lib/lya-adjuntos');
         for (const archivo of archivos) {
           s.abort.signal.throwIfAborted();
           if (!s.archivos.has(archivo)) {
             const listo = await prepararAdjuntoLya(archivo, s.abort.signal);
             const signal = AbortSignal.any([s.abort.signal, AbortSignal.timeout(30_000)]);
-            const id = await cargarAdjuntoLya(s.conversationId, listo, { signal });
-            s.archivos.set(archivo, id);
+            const data = new FormData();
+            data.append('permiso', s.adjuntos.permiso);
+            data.append('archivo', listo);
+            const resultado = await cargar({ data, signal });
+            if (!resultado.ok) throw new Error(resultado.mensaje);
+            s.archivos.set(archivo, resultado.id);
             s.cargas += 1;
           }
           ids.push(s.archivos.get(archivo));
