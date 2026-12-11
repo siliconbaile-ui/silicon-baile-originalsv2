@@ -30,7 +30,10 @@ export function urlWebhookParallelLya(request) {
     if (url.protocol !== 'https:' || url.username || url.password || url.port || url.hash || url.search
       || url.pathname !== '/api/lya/parallel-webhook') return null;
     if (entorno === 'dev' ? !HOST_RAMA.test(url.hostname) : url.hostname !== HOST_PUBLICO) return null;
-    if (entorno === 'dev') url.searchParams.set('base44_data_env', 'dev');
+    if (entorno === 'dev') {
+      url.hostname = url.hostname.replace(/^preview--/, 'preview-sandbox--');
+      url.searchParams.set('base44_data_env', 'dev');
+    }
     return url.href;
   } catch { return null; }
 }
