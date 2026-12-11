@@ -11,8 +11,14 @@ AGT-03, QA-40, QA-42 y CMD-03.
 
 ## Separación por entorno
 
-La prueba usa solo Datos de prueba en la rama. Las cuentas de Base44 se comparten, por lo que las memorias de QA usan un identificador separado en Neo4j. Los registros de investigaciones se filtran por titular y entorno. La integración utiliza `PARALLEL_API_KEY` o el alias existente `ARALLEL_API_KEY`. Para suscribir un webhook se configuran `PARALLEL_WEBHOOK_SECRET` y la URL HTTPS de la ruta `/api/lya/parallel-webhook` en el entorno correspondiente.
+La prueba usa solo Datos de prueba en la rama. Las cuentas de Base44 se comparten, por lo que las memorias de QA usan un identificador separado en Neo4j. Los registros de investigaciones se filtran por titular y entorno. La integración utiliza `PARALLEL_API_KEY` o el alias existente `ARALLEL_API_KEY`. Con `PARALLEL_WEBHOOK_SECRET`, el servidor suscribe la ruta HTTPS `/api/lya/parallel-webhook` del host de vista previa validado. `PARALLEL_TASK_WEBHOOK_URL` permite indicar explícitamente ese destino si el host recibido por SSR es interno. Solo se acepta un host de rama de esta app.
 
 En el servidor, `NEO4J_RESEARCH_USERNAME` y `NEO4J_RESEARCH_PASSWORD` corresponden exclusivamente al lector editorial. En QA puede verificarse la consulta fija con la credencial ya configurada y modo de lectura explícito. La escritura de un recuerdo solicitado por el titular usa el flujo separado de memoria privada.
+
+## Evidencia del 11 de diciembre de 2026
+
+- La compilación y lint pasaron. El conjunto SDD pasó 49 pruebas y omitió una que requiere FFmpeg. En el navegador se probó con respuestas simuladas la llamada multimodal y el historial de investigación con guardado explícito.
+- Se cargó el código en la rama `codex/sdd-lya-investigaciones` de Base44. La ruta de webhook está accesible desde fuera y devolvió 401 sin firma. La lista sin sesión también devolvió 401.
+- Con sesión válida, Base44 indicó que el esquema `InvestigacionLya` no está registrado. El archivo de esquema está en la rama local para revisión. Base44 comparte el esquema remoto con la aplicación principal. La ejecución real de Task, la recepción firmada y el guardado integral quedan pendientes de habilitar esta tabla en Base44.
 
 [Parallel Task](https://docs.parallel.ai/task-api/quickstart) · [Webhooks de Task](https://docs.parallel.ai/task-api/webhooks) · [Modo de lectura de Neo4j](https://neo4j.com/docs/query-api/current/routing/)

@@ -229,7 +229,7 @@ test('Lya · investiga fuera de la llamada y conserva solo el aprendizaje confir
   assert.equal(guardados, 1);
   assert.equal(await pagina.evaluate(() => document.scrollingElement.scrollHeight), 568);
   await pagina.keyboard.press('Escape');
-  assert.equal(await dialogo.count(), 0);
+  await dialogo.waitFor({ state: 'hidden' });
   await botonAbrir.click();
   await dialogo.getByRole('button', { name: new RegExp(consulta) }).click();
   await dialogo.getByText('Aprendizaje guardado en tu memoria personal').waitFor();

@@ -1,8 +1,10 @@
 import { createServerFn } from '@tanstack/react-start';
 import { secrets } from 'base44:runtime';
+import { getRequest } from '@tanstack/react-start/server';
 import { requireUser } from '@/lib/auth-middleware';
 import { assertAdmin } from '@/lib/admin.server';
 import { probarConexionAura } from '@/lib/neo4j-aura.server';
+import { entornoInvestigacionLya, referenciasInvestigacionLya } from '@/lib/lya-investigacion.server';
 
 const estaConfigurada = values => values.every(value => typeof value === 'string' && value.trim());
 
@@ -26,5 +28,12 @@ export const comprobarNeo4jAura = createServerFn({ method: 'POST' }).middleware(
     password: secrets.get('NEO4J_PASSWORD'),
   };
   if (!estaConfigurada(Object.values(credentials))) return { configurada: false, conectada: false };
-  return { configurada: true, ...(await probarConexionAura(credentials)) };
+  const [conexion, investigacion] = await Promise.all([
+    probarConexionAura(credentials),
+    entornoInvestigacionLya(getRequest()) ? referenciasInvestigacionLya('SiliconBaile Orbital') : null,
+  ]);
+  return {
+    configurada: true, ...conexion,
+    ...(investigacion ? { investigacion: investigacion.grafo } : {}),
+  };
 });

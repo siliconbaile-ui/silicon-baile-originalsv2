@@ -144,7 +144,10 @@ export const guardarAprendizajeInvestigacionLya = createServerFn({ method: 'POST
       await borrarMemoriaPersonalAura(credenciales, userId, memoryId);
       throw new Error('Tu permiso cambió antes de guardar el aprendizaje.');
     }
-    const cambios = { memoria_id: memoryId, memoria_consentimiento_id: consentimientoId, memoria_guardada_en: momento };
+    const cambios = {
+      memoria_id: memoryId, memoria_consentimiento_id: consentimientoId,
+      memoria_version_guardado: 'aprendizaje-investigacion-lya-v1', memoria_guardada_en: momento,
+    };
     await tabla.updateMany({ ...propio, id: registro.id, estado: 'completada' }, { $set: cambios });
     return { investigacion: presentarInvestigacion({ ...registro, ...cambios }, consentimientoId) };
   });
