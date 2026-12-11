@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { useSilicon } from '@/lib/silicon-session';
 import { posicionGuardada, guardarPosicion } from '@/lib/posicion-vod';
 import { offline } from '@/lib/silicon-data';
-import { getRadioPublica } from '@/lib/radio-publica.functions';
+import { estacionPublicaQuery } from '@/lib/radio-publica-query';
 import { obtenerAudioRevision, registrarReproduccion } from '@/lib/radio-archivos.functions';
 import { prepararLocucion } from '@/lib/locutor.functions';
 import { conectarAnalizador, segundosReproducidos } from '@/lib/audio-graph';
@@ -39,7 +40,12 @@ export default function AudioEngine({ children }) {
   const ultimoGuardado = useRef(-1);
   const turno = useRef(0);
   const [locucion, setLocucion] = useState(null);
-  const [estacion, setEstacion] = useState({ catalogo: [], senal: { disponible: false }, programas: [], lista: false, fallo: false });
+  const estacionConsultada = useQuery(estacionPublicaQuery);
+  const estacion = {
+    catalogo: [], senal: { disponible: false }, programas: [], ...estacionConsultada.data,
+    lista: !estacionConsultada.isPending, fallo: estacionConsultada.isError,
+  };
+  const refrescarEstacion = () => estacionConsultada.refetch({ cancelRefetch: false });
   const [cola, setCola] = useState({ items: [], index: -1 });
   const [status, setStatus] = useState('idle');
   const [time, setTime] = useState(0);
@@ -47,10 +53,6 @@ export default function AudioEngine({ children }) {
   const [error, setError] = useState('');
   const current = cola.items[cola.index] ?? null;
 
-  const refrescarEstacion = useCallback(() => getRadioPublica()
-    .then(r => setEstacion({ ...r, lista: true, fallo: false }))
-    .catch(() => setEstacion(s => ({ ...s, lista: true, fallo: true }))), []);
-  useEffect(() => { refrescarEstacion(); }, [refrescarEstacion]);
   useEffect(() => {
     if (graph.current) graph.current.gain.gain.value = data.volume / 100;
     else if (el.current) el.current.volume = data.volume / 100;
@@ -127,7 +129,7 @@ export default function AudioEngine({ children }) {
     if (!items.length) return setStatus('ended');
     const pos = items.findIndex(p => p.id === current?.id);
     const i = pos < 0 ? 0 : (pos + 1) % items.length;
-    if (i === 0) getRadioPublica().then(r => setEstacion({ ...r, lista: true, fallo: false })).catch(() => {});
+    if (i === 0) void refrescarEstacion();
     // No voice-over between tracks: the grid hands over from the warmed cache so the station never goes silent.
     iniciar(items, i, 0, true, false);
   };

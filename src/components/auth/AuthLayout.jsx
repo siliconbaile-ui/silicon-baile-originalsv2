@@ -3,8 +3,8 @@ import ElevenLabsLogo from '@/components/silicon/elevenlabs/ElevenLabsLogo';
 
 export function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8 text-foreground">
-      <div className="w-full max-w-md">
+    <div className="sb-auth-viewport bg-background px-4 py-6 text-foreground">
+      <div className="mx-auto my-auto w-full max-w-md shrink-0">
         <div className="mb-8 text-center">
           <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-primary">
             <Icon className="h-7 w-7 text-primary-foreground" aria-hidden="true" />

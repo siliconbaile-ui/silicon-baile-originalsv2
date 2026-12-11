@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ensayarPodcast } from '../scripts/podcast-ensayo.js';
-import { abrirFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
+import { abrirFixture, aporteRetirableFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
 
 const worker = 'http://127.0.0.1:8796';
 test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout: 90000 }, async t => {
@@ -20,13 +20,22 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
     assert.ok(!(await res.text()).includes('Borrador privado'));
   }
   const leerBiblioteca = async env => {
+    const inicio = fixture.lecturas.length;
     const res = await fetch(worker + '/a-la-carta', { headers: { ...headers, 'X-Data-Env': env } });
     assert.equal(res.status, 200);
-    return res.text();
+    const html = await res.text();
+    assert.ok(!fixture.lecturas.slice(inicio).some(tabla => ['ProgramaRadio', 'LocutorConfig'].includes(tabla)),
+      'La primera respuesta HTML de la biblioteca no necesita parrilla ni locutor');
+    return html;
   };
   const vacio = await leerBiblioteca('dev');
   assert.ok(vacio.includes('Este catálogo de prueba está vacío.'), 'Estado vacío específico del entorno de prueba');
   assert.ok(!vacio.includes('Primer episodio de prueba'), 'Los episodios de producción quedan fuera de dev');
+  const radioVacia = await fetch(worker + '/orbital-radio', { headers: { ...headers, 'X-Data-Env': 'dev' } });
+  assert.equal(radioVacia.status, 200);
+  const htmlRadioVacia = await radioVacia.text();
+  assert.match(htmlRadioVacia, /class="sb-orbital-listen sb-primary" disabled=""/);
+  assert.ok(!htmlRadioVacia.includes('orbital-originales-vista'), 'La portada no presenta un episodio inexistente');
   fixture.prepararCatalogoDev();
   const poblado = await leerBiblioteca('dev');
   assert.ok(poblado.includes('Catálogo de prueba') && poblado.includes('Tonos de prueba'));
@@ -81,8 +90,29 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   await marcas.scrollIntoViewIfNeeded();
   assert.deepEqual(await marcas.getByRole('img').evaluateAll(logos => logos.map(logo => logo.alt)),
     ['ElevenLabs Grants', 'Neo4j®', 'Base44', 'GitHub']);
-  await page.waitForFunction(() => [...document.querySelectorAll('.sb-stack-logo img')].every(logo => logo.complete && logo.naturalWidth));
+  await page.waitForFunction(() => [...document.querySelectorAll('.sb-stack-marcas img')].every(logo => logo.complete && logo.naturalWidth));
+  const cabeEnVentana = (vista = page) => vista.evaluate(() => {
+    const doc = document.scrollingElement;
+    const player = document.querySelector('.sb-player').getBoundingClientRect();
+    const marcas = document.querySelector('.sb-stack-footer').getBoundingClientRect();
+    return doc.scrollWidth <= innerWidth + 1 && doc.scrollHeight <= innerHeight + 1
+      && marcas.height <= 35 && marcas.bottom <= player.top + 1 && player.bottom <= innerHeight + 1;
+  });
+  assert.ok(await cabeEnVentana(), 'Directorio con marcas y reproductor en la misma ventana');
+  await page.setViewportSize({ width: 360, height: 640 });
+  assert.ok(await cabeEnVentana(), 'Directorio móvil sin desplazar el documento');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const vistaCompacta = await ctx.newPage();
+  await vistaCompacta.setViewportSize({ width: 360, height: 640 });
+  for (const ruta of ['/agent-connect', '/the-club', '/podcast-factory', '/mi-startup-passport']) {
+    await vistaCompacta.goto(worker + ruta);
+    await vistaCompacta.getByRole('region', { name: 'Tecnología y programas' }).waitFor();
+    assert.ok(await cabeEnVentana(vistaCompacta), `${ruta} conserva marcas y reproductor en móvil`);
+  }
+  await vistaCompacta.close();
   await page.goto(worker + '/a-la-carta');
+  await page.waitForLoadState('networkidle');
+  fixture.lecturas.length = 0;
   await page.getByRole('link', { name: 'Primer episodio de prueba' }).click();
   const play = page.getByRole('button', { name: 'Escuchar episodio' });
   await play.waitFor();
@@ -92,9 +122,26 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   await page.waitForFunction(() => document.querySelector('audio[hidden]')?.currentTime > 1);
   await page.evaluate(() => { window.reproductorInicial = document.querySelector('audio[hidden]'); });
   await page.locator('article').getByRole('link', { name: 'A la carta' }).click();
+  assert.ok(await cabeEnVentana(), 'La biblioteca conserva el pie y el reproductor al navegar');
   assert.ok(await page.evaluate(() => window.reproductorInicial === document.querySelector('audio[hidden]') && !window.reproductorInicial.paused));
+  assert.ok(!fixture.lecturas.includes('ProgramaRadio'), 'Volver a A la carta no consulta la parrilla');
+  assert.ok(!fixture.lecturas.includes('LocutorConfig'), 'Volver a A la carta no consulta el locutor');
   await page.getByRole('link', { name: 'Volver a Orbital Radio' }).click();
   await page.getByText('Fuera del aire', { exact: true }).waitFor();
+  assert.ok(fixture.lecturas.filter(tabla => tabla === 'ProgramaRadio').length <= 1, 'Orbital y el reproductor comparten una lectura de parrilla');
+  const resumen = page.getByRole('complementary', { name: 'Estado de la estación' });
+  await resumen.getByText('Sin señal en directo', { exact: true }).waitFor();
+  await resumen.getByText('2 originales autorizados', { exact: true }).waitFor();
+  await resumen.getByText('Reproduciendo', { exact: true }).waitFor();
+  assert.equal(await resumen.getByRole('list').last().getByRole('listitem').count(), 1);
+  await resumen.getByRole('button', { name: 'Ver todos', exact: true }).click();
+  await page.getByRole('tab', { name: 'Originales', exact: true, selected: true }).waitFor();
+  await page.getByRole('tab', { name: 'Radio', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('.sb-orbital-cover .sb-vinyl-bg')?.naturalWidth > 0);
+  assert.equal(await page.locator('.sb-orbital-cover .sb-record').evaluate(record => getComputedStyle(record).animationName), 'none');
+  if (process.env.SDD_CAPTURE_DIR) {
+    await page.screenshot({ path: join(process.env.SDD_CAPTURE_DIR, 'orbital-escritorio.png') });
+  }
   for (const [width, height] of [[1440, 900], [1280, 720], [1024, 600], [768, 800], [390, 844], [360, 640], [844, 390]]) {
     await page.setViewportSize({ width, height });
     const cabina = page.getByRole('tab', { name: 'Cabina', exact: true });
@@ -102,10 +149,26 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
       const doc = document.scrollingElement;
       const panel = document.querySelector('.sb-orbital').getBoundingClientRect();
       const player = document.querySelector('.sb-player').getBoundingClientRect();
-      return doc.scrollWidth <= innerWidth + 1 && doc.scrollHeight <= innerHeight + 1
-        && panel.bottom <= player.top + 1 && panel.height > 0;
+      const marcas = document.querySelector('.sb-stack-footer').getBoundingClientRect();
+      const portada = document.querySelector('.sb-orbital-cover').getBoundingClientRect();
+      const accion = document.querySelector('.sb-orbital-listen').getBoundingClientRect();
+      const resumen = document.querySelector('#orbital-panel-radio');
+      const rail = document.querySelector('.sb-sidebar');
+      return portada.height > 0 && accion.top >= portada.top && accion.bottom <= portada.bottom
+        && (resumen.clientHeight === 0 || resumen.scrollHeight <= resumen.clientHeight + 1)
+        && (rail.clientHeight === 0 || rail.scrollHeight <= rail.clientHeight + 1)
+        && doc.scrollWidth <= innerWidth + 1 && doc.scrollHeight <= innerHeight + 1
+        && panel.bottom <= player.top + 1 && panel.height > 0
+        && [...document.querySelectorAll('.sb-stack-marca img')].every(logo => {
+          const marca = logo.getBoundingClientRect();
+          return marca.width > 0 && marca.left >= marcas.left - 1 && marca.right <= marcas.right + 1;
+        });
     }), `Orbital debe caber en ${width} × ${height}`);
     assert.ok(await page.locator('.sb-orbital-listen').isVisible(), 'La acción de escucha sigue visible');
+    const captura = width === 390 ? 'orbital-movil.png' : width === 844 ? 'orbital-horizontal.png' : null;
+    if (captura && process.env.SDD_CAPTURE_DIR) {
+      await page.screenshot({ path: join(process.env.SDD_CAPTURE_DIR, captura) });
+    }
     await cabina.click();
     await page.getByRole('heading', { name: 'Prepara la mezcla' }).waitFor();
     assert.ok(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight + 1));
@@ -198,6 +261,16 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
     });
     return sesion.newPage();
   }));
+  await Promise.all([emisor, receptor].map(p => p.goto(worker + '/agent-connect')));
+  await Promise.all([emisor, receptor].map(p => p.getByText('Revisa tu Startup Passport', { exact: true }).waitFor()));
+  assert.equal(await receptor.getByText(aporteRetirableFixture, { exact: true }).count(), 0);
+  await emisor.getByText('Gestionar mis aportes anteriores', { exact: true }).click();
+  await emisor.getByText(aporteRetirableFixture, { exact: true }).waitFor();
+  emisor.once('dialog', dialog => dialog.accept());
+  await emisor.getByRole('button', { name: 'Borrar mi aporte' }).click();
+  await emisor.getByText(/Neo4j no confirmó todavía el borrado/).waitFor();
+  assert.equal(await emisor.getByText(aporteRetirableFixture, { exact: true }).count(), 0);
+
   await emisor.goto(worker + '/?pais=México');
   await emisor.getByRole('list', { name: 'Fichas aprobadas' }).getByRole('button', { name: 'Solicitar conexión' }).click();
   const enviar = emisor.getByRole('button', { name: 'Enviar solicitud', exact: true });

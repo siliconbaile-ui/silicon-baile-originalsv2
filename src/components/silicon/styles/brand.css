@@ -62,37 +62,44 @@
 .sb-el-strip .sb-el-mark{height:clamp(14px,1.05vw,18px)}
 @media(max-width:640px){.sb-el-grid{grid-template-columns:minmax(0,1fr)}.sb-el-plats{margin-left:0}.sb-el-band-head{align-items:flex-start}}
 .sb-stack-footer {
-  margin-block-start: clamp(2rem, 5vw, 4.25rem);
-  border-top: 1px solid hsl(var(--border));
-  padding-block: 1.2rem .5rem;
+  display: flex;
+  justify-content: flex-end;
+  min-inline-size: 0;
+  border-block-start: 1px solid hsl(var(--border) / .58);
+  padding-inline: clamp(.45rem, 1.65vw, 1.5rem);
 }
 .sb-stack-marcas {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: .5rem;
-  margin-block: .75rem;
+  grid-template-columns: minmax(0, 1.38fr) repeat(3, minmax(0, 1fr));
+  inline-size: min(100%, 23rem);
+  gap: clamp(.15rem, .65vw, .65rem);
+  margin: 0;
 }
+.sb-stack-marcas li { min-inline-size: 0; }
 .sb-stack-marca {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  gap: .15rem;
-  padding: .5rem;
-  border-radius: .5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 29px;
+  padding-inline: clamp(.15rem, .55vw, .5rem);
+  border-radius: .3rem;
+  opacity: .88;
+  transition: opacity .15s ease;
 }
-.sb-stack-marca:hover { background: hsl(var(--card)); }
-.sb-stack-logo {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  min-height: 58px;
-}
-.sb-stack-logo img {
-  width: min(100%, 154px);
-  height: 24px;
+.sb-stack-marca:is(:hover, :focus-visible) { opacity: 1; }
+.sb-stack-marca > img {
+  display: block;
+  inline-size: 100%;
+  block-size: clamp(12px, 1.2vw, 16px);
   object-fit: contain;
 }
-.sb-stack-atribucion { font-size: .75rem; }
-@media (max-width: 640px) {
-  .sb-stack-marcas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sb-stack-marca .sb-el-mark { inline-size: min(100%, 109px); height: 13px; padding: 2px 4px; }
+.sb-stack-marca .sb-el-mark img { inline-size: 100%; block-size: 100%; object-fit: contain; }
+.sb-stack-orbital {
+  grid-area: credits;
+  justify-content: center;
+  padding-inline: 0;
+}
+@media (max-width: 760px) {
+  .sb-stack-footer { justify-content: center; }
 }

@@ -12,6 +12,6 @@ export default function RadioPrograms({ programas, slots }) {
   const programa = s => s && programas.find(p => p.id === s.programId);
   const tarjetas = [[programa(actual), 'Ahora según la parrilla', 'agro'], [programa(siguiente), 'A continuación', 'latam']];
   return <div className="sb-programs">{tarjetas.map(([p, etiqueta, arte], i) => <button key={etiqueta} type="button" className={`sb-program ${i ? 'next' : ''}`} disabled={!p} onClick={() => open(fichaPrograma(p))}>
-    <Artwork kind={arte} /><span><small>{etiqueta}</small><strong>{p ? p.nombre : now ? 'Sin programa publicado' : 'Hora de Chile…'}</strong><span className="block text-[.84em]">{p ? [`${p.hora_inicio}–${p.hora_fin}`, p.descripcion?.trim()].filter(Boolean).join(' · ') : '\u00a0'}</span></span>
+    <Artwork kind={arte} /><span><small>{etiqueta}</small><strong>{p ? p.nombre : now ? (i ? 'Sin próximo bloque' : 'Sin programa al aire') : 'Consultando parrilla…'}</strong><span className="block text-[.84em]">{p ? [`${p.hora_inicio}–${p.hora_fin}`, p.descripcion?.trim()].filter(Boolean).join(' · ') : '\u00a0'}</span></span>
   </button>)}</div>;
 }

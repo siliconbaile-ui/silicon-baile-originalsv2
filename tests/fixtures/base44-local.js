@@ -11,13 +11,15 @@ const frame = Buffer.alloc(417);
 frame.set([0xff, 0xfb, 0x90, 0xc0]);
 const frames = 1200;
 const audio = Buffer.concat(Array(frames).fill(frame));
-const master = { ...original, duracion_seg: frames * 1152 / 44100, tamano_bytes: audio.length,
+const master = { ...original, en_catalogo: true, duracion_seg: frames * 1152 / 44100, tamano_bytes: audio.length,
   sha256: createHash('sha256').update(audio).digest('hex') };
 
 export const cuentasStartupFixture = {
   emisor: { id: 'qa-emisor', email: 'emisor@example.invalid', full_name: 'Emisor QA', role: 'user' },
   receptor: { id: 'qa-receptor', email: 'receptor@example.invalid', full_name: 'Receptor QA', role: 'user' },
 };
+
+export const aporteRetirableFixture = 'Aporte privado de la cuenta emisora del fixture';
 
 const coincide = (fila, filtro) => Object.entries(filtro).every(([key, value]) => {
   if (key === '$or') return value.some(f => coincide(fila, f));
@@ -36,7 +38,7 @@ export async function abrirFixture() {
   const tablas = {
     CapituloPodcast: [publicado, { ...publicado, id: 'episodio03', titulo: 'Segundo episodio de prueba' },
       { ...publicado, id: 'episodio04', titulo: 'Episodio retirado', archivo_id: 'revocado01' }, borrador],
-    ArchivoAudio: [master, privado, { ...master, id: 'revocado01', derechos: 'denegado' }],
+    ArchivoAudio: [master, { ...master, id: 'catalogoextra', titulo: 'Otro original de prueba' }, privado, { ...master, id: 'revocado01', derechos: 'denegado' }],
     FichaDirectorio: [
       ...Array.from({ length: 14 }, (_, i) => ({
         id: 'ficha-cl-' + i, nombre: 'Costera ' + (i + 1), pais: 'Chile', etapa: 'Seed',
@@ -51,6 +53,11 @@ export async function abrirFixture() {
       id: 'passport-' + u.id, created_by_id: u.id, visibilidad: 'revision_directorio', nombre: u.full_name,
     })),
     ConexionStartup: [],
+    MensajeAgentConnect: [{
+      id: 'aporte-qa-emisor', mensaje_id: '34cac041-9763-43bd-a3b2-16300406c96d',
+      sala_id: 'startup-network-2027', user_id: cuentasStartupFixture.emisor.id,
+      estado_publicacion: 'publicado', texto: aporteRetirableFixture, momento: '2026-12-10T12:00:00Z',
+    }],
     ProgramaRadio: [
       { id: 'programatest', nombre: 'Bloque de prueba', estado: 'publicado', dias: ['lun','mar','mie','jue','vie','sab','dom'], hora_inicio: '00:00', hora_fin: '24:00', archivos: [] },
       { id: 'programaprivado', nombre: 'Parrilla privada', estado: 'borrador', dias: ['lun'], hora_inicio: '00:00', hora_fin: '24:00' },
@@ -76,6 +83,7 @@ export async function abrirFixture() {
     { tipo:'mantenimiento', estado:'registrada', referencia:REFERENCIA_MANIFIESTO, detalle:JSON.stringify(config) },
   ] };
   const inesperadas = [];
+  const lecturas = [];
   let audioEnsayoPodcast;
   let origin;
   const server = createServer(async (req, res) => {
@@ -93,15 +101,16 @@ export async function abrirFixture() {
       entorno.ConexionStartup.push(fila);
       return json(200, fila);
     }
-    if (match?.[1] === 'ConexionStartup' && req.method === 'PATCH' && match[2] === 'update-many') {
+    if (['ConexionStartup', 'MensajeAgentConnect'].includes(match?.[1]) && req.method === 'PATCH' && match[2] === 'update-many') {
       const { query, data } = await leerJson(req);
-      const filas = entorno.ConexionStartup.filter(row => coincide(row, query));
+      const filas = entorno[match[1]].filter(row => coincide(row, query));
       for (const fila of filas) Object.assign(fila, data.$set);
       return json(200, { success: true, updated: filas.length, has_more: false });
     }
     if (req.method === 'GET' && match && entorno[match[1]]) {
       const filas = entorno[match[1]];
       const filtro = JSON.parse(url.searchParams.get('q') || '{}');
+      lecturas.push(match[1]);
       if (match[2] === 'count') return json(200, { count: filas.filter(f => coincide(f, filtro)).length });
       if (match[2]) {
         const row = filas.find(f => f.id === match[2]);
@@ -151,5 +160,5 @@ export async function abrirFixture() {
     });
     tablas.CapituloPodcast.push({ ...publicado, id: 'episodioensayo', titulo: 'Máster de ensayo P4', archivo_id: 'archivoensayo' });
   }
-  return { origin, inesperadas, incorporarEnsayoPodcast, prepararCatalogoDev: () => { pruebas.ArchivoAudio.push({ ...master, id: 'desarrollo01', titulo: 'Tonos de prueba', en_catalogo: true }); }, close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }) };
+  return { origin, inesperadas, lecturas, incorporarEnsayoPodcast, prepararCatalogoDev: () => { pruebas.ArchivoAudio.push({ ...master, id: 'desarrollo01', titulo: 'Tonos de prueba', en_catalogo: true }); }, close: () => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }) };
 }

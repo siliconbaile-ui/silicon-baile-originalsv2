@@ -6,9 +6,12 @@ import {
   borrarMensajeAgentConnectAura, crearMensajeAgentConnectAura,
 } from '@/lib/neo4j-aura.server';
 import {
-  SALA_AGENT_CONNECT, contextoAgentConnectParaLya, credencialesAgentConnect,
-  elegibilidadAgentConnect, neo4jAgentConnectConfigurado,
+  contextoAgentConnectParaLya, credencialesAgentConnect, elegibilidadAgentConnect,
+  enDatosDePruebaAgentConnect, neo4jAgentConnectConfigurado,
 } from '@/lib/agent-connect.server';
+import {
+  aportesConsentidos, conciliarRetiroAporte, FINALIDAD_APORTE, SALA_AGENT_CONNECT, sesionAgentConnectAura,
+} from '@/lib/agent-connect-aportes';
 import {
   TEXTO_CONSENTIMIENTO_MENSAJE_AGENT_CONNECT, VERSION_CONSENTIMIENTO_MENSAJE_AGENT_CONNECT,
 } from '@/lib/agent-connect-consentimiento';
@@ -20,19 +23,38 @@ const credentialOrNull = () => {
   return neo4jAgentConnectConfigurado(credentials) ? credentials : null;
 };
 
+async function actualizarTurno(tabla, turno, cambio) {
+  const resultado = await tabla.updateMany({ id: turno.id, estado: turno.estado }, { $set: cambio });
+  if (resultado.updated !== 1) throw new Error('El turno cambió. Actualiza la cola y vuelve a intentarlo.');
+}
+
+async function ocultarAporteFallido(tabla, mensaje, estado) {
+  const oculto = await tabla.updateMany({ id: mensaje.id, estado_publicacion: estado }, {
+    $set: { estado_publicacion: 'borrado_pendiente', texto: '' },
+  });
+  return oculto.updated === 1;
+}
+
 export const obtenerSalaAgentConnect = createServerFn({ method: 'GET' }).middleware([requireUser]).handler(async ({ context }) => {
   const elegibilidad = await elegibilidadAgentConnect(context);
   const entities = context.getBase44().asServiceRole.entities;
   const pendientes = await entities.MensajeAgentConnect.filter({ sala_id: SALA_AGENT_CONNECT, user_id: context.user.id, estado_publicacion: 'borrado_pendiente' }, '-momento', 20);
-  if (!elegibilidad.elegible) return {
-    elegibilidad: elegibilidad.estado, moderador: false, turnos: [], mensajes: [],
-    miTurno: null, turnoActivo: null, borradoPendiente: pendientes.length,
-    pendientesBorrado: pendientes.map(mensaje => mensaje.mensaje_id),
-  };
+  if (!elegibilidad.elegible) {
+    const propios = await entities.MensajeAgentConnect.filter({
+      sala_id: SALA_AGENT_CONNECT, user_id: context.user.id, estado_publicacion: 'publicado',
+    }, '-momento', 50, 0, ['mensaje_id', 'texto']);
+    return {
+      elegibilidad: elegibilidad.estado, moderador: false, turnos: [], mensajes: [],
+      miTurno: null, turnoActivo: null, borradoPendiente: pendientes.length,
+      pendientesBorrado: pendientes.map(mensaje => mensaje.mensaje_id),
+      aportesRevocables: propios.map(mensaje => ({ id: mensaje.mensaje_id, texto: mensaje.texto })),
+    };
+  }
   const [turnos, mensajes] = await Promise.all([
     entities.TurnoAgentConnect.filter({ sala_id: SALA_AGENT_CONNECT, estado: estadosCola }, 'momento', 50),
     entities.MensajeAgentConnect.filter({ sala_id: SALA_AGENT_CONNECT, estado_publicacion: 'publicado' }, '-momento', 50),
   ]);
+  const aportes = await aportesConsentidos(entities, mensajes);
   return {
     elegibilidad: elegibilidad.estado,
     moderador: elegibilidad.moderador,
@@ -42,7 +64,7 @@ export const obtenerSalaAgentConnect = createServerFn({ method: 'GET' }).middlew
       id: turno.turno_id, startup: turno.startup, sector: turno.sector || '', etapa: turno.etapa || '',
       interes: turno.interes || '', estado: turno.estado, momento: turno.momento,
     })),
-    mensajes: mensajes.reverse().map(mensaje => ({
+    mensajes: aportes.reverse().map(mensaje => ({
       id: mensaje.mensaje_id, turno_id: mensaje.turno_id, propio: mensaje.user_id === context.user.id,
       startup: mensaje.startup, sector: mensaje.sector || '', texto: mensaje.texto, momento: mensaje.momento,
     })),
@@ -74,7 +96,7 @@ export const retirarTurnoAgentConnect = createServerFn({ method: 'POST' }).middl
     const entity = context.getBase44().asServiceRole.entities.TurnoAgentConnect;
     const [turno] = await entity.filter({ sala_id: SALA_AGENT_CONNECT, turno_id: data.id, user_id: context.user.id }, '-momento', 1);
     if (!turno || turno.estado !== 'pendiente') throw new Error('Solo puedes retirar tu turno pendiente.');
-    await entity.update(turno.id, { estado: 'retirado', finalizado_en: new Date().toISOString() });
+    await actualizarTurno(entity, turno, { estado: 'retirado', finalizado_en: new Date().toISOString() });
     return { id: data.id };
   });
 
@@ -95,11 +117,11 @@ export const moderarTurnoAgentConnect = createServerFn({ method: 'POST' }).middl
       }
       const activos = await entities.TurnoAgentConnect.filter({ sala_id: SALA_AGENT_CONNECT, estado: 'en_turno' }, '-momento', 1);
       if (activos.length) throw new Error('Finaliza el turno activo antes de conceder el siguiente.');
-      await entities.TurnoAgentConnect.update(turno.id, { estado: 'en_turno', iniciado_en: momento, moderado_por: context.user.id });
+      await actualizarTurno(entities.TurnoAgentConnect, turno, { estado: 'en_turno', iniciado_en: momento, moderado_por: context.user.id });
     } else {
       const estadoRequerido = data.decision === 'finalizar' ? 'en_turno' : 'pendiente';
       if (turno.estado !== estadoRequerido) throw new Error('Ese turno ya no admite esta acción.');
-      await entities.TurnoAgentConnect.update(turno.id, {
+      await actualizarTurno(entities.TurnoAgentConnect, turno, {
         estado: data.decision === 'finalizar' ? 'completado' : 'retirado', finalizado_en: momento, moderado_por: context.user.id,
       });
     }
@@ -127,7 +149,7 @@ export const publicarMensajeAgentConnect = createServerFn({ method: 'POST' }).mi
     const momento = new Date().toISOString();
     const consentimiento = await entities.ConsentimientoAgentConnect.create({
       accion_id: messageId, mensaje_id: messageId, passport_id: acceso.passport.id, user_id: context.user.id,
-      finalidad: 'compartir_mensaje_agent_connect', version: VERSION_CONSENTIMIENTO_MENSAJE_AGENT_CONNECT,
+      finalidad: FINALIDAD_APORTE, version: VERSION_CONSENTIMIENTO_MENSAJE_AGENT_CONNECT,
       texto: TEXTO_CONSENTIMIENTO_MENSAJE_AGENT_CONNECT, aceptado: true, momento,
     });
     let mensaje;
@@ -142,36 +164,40 @@ export const publicarMensajeAgentConnect = createServerFn({ method: 'POST' }).mi
       await entities.ConsentimientoAgentConnect.delete(consentimiento.id).catch(() => {});
       throw error;
     }
+    const sessionId = sesionAgentConnectAura(enDatosDePruebaAgentConnect());
     const guardado = await crearMensajeAgentConnectAura(credentials, {
-      sessionId: SALA_AGENT_CONNECT, messageId, userId: context.user.id, passportId: acceso.passport.id,
+      sessionId, messageId, userId: context.user.id, passportId: acceso.passport.id,
       startup: acceso.passport.nombre, sector: acceso.passport.sector || '', etapa: acceso.passport.etapa || '',
       interes: acceso.passport.busca || '', texto: data.texto.trim(), momento,
     });
     if (!guardado) {
-      const borrado = await borrarMensajeAgentConnectAura(credentials, context.user.id, SALA_AGENT_CONNECT, messageId).catch(() => false);
-      await entities.MensajeAgentConnect.update(mensaje.id, {
-        estado_publicacion: borrado ? 'borrado' : 'borrado_pendiente',
-        ...(borrado ? { texto: '', borrado_en: new Date().toISOString() } : {}),
-      });
+      await ocultarAporteFallido(entities.MensajeAgentConnect, mensaje, 'pendiente');
       throw new Error('Neo4j no confirmó el mensaje. No quedó visible en Agent Connect.');
     }
     try {
-      await entities.MensajeAgentConnect.update(mensaje.id, { estado_publicacion: 'publicado' });
+      const publico = await entities.MensajeAgentConnect.updateMany({ id: mensaje.id, estado_publicacion: 'pendiente' }, {
+        $set: { estado_publicacion: 'publicado' },
+      });
+      if (publico.updated !== 1) throw new Error('El aporte ya no está pendiente.');
     } catch (error) {
-      await borrarMensajeAgentConnectAura(credentials, context.user.id, SALA_AGENT_CONNECT, messageId).catch(() => false);
-      await entities.MensajeAgentConnect.update(mensaje.id, { estado_publicacion: 'borrado', texto: '', borrado_en: new Date().toISOString() }).catch(() => {});
+      const oculto = await ocultarAporteFallido(entities.MensajeAgentConnect, mensaje, { $in: ['pendiente', 'publicado'] }).catch(() => false);
+      if (oculto) {
+        await conciliarRetiroAporte(entities.MensajeAgentConnect, { ...mensaje, estado_publicacion: 'borrado_pendiente', texto: '' }, {
+          borrar: () => borrarMensajeAgentConnectAura(credentials, context.user.id, sessionId, messageId),
+        }).catch(() => {});
+      }
       throw error;
     }
     return { id: messageId, momento };
   });
 
-async function completarBorradoMensaje(entities, credentials, context, mensaje) {
-  const borrado = credentials && await borrarMensajeAgentConnectAura(credentials, context.user.id, SALA_AGENT_CONNECT, mensaje.mensaje_id);
-  if (!borrado) return { borrado: false };
-  await entities.MensajeAgentConnect.update(mensaje.id, {
-    estado_publicacion: 'borrado', texto: '', borrado_en: new Date().toISOString(),
-  });
-  return { borrado: true, id: mensaje.mensaje_id };
+async function borrarAporteEnGrafo(mensaje) {
+  const credentials = credentialOrNull();
+  if (!credentials) return false;
+  const prueba = enDatosDePruebaAgentConnect();
+  const borrar = sesion => borrarMensajeAgentConnectAura(credentials, mensaje.user_id, sesion, mensaje.mensaje_id);
+  const confirmado = await borrar(sesionAgentConnectAura(prueba));
+  return confirmado && (!prueba || await borrar(SALA_AGENT_CONNECT));
 }
 
 export const retirarMensajeAgentConnect = createServerFn({ method: 'POST' }).middleware([requireUser])
@@ -180,9 +206,7 @@ export const retirarMensajeAgentConnect = createServerFn({ method: 'POST' }).mid
     const entities = context.getBase44().asServiceRole.entities;
     const [mensaje] = await entities.MensajeAgentConnect.filter({ sala_id: SALA_AGENT_CONNECT, mensaje_id: data.id, user_id: context.user.id }, '-momento', 1);
     if (!mensaje) throw new Error('No encontramos ese aporte tuyo.');
-    if (mensaje.estado_publicacion === 'borrado') return { borrado: true, id: data.id };
-    if (mensaje.estado_publicacion === 'publicado') await entities.MensajeAgentConnect.update(mensaje.id, { estado_publicacion: 'borrado_pendiente' });
-    return completarBorradoMensaje(entities, credentialOrNull(), context, mensaje);
+    return conciliarRetiroAporte(entities.MensajeAgentConnect, mensaje, { borrar: () => borrarAporteEnGrafo(mensaje) });
   });
 
 export const reintentarBorradoMensajeAgentConnect = createServerFn({ method: 'POST' }).middleware([requireUser])
@@ -190,8 +214,8 @@ export const reintentarBorradoMensajeAgentConnect = createServerFn({ method: 'PO
   .handler(async ({ data, context }) => {
     const entities = context.getBase44().asServiceRole.entities;
     const [mensaje] = await entities.MensajeAgentConnect.filter({ sala_id: SALA_AGENT_CONNECT, mensaje_id: data.id, user_id: context.user.id }, '-momento', 1);
-    if (!mensaje || mensaje.estado_publicacion !== 'borrado_pendiente') return { borrado: true, id: data.id };
-    return completarBorradoMensaje(entities, credentialOrNull(), context, mensaje);
+    if (!mensaje) throw new Error('No encontramos ese aporte tuyo.');
+    return conciliarRetiroAporte(entities.MensajeAgentConnect, mensaje, { borrar: () => borrarAporteEnGrafo(mensaje), reintentar: true });
   });
 
 export const estadoAgentConnectParaLlamada = createServerFn({ method: 'GET' }).middleware([requireUser]).handler(async ({ context }) => {
