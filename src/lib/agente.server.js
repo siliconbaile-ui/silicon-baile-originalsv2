@@ -15,7 +15,8 @@ const corta = (t, n) => { const s = (t || '').replace(/\s+/g, ' ').trim(); retur
 
 
 async function el(path, init = {}) {
-  const res = await fetch(`${API}${path}`, { ...init, headers: { 'xi-api-key': secrets.get('ELEVENLABS_API_KEY'), 'content-type': 'application/json', ...init.headers } });
+  const json = typeof init.body === 'string' ? { 'content-type': 'application/json' } : {};
+  const res = await fetch(`${API}${path}`, { ...init, headers: { 'xi-api-key': secrets.get('ELEVENLABS_API_KEY'), ...json, ...init.headers } });
   if (!res.ok) throw Object.assign(new Error(`ElevenLabs respondió ${res.status}.`), { status: 502, proveedorStatus: res.status });
   return res.status === 204 ? null : res.json();
 }
@@ -83,8 +84,20 @@ export async function prepararAgenteLyaPrueba(voiceId) {
   return (await el('/v1/convai/agents/create', { method: 'POST', body })).agent_id;
 }
 
-export const urlFirmada = async agentId => (await el(`/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}`)).signed_url;
+export const urlFirmada = async agentId => (await el(`/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}&include_conversation_id=true`)).signed_url;
 export const conversacion = id => el(`/v1/convai/conversations/${encodeURIComponent(id)}`);
+export async function cargarArchivoConversacionLya(id, archivo) {
+  const body = new FormData();
+  body.append('file', archivo);
+  const respuesta = await el(`/v1/convai/conversations/${encodeURIComponent(id)}/files`, {
+    method: 'POST', body, signal: AbortSignal.timeout(20_000), redirect: 'manual',
+  });
+  const fileId = respuesta?.file_id;
+  if (typeof fileId !== 'string' || !/^[a-z0-9_-]{1,128}$/i.test(fileId)) {
+    throw Object.assign(new Error('ElevenLabs no confirmó el archivo.'), { estadoCarga: 'respuesta_invalida' });
+  }
+  return fileId;
+}
 
 // Published Base44 records remain the fallback; Aura contributes only curated public facts.
 export async function contextoAgente(sr, neo4jCredentials = null, memoriasPersonales = [], mensajesAgentConnect = []) {

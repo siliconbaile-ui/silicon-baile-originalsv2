@@ -1,4 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
+import { getRequest } from '@tanstack/react-start/server';
+import { secrets } from 'base44:runtime';
+import { esRamaConDatosDePrueba } from '@/lib/silicon-entorno.server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
 import { assertAdmin } from '@/lib/admin.server';
@@ -17,7 +20,12 @@ export const ejecutarHerramientaLya = createServerFn({ method: 'POST' }).middlew
   .handler(async ({ context, data }) => {
     assertAdmin(context);
     try {
-      if (data.nombre === LYA_TOOL.web) return await buscarWebLya(data.parametros.consulta);
+      if (data.nombre === LYA_TOOL.web) {
+        const parallel = esRamaConDatosDePrueba(getRequest())
+          ? { clave: secrets.get('PARALLEL_API_KEY') || secrets.get('ARALLEL_API_KEY') }
+          : null;
+        return await buscarWebLya(data.parametros.consulta, parallel);
+      }
       if (data.nombre === LYA_TOOL.numeros) return calcularLya(data.parametros);
       return await comunicacionesLya(context.getBase44().asServiceRole.entities, context.user.id, data.parametros.dias);
     } catch {

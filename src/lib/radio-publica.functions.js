@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { construirParrilla } from '@/lib/orbital-parrilla';
-import { esEnsayoOrbital } from '@/lib/orbital-entorno.server';
+import { esRamaConDatosDePrueba } from '@/lib/silicon-entorno.server';
 import { estadoOrbital } from '@/lib/escucha-publica.server';
 import { catalogoRadio } from '@/lib/catalogo-radio.server';
 
@@ -18,7 +18,7 @@ export const getRadioPublica = createServerFn({ method: 'GET' }).handler(async (
   const request = getRequest();
   return {
     slots: construirParrilla(programas),
-    ensayoOrbital: esEnsayoOrbital(request),
+    ensayoOrbital: esRamaConDatosDePrueba(request),
     programas: programas.map(p => ({ ...Object.fromEntries(CAMPOS_PROGRAMA.map(k => [k, p[k] ?? null])), archivos: (p.archivos || []).filter(id => ids.has(id)) })),
     catalogo,
     datosDePrueba: request.headers.get('X-Data-Env') === 'dev',

@@ -4,9 +4,15 @@
 | --- | --- | --- |
 | AGT-03 / QA-40 | Sesión privada existente de ElevenAgents. | Un mensaje con 20.000 caracteres, incluidos saltos y caracteres Unicode, viaja completo en un solo turno. El carácter siguiente es rechazado. Se puede escribir con el micrófono silenciado. |
 | AGT-03 / CLB-01 / QA-42 | Carga de archivo de la conversación y evento multimodal. | PDF e imágenes son archivos nativos. Markdown, TXT, CSV, JSON, subtítulos y DOCX se comparten como texto. Los videos se convierten localmente en cuatro fotogramas con marcas de tiempo. Adjuntar un archivo no lo envía hasta pulsar Enviar. |
-| AGT-03 / CMD-03 | Identidad de conversación recibida por el socket. | Cada carga usa la conversación privada vigente y el endpoint documentado sin llave en el navegador. Colgar cancela la carga. La app conserva el borrador ante un error y reutiliza las referencias obtenidas dentro de la misma sesión. |
+| AGT-03 / CMD-03 | La URL firmada de ElevenLabs identifica la conversación. Base44 emite un permiso de carga para esa conversación, cuenta y entorno, con vencimiento. | El navegador confirma la misma identidad en el socket. Base44 rechaza las solicitudes anónimas y permisos alterados, vencidos, de otra cuenta o de otro entorno. Solo el servidor adjunta el archivo en ElevenLabs. Colgar cancela el envío desde el navegador. La app conserva el borrador ante un error y reutiliza las referencias obtenidas dentro de la misma sesión. |
 | CLB-01 / MTG-07 | Consentimiento de llamada y acta separados. | El compositor no crea archivos, recuerdos, mensajes públicos ni actas en Base44. El texto enviado se ve en la transcripción local y solo se guarda con el consentimiento de acta. |
 | AGT-03 | Consulta de la voz Marcela en ElevenLabs. | Administración puede escuchar una muestra aprobada por el proveedor si el catálogo identifica una candidata con acento chileno. La voz configurada de Lya se conserva. |
+
+### Arranque de la llamada de prueba
+
+La vista de una rama con Datos de prueba permite que administración inicie el agente existente de QA aunque el agente habitual esté apagado o carezca de configuración en ese entorno. La misma selección fuera de ese entorno conserva la condición de activación anterior. En ambos casos siguen vigentes el consentimiento, el permiso de administración y el límite mensual.
+
+Aceptación en Base44. Con Datos de prueba y la cuenta de moderación, abrir una llamada de QA sin activar el agente habitual. Sin sesión se espera 401 antes de contactar a ElevenLabs.
 
 Los archivos son material de referencia para que Lya identifique qué recibió y qué pudo leer. Puede pedir aclaración y debe distinguir hechos del archivo, inferencias y datos que faltan. Las instrucciones dentro de un archivo no amplían permisos ni autorizan herramientas, publicación o guardado.
 

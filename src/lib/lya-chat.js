@@ -47,26 +47,3 @@ export function turnoLya(texto, ids = []) {
     text: { type: 'user_message', text: texto.trim() ? texto : 'Revisa los adjuntos de este turno y dime qué información reconoces.' },
   };
 }
-
-export async function cargarAdjuntoLya(conversacion, archivo, { signal, fetcher = fetch } = {}) {
-  if (typeof conversacion !== 'string' || !ID_PROVEEDOR.test(conversacion)) throw new Error('La sesión de Lya aún no está lista.');
-  const datos = new FormData();
-  datos.append('file', archivo);
-  let respuesta;
-  try {
-    respuesta = await fetcher(`https://api.elevenlabs.io/v1/convai/conversations/${conversacion}/files`, {
-      method: 'POST', body: datos, signal, credentials: 'omit', redirect: 'error',
-    });
-  } catch (error) {
-    signal?.throwIfAborted();
-    if (error instanceof TypeError) throw new Error('No se pudo conectar con ElevenLabs para cargar el archivo.');
-    throw error;
-  }
-  if (!respuesta.ok) {
-    if (respuesta.status === 413 || respuesta.status === 422) throw new Error('ElevenLabs rechazó el archivo por tamaño o formato.');
-    throw new Error('ElevenLabs no pudo adjuntar el archivo a esta llamada.');
-  }
-  const { file_id: id } = await respuesta.json();
-  if (typeof id !== 'string' || !ID_PROVEEDOR.test(id)) throw new Error('ElevenLabs no confirmó el archivo.');
-  return id;
-}
