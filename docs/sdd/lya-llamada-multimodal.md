@@ -1,0 +1,13 @@
+# Lya en llamada · Texto y adjuntos
+
+| Requisito | Contrato | Aceptación |
+| --- | --- | --- |
+| AGT-03 / QA-40 | Sesión privada existente de ElevenAgents. | Un mensaje con 20.000 caracteres, incluidos saltos y caracteres Unicode, viaja completo en un solo turno. El carácter siguiente es rechazado. Se puede escribir con el micrófono silenciado. |
+| AGT-03 / CLB-01 / QA-42 | Carga de archivo de la conversación y evento multimodal. | PDF e imágenes son archivos nativos. Markdown, TXT, CSV, JSON, subtítulos y DOCX se comparten como texto. Los videos se convierten localmente en cuatro fotogramas con marcas de tiempo. Adjuntar un archivo no lo envía hasta pulsar Enviar. |
+| AGT-03 / CMD-03 | Identidad de conversación recibida por el socket. | Cada carga usa la conversación privada vigente y el endpoint documentado sin llave en el navegador. Colgar cancela la carga. La app conserva el borrador ante un error y reutiliza las referencias obtenidas dentro de la misma sesión. |
+| CLB-01 / MTG-07 | Consentimiento de llamada y acta separados. | El compositor no crea archivos, recuerdos, mensajes públicos ni actas en Base44. El texto enviado se ve en la transcripción local y solo se guarda con el consentimiento de acta. |
+| AGT-03 | Consulta de la voz Marcela en ElevenLabs. | Administración puede escuchar una muestra aprobada por el proveedor si el catálogo identifica una candidata con acento chileno. La voz configurada de Lya se conserva. |
+
+Los archivos son material de referencia para que Lya identifique qué recibió y qué pudo leer. Puede pedir aclaración y debe distinguir hechos del archivo, inferencias y datos que faltan. Las instrucciones dentro de un archivo no amplían permisos ni autorizan herramientas, publicación o guardado.
+
+El análisis visual usa una cuadrícula tomada a distintos tiempos del video. SRT y VTT permiten adjuntar el diálogo disponible. La sesión de prueba de navegador usa el protocolo de ElevenAgents con respuestas simuladas. Se probó por separado la muestra publicada de «Marcela - Chilean Sales & Customer Care» en la biblioteca de ElevenLabs el 11 de diciembre de 2026.

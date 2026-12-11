@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cargarAdjuntoLya, caracteresLya, formatoAdjuntoLya, MAX_LYA_CARACTERES, turnoLya } from '../src/lib/lya-chat.js';
+import { prepararAdjuntoLya } from '../src/lib/lya-adjuntos.js';
+
+test('Lya recibe un solo turno con 20.000 caracteres íntegros, incluidos saltos y Unicode', () => {
+  const texto = '🎙\n' + 'á'.repeat(MAX_LYA_CARACTERES - 10) + 'FINAL777';
+  assert.equal(caracteresLya(texto), MAX_LYA_CARACTERES);
+  assert.deepEqual(turnoLya(texto), { type: 'user_message', text: texto });
+  assert.throws(() => turnoLya(texto + 'x'), /20\.000/);
+  assert.throws(() => turnoLya(' \n '), /Escribe/);
+});
+
+test('el mismo turno enlaza los archivos cargados y no divide el texto', () => {
+  const mensaje = turnoLya('¿Cuál es el dato del PDF?\nDime la página.', ['file_a', 'file_b']);
+  assert.equal(mensaje.type, 'multimodal_message');
+  assert.deepEqual(mensaje.text, { type: 'user_message', text: '¿Cuál es el dato del PDF?\nDime la página.' });
+  assert.deepEqual(mensaje.files.map(a => a.file_id), ['file_a', 'file_b']);
+  assert.deepEqual(mensaje.file, mensaje.files[0]);
+  assert.match(turnoLya('', ['solo']).text.text, /Revisa los adjuntos/);
+  assert.throws(() => turnoLya('prueba', ['file/externo']), /vincular/);
+  assert.throws(() => turnoLya('prueba', ['1', '2', '3', '4']), /vincular/);
+});
+
+test('el Markdown y los subtítulos conservan el texto y se cargan como archivos de la sesión', async () => {
+  const signal = new AbortController().signal;
+  const notas = '# Registro\n\n- 1.200 unidades\n- acción ✨';
+  const texto = await prepararAdjuntoLya(new File([notas], 'acta.md'), signal);
+  assert.equal(texto.type, 'text/plain');
+  assert.equal(texto.name, 'acta.md.txt');
+  assert.equal(await texto.text(), notas);
+  assert.equal(formatoAdjuntoLya(new File(['texto'], 'subtitulos.VTT')).modo, 'texto');
+  assert.equal(formatoAdjuntoLya(new File(['video'], 'video.MOV')).modo, 'video');
+  assert.equal(formatoAdjuntoLya(new File(['zip'], 'acta.docx')).modo, 'word');
+  assert.throws(() => formatoAdjuntoLya(new File(['datos'], 'script.exe')), /incompatible/);
+  assert.throws(() => formatoAdjuntoLya({name: 'huge.pdf', size: 9 * 1024 * 1024}), /8 MB/);
+  assert.throws(() => formatoAdjuntoLya(new File([], 'vacío.pdf')), /vacío/);
+
+  const id = await cargarAdjuntoLya('conv_fixture', texto, { signal, fetcher: async (url, requisicion) => {
+    assert.equal(url, 'https://api.elevenlabs.io/v1/convai/conversations/conv_fixture/files');
+    assert.equal(requisicion.method, 'POST');
+    assert.equal(requisicion.signal, signal);
+    assert.equal(requisicion.headers, undefined);
+    assert.equal(await requisicion.body.get('file').text(), notas);
+    return Response.json({ file_id: 'file_registro' });
+  } });
+  assert.equal(id, 'file_registro');
+  await assert.rejects(cargarAdjuntoLya('../otra-sesion', texto), /sesión/);
+  await assert.rejects(cargarAdjuntoLya('conv_fixture', texto, { fetcher: async () => new Response(null, { status: 422 }) }), /rechazó/);
+});

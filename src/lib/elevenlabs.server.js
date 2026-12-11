@@ -23,6 +23,29 @@ export async function vocesElevenLabs() {
   return voices.map(v => ({ id: v.voice_id, nombre: v.name, detalle: [v.labels?.accent, v.labels?.language, v.category].filter(Boolean).join(' · ') }));
 }
 
+export async function muestrasMarcelaElevenLabs() {
+  const buscar = async path => (await el(path, { signal: AbortSignal.timeout(7000) })).json();
+  const resultados = await Promise.allSettled([
+    buscar('/v2/voices?search=Marcela&page_size=50'),
+    buscar('/v1/shared-voices?search=Marcela&language=es&page_size=50'),
+  ]);
+  if (resultados.every(r => r.status === 'rejected')) throw new Error('No pudimos consultar las muestras de ElevenLabs.');
+  const voces = resultados.flatMap(r => r.status === 'fulfilled' ? r.value?.voices || [] : []);
+  const vistas = new Set();
+  return voces.flatMap(v => {
+    if (!v.voice_id || vistas.has(v.voice_id) || !/\bmarcela\b/i.test(v.name || '')) return [];
+    const variantes = v.verified_languages || [];
+    const etiqueta = [v.locale, v.accent, v.labels?.locale, v.labels?.accent, v.labels?.descriptive,
+      ...variantes.flatMap(a => [a.locale, a.accent])].filter(Boolean).join(' ');
+    if (!/\b(?:es[-_]cl|chile\w*)\b/i.test(etiqueta)) return [];
+    const muestraChilena = variantes.find(a => /\b(?:es[-_]cl|chile\w*)\b/i.test([a.locale, a.accent].join(' ')))?.preview_url;
+    const muestra = muestraChilena || v.preview_url;
+    if (typeof muestra !== 'string' || !muestra.startsWith('https://')) return [];
+    vistas.add(v.voice_id);
+    return [{ id: v.voice_id, nombre: v.name, muestra }];
+  }).slice(0, 5);
+}
+
 export const vozElevenLabs = async ({ texto, voiceId, modelo }) =>
   (await el(`/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`, { method: 'POST', body: JSON.stringify({ text: texto, model_id: modelo }) })).arrayBuffer();
 

@@ -5,7 +5,7 @@ import { requireUser } from '@/lib/auth-middleware';
 import { ahoraIso, assertAdmin, firma } from '@/lib/admin.server';
 import { diaSantiago } from '@/lib/fechas';
 import { TOPE_AGENTE_SEG_MES } from '@/lib/elevenlabs-constantes';
-import { claveElevenLabs, usadoMes } from '@/lib/elevenlabs.server';
+import { claveElevenLabs, muestrasMarcelaElevenLabs, usadoMes } from '@/lib/elevenlabs.server';
 import { agenteLyaPrueba, contextoAgente, conversacion, prepararAgenteLyaPrueba, sincronizarAgente, urlFirmada } from '@/lib/agente.server';
 import { TEXTO_CONSENTIMIENTO_LLAMADA, TEXTO_PRUEBA_LYA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
 import { VERSION_CONSENTIMIENTO_MEMORIA } from '@/lib/memoria-lya-consentimiento';
@@ -14,6 +14,13 @@ import { contextoAgentConnectParaLya } from '@/lib/agent-connect.server';
 
 const config = async sr => (await sr.entities.AgenteConfig.list('-updated_date', 1))[0] ?? null;
 const espera = ms => new Promise(r => setTimeout(r, ms));
+
+export const buscarMuestraMarcela = createServerFn({ method: 'GET' }).middleware([requireUser])
+  .handler(async ({ context }) => {
+    assertAdmin(context);
+    if (!claveElevenLabs()) return { estado: 'sin_clave', muestras: [] };
+    return { estado: 'consultada', muestras: await muestrasMarcelaElevenLabs() };
+  });
 
 export const prepararPruebaLya = createServerFn({ method: 'POST' }).middleware([requireUser])
   .handler(async ({ context }) => {

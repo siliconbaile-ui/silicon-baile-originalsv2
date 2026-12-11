@@ -9,12 +9,12 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
-    "test:sdd": "node --test tests/escucha-publica.test.js tests/mandato-sdd.test.js tests/orbital-p2.test.js tests/orbital-editorial.test.js tests/startup-connect-p3.test.js tests/podcast-p4.test.js tests/podcast-ensayo.test.js tests/agent-connect-p5.test.js",
+    "test:sdd": "node --test tests/escucha-publica.test.js tests/mandato-sdd.test.js tests/orbital-p2.test.js tests/orbital-editorial.test.js tests/startup-connect-p3.test.js tests/podcast-p4.test.js tests/podcast-ensayo.test.js tests/agent-connect-p5.test.js tests/lya-llamada.test.js",
     "podcast:ensayo": "node scripts/podcast-ensayo.js",
     "orbital:origen": "node scripts/orbital-origen.js",
     "orbital:comparar": "node scripts/orbital-comparar.js",
     "orbital:sonda": "node scripts/orbital-probar.js",
-    "test:sdd:browser": "node --test tests/escucha-navegador.js",
+    "test:sdd:browser": "node --test --test-concurrency=1 tests/escucha-navegador.js tests/lya-llamada-navegador.js",
     "preview:sdd": "wrangler dev --local --config dist/server/wrangler.json --ip 127.0.0.1 --port 8796 --inspector-port 0"
   },
   "dependencies": {
@@ -64,6 +64,7 @@
     "cmdk": "^1.0.0",
     "date-fns": "^3.6.0",
     "embla-carousel-react": "^8.5.2",
+    "fflate": "0.8.3",
     "framer-motion": "^11.16.4",
     "html2canvas": "^1.4.1",
     "input-otp": "^1.4.2",

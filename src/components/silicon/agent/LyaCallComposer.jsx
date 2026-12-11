@@ -1,0 +1,93 @@
+import { useId, useRef, useState } from 'react';
+import { ArrowUp, Loader2, Mic, MicOff, Paperclip, X } from 'lucide-react';
+import {
+  ACEPTA_ADJUNTOS_LYA, caracteresLya, formatoAdjuntoLya, MAX_LYA_ARCHIVOS_TURNO, MAX_LYA_CARACTERES,
+} from '@/lib/lya-chat';
+
+const clave = a => JSON.stringify([a.name, a.size, a.lastModified]);
+const numero = new Intl.NumberFormat('es-CL');
+
+export default function LyaCallComposer({ call }) {
+  const id = useId();
+  const selector = useRef(null);
+  const [texto, setTexto] = useState('');
+  const [archivos, setArchivos] = useState([]);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const cantidad = caracteresLya(texto);
+  const excede = cantidad > MAX_LYA_CARACTERES;
+  const puedeEnviar = !ocupado && !excede && Boolean(texto.trim() || archivos.length);
+
+  const elegir = e => {
+    const seleccion = [...e.currentTarget.files];
+    e.currentTarget.value = '';
+    const nuevos = new Map(archivos.map(a => [clave(a), a]));
+    let aviso = '';
+    for (const archivo of seleccion) {
+      if (nuevos.has(clave(archivo))) continue;
+      if (nuevos.size >= MAX_LYA_ARCHIVOS_TURNO) { aviso = 'Puedes adjuntar hasta tres archivos por mensaje.'; break; }
+      try {
+        formatoAdjuntoLya(archivo);
+        nuevos.set(clave(archivo), archivo);
+      } catch (fallo) { aviso = fallo.message; }
+    }
+    setError(aviso);
+    setArchivos([...nuevos.values()]);
+  };
+
+  const enviar = async e => {
+    e.preventDefault();
+    if (!puedeEnviar) return;
+    setOcupado(true);
+    setError('');
+    try {
+      await call.enviar(texto, archivos);
+      setTexto('');
+      setArchivos([]);
+    } catch (fallo) {
+      setError(fallo.name === 'TimeoutError' ? 'La carga tardó demasiado. Puedes reintentar sin perder el mensaje.' : fallo.message);
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return <form className="sb-lya-composer" onSubmit={enviar} aria-label="Chat privado con Lya" aria-busy={ocupado}>
+    <label htmlFor={id} className="sb-room-kicker">Mensaje para Lya</label>
+    <textarea id={id} rows={3} value={texto} maxLength={MAX_LYA_CARACTERES * 2} spellCheck
+      placeholder="Escribe una pregunta o comparte contexto…" disabled={ocupado}
+      aria-describedby={`${id}-ayuda ${id}-cuenta`} aria-invalid={excede || undefined}
+      onChange={e => { setTexto(e.target.value); call.avisarActividad(); }}
+      onKeyDown={e => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          if (puedeEnviar) e.currentTarget.form.requestSubmit();
+        }
+      }} />
+    {archivos.length > 0 && <ul className="sb-lya-archivos" aria-label="Adjuntos del mensaje">
+      {archivos.map(archivo => <li key={clave(archivo)}>
+        <span title={archivo.name}>{archivo.name}</span>
+        <button type="button" aria-label={`Quitar ${archivo.name}`} disabled={ocupado}
+          onClick={() => { setArchivos(anteriores => anteriores.filter(a => a !== archivo)); setError(''); }}><X aria-hidden="true" /></button>
+      </li>)}
+    </ul>}
+    <div className="sb-lya-toolbar">
+      <input ref={selector} type="file" accept={ACEPTA_ADJUNTOS_LYA} multiple hidden onChange={elegir} />
+      <button type="button" className="sb-small-btn" aria-label="Adjuntar archivos"
+        disabled={ocupado || !call.archivosDisponibles || archivos.length >= MAX_LYA_ARCHIVOS_TURNO}
+        onClick={() => selector.current?.click()}><Paperclip aria-hidden="true" /></button>
+      <button type="button" className="sb-small-btn sb-lya-mic" onClick={call.alternarMicro}
+        aria-pressed={call.muted} aria-label={call.muted ? 'Activar micrófono' : 'Silenciar micrófono'}>
+        {call.muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+      </button>
+      <button type="submit" className="sb-primary" disabled={!puedeEnviar}>
+        {ocupado ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}
+        {ocupado ? 'Enviando…' : 'Enviar'}
+      </button>
+    </div>
+    <div className="sb-lya-ayuda">
+      <span id={`${id}-ayuda`}>{call.archivosDisponibles ? 'Se comparte al enviar. Los videos se comparten como fotogramas.' : 'ElevenLabs todavía no habilitó archivos en esta llamada.'}</span>
+      <span id={`${id}-cuenta`} className={excede ? 'text-destructive' : undefined}>{numero.format(cantidad)} / 20.000</span>
+    </div>
+    {(error || excede) && <p className="text-sm text-destructive" role="alert">{excede ? 'El mensaje admite hasta 20.000 caracteres.' : error}</p>}
+  </form>;
+}

@@ -13,10 +13,19 @@ export default function ActaLlamada({ mensajes }) {
   const [aceptaActa, setAceptaActa] = useState(false);
   const generar = useServerFn(actaLlamada);
   const m = useMutation({
-    mutationFn: () => generar({ data: {
-      mensajes: mensajes.slice(-600),
-      consentimiento: { aceptado: true, version: VERSION_CONSENTIMIENTO_ACTA },
-    } }),
+    mutationFn: () => {
+      let restante = 60_000;
+      const transcripcion = [];
+      for (const { quien, texto } of mensajes.slice(-600)) {
+        if (!restante) break;
+        const parte = texto.slice(0, Math.min(restante, 40_000));
+        transcripcion.push({ quien, texto: parte });
+        restante -= parte.length;
+      }
+      return generar({ data: {
+        mensajes: transcripcion, consentimiento: { aceptado: true, version: VERSION_CONSENTIMIENTO_ACTA },
+      } });
+    },
   });
   const nombre = `acta-siliconbaile-${new Date().toISOString().slice(0, 10)}.md`;
   return <div className="grid gap-3 border-t border-border pt-3">

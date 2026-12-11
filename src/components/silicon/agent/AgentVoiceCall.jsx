@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { AudioLines, Loader2, LogIn, Mic, MicOff, PhoneCall, PhoneOff } from 'lucide-react';
+import { AudioLines, Loader2, LogIn, PhoneCall, PhoneOff, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { useAgentCall } from '@/lib/agent-call';
 import { estadoMemoriaParaLlamada } from '@/lib/memoria-lya.functions';
@@ -10,6 +10,8 @@ import ActaLlamada from '@/components/silicon/agent/ActaLlamada';
 import ElevenLabsCredit from '@/components/silicon/elevenlabs/ElevenLabsCredit';
 import LyaToolsPreview, { FuentesLya } from '@/components/silicon/agent/LyaToolsPreview';
 import { TEXTO_CONSENTIMIENTO_LLAMADA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
+import LyaCallComposer from '@/components/silicon/agent/LyaCallComposer';
+import MarcelaPreview from '@/components/silicon/agent/MarcelaPreview';
 
 const ESTADO = { idle: 'Listo para llamar', conectando: 'Conectando con Lya…', en_llamada: 'En llamada', terminada: 'Llamada terminada', error: 'Sin conexión' };
 
@@ -23,7 +25,9 @@ export default function AgentVoiceCall() {
   const [usarMemoria, setUsarMemoria] = useState(false);
   const [usarAgentConnect, setUsarAgentConnect] = useState(false);
   const [probarHerramientas, setProbarHerramientas] = useState(false);
+  const [voto, setVoto] = useState(null);
   const { activa, empezar } = call;
+  const ultimo = call.mensajes.at(-1);
   const prepararContexto = !!user && aceptado && !activa && !probarHerramientas;
   const memoria = useQuery({ queryKey: ['memoria-lya-call', user?.id], queryFn: () => leerMemoria(), enabled: prepararContexto, staleTime: 0 });
   const agentConnect = useQuery({ queryKey: ['agent-connect-lya', user?.id], queryFn: () => leerAgentConnect(), enabled: prepararContexto, staleTime: 0 });
@@ -33,7 +37,7 @@ export default function AgentVoiceCall() {
       <div className="sb-room-voice-symbol"><AudioLines aria-hidden="true" /></div>
       <div><p className="sb-room-kicker">Llamada privada</p><h2 id="orbital-voz">Habla con Lya</h2></div>
     </header>
-    <p className="sb-note">Conversa con la agente de IA de SiliconBaile sobre conexiones, alianzas o campañas. Hasta 60 minutos por llamada.</p>
+    {!activa && <p className="sb-note">Conversa con la agente de IA de SiliconBaile sobre conexiones, alianzas o campañas. Hasta 60 minutos por llamada.</p>}
     <div className="sb-room-voice-status">
       <ElevenLabsCredit compact label="ElevenAgents" />
       <span role="status"><i className={`sb-led ${call.estado === 'en_llamada' ? 'is-on' : ''}`} aria-hidden="true" />{call.estado === 'en_llamada' && call.hablando ? 'Lya está hablando' : ESTADO[call.estado]}</span>
@@ -57,23 +61,37 @@ export default function AgentVoiceCall() {
       <span>Incluir hasta seis mensajes de Agent Connect consentidos por sus autores ({agentConnect.data.cantidad} disponibles) en esta llamada privada.</span>
     </label>}
     {prepararContexto && (agentConnect.isError || (agentConnect.data?.elegible && agentConnect.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La conversación compartida no está disponible para esta llamada.</p>}
-    {user?.role === 'admin' && !activa && <LyaToolsPreview usar={probarHerramientas} onUsar={setProbarHerramientas} />}
+    {user?.role === 'admin' && !activa && <>
+      <LyaToolsPreview usar={probarHerramientas} onUsar={setProbarHerramientas} />
+      <MarcelaPreview />
+    </>}
     {call.herramienta && <p className="sb-note" role="status">Lya está consultando una herramienta…</p>}
     {call.fuentes.length > 0 && <details className="sb-room-voice-notice">
       <summary>Fuentes de la última búsqueda</summary>
       <FuentesLya fuentes={call.fuentes} />
     </details>}
     {call.mensajes.length > 0 && <div ref={log} role="log" aria-live="polite" aria-label="Transcripción de la llamada" className="grid max-h-64 gap-2 overflow-auto text-sm">
-      {call.mensajes.map((m, i) => <p key={i}><strong className={m.quien === 'agente' ? 'text-primary' : 'text-mint'}>{m.quien === 'agente' ? 'Lya' : 'Tú'}:</strong> {m.texto}</p>)}
+      {call.mensajes.map((m, i) => <div key={i} className="min-w-0">
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><strong className={m.quien === 'agente' ? 'text-primary' : 'text-mint'}>{m.quien === 'agente' ? 'Lya' : m.escrito ? 'Tú · chat' : 'Tú'}:</strong> {m.texto}</p>
+        {m.archivos?.length > 0 && <small className="sb-note [overflow-wrap:anywhere]">{m.archivos.join(' · ')}</small>}
+      </div>)}
     </div>}
+    {call.estado === 'en_llamada' && ultimo?.quien === 'agente' && Number.isInteger(ultimo.evento) && (
+      <div className="sb-lya-feedback" role="group" aria-label="Valorar la respuesta de Lya">
+        {[['like', 'Respuesta útil', ThumbsUp], ['dislike', 'Respuesta poco útil', ThumbsDown]].map(([score, nombre, Icono]) => (
+          <button key={score} type="button" className="sb-icon" aria-label={nombre}
+            aria-pressed={voto?.evento === ultimo.evento && voto.score === score} disabled={voto?.evento === ultimo.evento}
+            onClick={() => { if (call.valorar(ultimo.evento, score)) setVoto({ evento: ultimo.evento, score }); }}><Icono aria-hidden="true" /></button>
+        ))}
+      </div>
+    )}
+    {call.estado === 'en_llamada' && <LyaCallComposer call={call} />}
     {!activa && call.mensajes.length > 0 && <ActaLlamada mensajes={call.mensajes} />}
     {call.error && <p className="text-sm text-destructive" role="alert">{call.error}</p>}
     <div className="sb-room-voice-actions">
       {isLoadingAuth ? null : !user ? <button type="button" className="sb-primary" onClick={() => navigateToLogin()}><LogIn />Inicia sesión para hablar</button>
-        : activa ? <>
-          <button type="button" className="sb-btn" onClick={call.alternarMicro} aria-pressed={call.muted} disabled={call.estado !== 'en_llamada'}>{call.muted ? <MicOff /> : <Mic />}{call.muted ? 'Activar micrófono' : 'Silenciar'}</button>
-          <button type="button" className="sb-primary" onClick={call.colgar}>{call.estado === 'conectando' ? <Loader2 className="animate-spin" /> : <PhoneOff />}Colgar</button>
-        </> : <button type="button" className="sb-primary" disabled={!aceptado} onClick={() => {
+        : activa ? <button type="button" className="sb-btn" onClick={call.colgar}>{call.estado === 'conectando' ? <Loader2 className="animate-spin" /> : <PhoneOff />}Colgar</button>
+        : <button type="button" className="sb-primary" disabled={!aceptado} onClick={() => {
           empezar({ aceptado: true, version: VERSION_CONSENTIMIENTO_LLAMADA,
             usar_memoria: prepararContexto && usarMemoria && memoria.data?.grafoDisponible === true,
             usar_agent_connect: prepararContexto && usarAgentConnect && agentConnect.data?.grafoDisponible === true,
@@ -82,6 +100,7 @@ export default function AgentVoiceCall() {
           setUsarMemoria(false);
           setUsarAgentConnect(false);
           setProbarHerramientas(false);
+          setVoto(null);
         }}><PhoneCall />{probarHerramientas ? 'Llamar a Lya con herramientas' : call.estado === 'terminada' ? 'Llamar de nuevo' : 'Llamar a Lya'}</button>}
     </div>
   </section>;
