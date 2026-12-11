@@ -2,10 +2,11 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
+import { assertAdmin } from '@/lib/admin.server';
 import { consentimientoMemoriaVigente, credencialesMemoriaAura, ultimoConsentimientoMemoria } from '@/lib/memoria-lya.server';
 import { borrarMemoriaPersonalAura, crearMemoriaPersonalAura } from '@/lib/neo4j-aura.server';
 import { titularMemoriaAura } from '@/lib/silicon-entorno.server';
-import { consultaPublicaValida, createParallelTask } from '@/lib/lya-parallel-task.server';
+import { consultaPublicaValida, createParallelTask, getParallelTask, inspeccionarWebhookTask } from '@/lib/lya-parallel-task.server';
 import {
   ahoraInvestigacion, buscarInvestigacionLya, claveParallelLya, conciliarInvestigacionLya,
   entornoInvestigacionLya, presentarInvestigacion, referenciasInvestigacionLya, urlWebhookParallelLya, VERSION_INVESTIGACION_LYA,
@@ -97,10 +98,19 @@ export const iniciarInvestigacionLya = createServerFn({ method: 'POST' }).middle
   });
 
 export const actualizarInvestigacionLya = createServerFn({ method: 'POST' }).middleware([requireUser])
-  .validator(z.object({ id: idRegistro }))
+  .validator(z.object({ id: idRegistro, diagnosticar: z.boolean().default(false) }))
   .handler(async ({ context, data }) => {
-    const { tabla, propio, entities } = recursos(context);
+    const { request, tabla, propio, entities } = recursos(context);
     const registro = await registroPropio(tabla, propio, data.id);
+    if (data.diagnosticar) {
+      assertAdmin(context);
+      if (propio.entorno !== 'dev' || !registro.proveedor_run_id) throw new Error('La investigación no tiene un encargo de prueba.');
+      const args = { clave: claveParallelLya(), runId: registro.proveedor_run_id };
+      const [run, destino] = await Promise.all([
+        getParallelTask(args), inspeccionarWebhookTask({ ...args, destino: urlWebhookParallelLya(request) }),
+      ]);
+      return { diagnostico: { estadoProveedor: run.estado, ...destino, finalizadaPor: registro.finalizada_por } };
+    }
     const ultima = Date.parse(registro.consultada_en) || 0;
     const reclamada = registro.estado === 'en_curso' && Date.now() - ultima >= 10_000 && (await tabla.updateMany({
       ...propio, id: registro.id, estado: 'en_curso', consultada_en: registro.consultada_en ?? null,

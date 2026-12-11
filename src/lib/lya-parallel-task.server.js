@@ -117,6 +117,16 @@ export async function getParallelTask({ clave, runId, fetcher }) {
   return run;
 }
 
+export async function inspeccionarWebhookTask({ clave, runId, destino, fetcher }) {
+  if (!idRunSeguro(runId)) throw errorTask('Identificador de ejecución inválido.', 400);
+  const input = await pedirTask({ clave, ruta: '/' + runId + '/input', fetcher });
+  const url = urlPublica(input?.webhook?.url);
+  return {
+    registrado: Boolean(url && input.webhook.event_types?.includes(EVENTO_ESTADO)),
+    destinoCoincide: Boolean(url && destino && url === destino),
+  };
+}
+
 function fuentesResultado(basis, cantidadHallazgos) {
   const fuentes = new Map();
   for (const elemento of basis.slice(0, 24)) {
@@ -161,8 +171,9 @@ export async function getParallelTaskResult({ clave, runId, fetcher }) {
 }
 
 function base64(valor) {
-  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(valor)) return null;
-  return Uint8Array.from(atob(valor), caracter => caracter.charCodeAt(0));
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(valor) || valor.length % 4 === 1) return null;
+  try { return Uint8Array.from(atob(valor), caracter => caracter.charCodeAt(0)); }
+  catch { return null; }
 }
 
 async function bytesWebhook(request) {
@@ -207,7 +218,7 @@ export async function verificarWebhookParallel(request, secreto, ahora = Date.no
     const clave = base64(credencial.slice('whsec_'.length));
     if (!clave?.length) return null;
     const firmas = cabeceraFirma.trim().split(/\s+/).flatMap(firma => {
-      const match = /^v1,([A-Za-z0-9+/]{43}=)$/.exec(firma);
+      const match = /^v1,([A-Za-z0-9+/]{43}=?)$/.exec(firma);
       return match ? [base64(match[1])] : [];
     });
     if (!firmas.length) return null;
@@ -219,8 +230,12 @@ export async function verificarWebhookParallel(request, secreto, ahora = Date.no
     mensaje.set(prefijo);
     mensaje.set(cuerpo, prefijo.length);
     const hmac = await crypto.subtle.importKey('raw', clave, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
-    const validas = await Promise.all(firmas.map(firma => crypto.subtle.verify('HMAC', hmac, firma, mensaje)));
-    if (!validas.some(Boolean)) return null;
+    const verificar = async key => (await Promise.all(firmas.map(firma => crypto.subtle.verify('HMAC', key, firma, mensaje)))).some(Boolean);
+    if (!await verificar(hmac)) {
+      // Parallel also signs with the complete credential for legacy workspaces.
+      const legacy = await crypto.subtle.importKey('raw', encoder.encode(credencial), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+      if (!await verificar(legacy)) return null;
+    }
 
     const payload = JSON.parse(decoder.decode(cuerpo));
     const run = estadoRun(payload?.data);

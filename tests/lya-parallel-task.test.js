@@ -121,9 +121,9 @@ const payload = JSON.stringify({
 
 function webhook({
   body = payload, original = body, sello = timestamp, id = eventoId,
-  version = 'v1', soloFirma = false, extraHeaders = {},
+  version = 'v1', soloFirma = false, extraHeaders = {}, legacy = false,
 } = {}) {
-  const firma = createHmac('sha256', bytesSecreto).update([eventoId, sello, original].join('.')).digest('base64');
+  const firma = createHmac('sha256', legacy ? secreto : bytesSecreto).update([eventoId, sello, original].join('.')).digest('base64');
   return new Request(webhookUrl, {
     method: 'POST',
     body,
@@ -144,6 +144,12 @@ test('el webhook verifica el JSON original con UTF-8 y acepta una firma válida 
   const failed = JSON.stringify({ type: 'task_run.status', data: { run_id: runId, status: 'failed' } });
   assert.deepEqual(await verificarWebhookParallel(webhook({ body: failed }), secreto, ahora), {
     eventoId, runId, estado: 'failed', solicitudId: null,
+  });
+});
+
+test('un espacio heredado de Parallel verifica su firma con la credencial completa', async () => {
+  assert.deepEqual(await verificarWebhookParallel(webhook({ legacy: true }), secreto, ahora), {
+    eventoId, runId, estado: 'completed', solicitudId,
   });
 });
 
