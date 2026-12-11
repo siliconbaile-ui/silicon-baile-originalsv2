@@ -6,10 +6,10 @@ import { assertAdmin } from '@/lib/admin.server';
 import { consentimientoMemoriaVigente, credencialesMemoriaAura, ultimoConsentimientoMemoria } from '@/lib/memoria-lya.server';
 import { borrarMemoriaPersonalAura, crearMemoriaPersonalAura } from '@/lib/neo4j-aura.server';
 import { titularMemoriaAura } from '@/lib/silicon-entorno.server';
-import { consultaPublicaValida, createParallelTask, getParallelTask, inspeccionarWebhookTask } from '@/lib/lya-parallel-task.server';
+import { consultaPublicaValida, createParallelTask, getParallelTask, inspeccionarWebhookTask, probarReceptorWebhookTask } from '@/lib/lya-parallel-task.server';
 import {
   ahoraInvestigacion, buscarInvestigacionLya, claveParallelLya, conciliarInvestigacionLya,
-  entornoInvestigacionLya, presentarInvestigacion, referenciasInvestigacionLya, urlWebhookParallelLya, VERSION_INVESTIGACION_LYA,
+  entornoInvestigacionLya, presentarInvestigacion, referenciasInvestigacionLya, secretoWebhookParallelLya, urlWebhookParallelLya, VERSION_INVESTIGACION_LYA,
 } from '@/lib/lya-investigacion.server';
 
 const idRegistro = z.string().regex(/^[A-Za-z0-9_-]{8,80}$/);
@@ -106,10 +106,12 @@ export const actualizarInvestigacionLya = createServerFn({ method: 'POST' }).mid
       assertAdmin(context);
       if (propio.entorno !== 'dev' || !registro.proveedor_run_id) throw new Error('La investigación no tiene un encargo de prueba.');
       const args = { clave: claveParallelLya(), runId: registro.proveedor_run_id };
-      const [run, destino] = await Promise.all([
-        getParallelTask(args), inspeccionarWebhookTask({ ...args, destino: urlWebhookParallelLya(request) }),
+      const receptor = urlWebhookParallelLya(request);
+      const [run, destino, sonda] = await Promise.all([
+        getParallelTask(args), inspeccionarWebhookTask({ ...args, destino: receptor }),
+        probarReceptorWebhookTask({ secreto: secretoWebhookParallelLya(), destino: receptor }),
       ]);
-      return { diagnostico: { estadoProveedor: run.estado, ...destino, finalizadaPor: registro.finalizada_por } };
+      return { diagnostico: { estadoProveedor: run.estado, ...destino, finalizadaPor: registro.finalizada_por, pruebaFirma: sonda } };
     }
     const ultima = Date.parse(registro.consultada_en) || 0;
     const reclamada = registro.estado === 'en_curso' && Date.now() - ultima >= 10_000 && (await tabla.updateMany({
