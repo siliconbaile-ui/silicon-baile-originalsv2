@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cargarAdjuntoLya, caracteresLya, formatoAdjuntoLya, MAX_LYA_CARACTERES, turnoLya } from '../src/lib/lya-chat.js';
 import { prepararAdjuntoLya } from '../src/lib/lya-adjuntos.js';
+import { investigarParallelLya } from '../src/lib/lya-parallel.server.js';
 
 test('Lya recibe un solo turno con 20.000 caracteres íntegros, incluidos saltos y Unicode', () => {
   const texto = '🎙\n' + 'á'.repeat(MAX_LYA_CARACTERES - 10) + 'FINAL777';
@@ -47,4 +48,27 @@ test('el Markdown y los subtítulos conservan el texto y se cargan como archivos
   assert.equal(id, 'file_registro');
   await assert.rejects(cargarAdjuntoLya('../otra-sesion', texto), /sesión/);
   await assert.rejects(cargarAdjuntoLya('conv_fixture', texto, { fetcher: async () => new Response(null, { status: 422 }) }), /rechazó/);
+});
+
+test('Parallel acota los resultados y extrae solo una fuente pública de la búsqueda', async () => {
+  const pdf = 'https://www.almaobservatory.org/informe.pdf';
+  const llamadas = [];
+  const proveedor = async (url, solicitud) => {
+    const ruta = new URL(url).pathname;
+    const datos = JSON.parse(solicitud.body);
+    llamadas.push({ ruta, datos });
+    if (ruta.endsWith('/extract')) return Response.json({ results: [{ url: pdf, excerpts: ['Pasaje del documento.'] }] });
+    return Response.json({ results: [
+      { url: 'https://127.0.0.1/documento.pdf', title: 'Rechazada' },
+      { url: pdf, title: 'Informe de prueba', excerpts: ['Resultado parcial.'] },
+      { url: pdf + '#pagina-2', title: 'Duplicada' },
+    ] });
+  };
+  const r = await investigarParallelLya('informe ALMA', 'clave-de-fixture', proveedor);
+  assert.deepEqual(llamadas.map(l => l.ruta), ['/v1/search', '/v1/extract']);
+  assert.deepEqual(llamadas[1].datos.urls, [pdf]);
+  assert.equal(r.fuentes.length, 1);
+  assert.equal(r.fuentes[0].tipo, 'documento');
+  assert.equal(r.fuentes[0].extracto, 'Pasaje del documento.');
+  assert.equal(await investigarParallelLya('ALMA', 'clave-de-fixture', async () => new Response(null, { status: 503 })), null);
 });

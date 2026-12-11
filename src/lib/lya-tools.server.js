@@ -1,4 +1,5 @@
 import { LYA_OPERACIONES, LYA_TOOL } from '@/lib/lya-tools';
+import { investigarParallelLya } from './lya-parallel.server.js';
 
 const numero = description => ({ type: 'number', description });
 const entero = description => ({ type: 'integer', description });
@@ -84,10 +85,12 @@ async function referencias(consulta) {
   });
 }
 
-export async function buscarWebLya(consulta) {
+export async function buscarWebLya(consulta, claveParallel) {
   if (/@|https?:|\b\d{7,}\b/i.test(consulta)) {
     return { ok: false, mensaje: 'Escribe un tema público sin enlaces, correos ni identificadores personales.' };
   }
+  const paralela = await investigarParallelLya(consulta, claveParallel);
+  if (paralela) return paralela;
   const resultados = await Promise.allSettled([noticias(consulta), referencias(consulta)]);
   const fuentes = resultados.flatMap(result => result.status === 'fulfilled' ? result.value : []);
   if (!fuentes.length) {
