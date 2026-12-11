@@ -31,8 +31,12 @@ async function pedirParallel(clave, recurso, datos, espera, fetcher) {
   return Array.isArray(results) ? results : [];
 }
 
-export async function investigarParallelLya(consulta, clave, fetcher = fetch) {
+export async function investigarParallelLya(consulta, clave, fetcher = (url, init) => fetch(url, init)) {
   if (!clave) return { ok: false, estado: 'sin_clave' };
+  if (typeof clave !== 'string' || !/^[\x21-\x7e]+$/.test(clave.trim())) {
+    return { ok: false, estado: 'clave_invalida' };
+  }
+  clave = clave.trim();
   const objective = `Encuentra fuentes públicas primarias y pasajes verificables sobre ${consulta}. Incluye organismos oficiales, documentos originales y referencias con fecha cuando estén disponibles.`;
   let resultados;
   try {
