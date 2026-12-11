@@ -9,7 +9,7 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "preview": "vite preview",
-    "test:sdd": "node --test tests/escucha-publica.test.js tests/mandato-sdd.test.js tests/orbital-p2.test.js tests/orbital-editorial.test.js tests/startup-connect-p3.test.js tests/podcast-p4.test.js tests/podcast-ensayo.test.js tests/agent-connect-p5.test.js tests/lya-llamada.test.js",
+    "test:sdd": "node --test tests/escucha-publica.test.js tests/mandato-sdd.test.js tests/orbital-p2.test.js tests/orbital-editorial.test.js tests/startup-connect-p3.test.js tests/podcast-p4.test.js tests/podcast-ensayo.test.js tests/agent-connect-p5.test.js tests/lya-llamada.test.js tests/lya-parallel-task.test.js tests/lya-neo4j-investigacion.test.js",
     "podcast:ensayo": "node scripts/podcast-ensayo.js",
     "orbital:origen": "node scripts/orbital-origen.js",
     "orbital:comparar": "node scripts/orbital-comparar.js",

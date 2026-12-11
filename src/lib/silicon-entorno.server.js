@@ -8,3 +8,5 @@ export function esRamaConDatosDePrueba(request, version = import.meta.env?.VITE_
   return /^branch:[a-f0-9]{24}$/.test(version || '')
     || /^preview(?:-sandbox)?--6b15f1edda67264c4d534193--b-[a-f0-9]+\.base44\.app$/.test(host);
 }
+
+export const titularMemoriaAura = (userId, request) => esRamaConDatosDePrueba(request) ? 'dev:' + userId : userId;

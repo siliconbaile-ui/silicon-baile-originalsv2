@@ -12,7 +12,7 @@ import { TEXTO_CONSENTIMIENTO_LLAMADA, TEXTO_PRUEBA_LYA, VERSION_CONSENTIMIENTO_
 import { VERSION_CONSENTIMIENTO_MEMORIA } from '@/lib/memoria-lya-consentimiento';
 import { leerMemoriasPersonalesAura } from '@/lib/neo4j-aura.server';
 import { contextoAgentConnectParaLya } from '@/lib/agent-connect.server';
-import { esRamaConDatosDePrueba } from '@/lib/silicon-entorno.server';
+import { esRamaConDatosDePrueba, titularMemoriaAura } from '@/lib/silicon-entorno.server';
 import { emitirPermisoAdjuntoLya, verificarPermisoAdjuntoLya } from '@/lib/lya-adjunto-permiso.server';
 import { formatoAdjuntoLya } from '@/lib/lya-chat';
 
@@ -82,7 +82,7 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
   if (!data.probar_herramientas && data.usar_memoria && auraConfigurada) {
     const [consentimiento] = await sr.entities.ConsentimientoMemoriaLya.filter({ user_id: context.user.id }, '-momento', 1);
     if (consentimiento?.aceptado && consentimiento.version === VERSION_CONSENTIMIENTO_MEMORIA) {
-      memoriasPersonales = await leerMemoriasPersonalesAura(neo4jCredentials, context.user.id, 6) || [];
+      memoriasPersonales = await leerMemoriasPersonalesAura(neo4jCredentials, titularMemoriaAura(context.user.id, getRequest()), 6) || [];
       const [vigente] = await sr.entities.ConsentimientoMemoriaLya.filter({ user_id: context.user.id }, '-momento', 1);
       if (!vigente?.aceptado || vigente.version !== VERSION_CONSENTIMIENTO_MEMORIA) memoriasPersonales = [];
     }

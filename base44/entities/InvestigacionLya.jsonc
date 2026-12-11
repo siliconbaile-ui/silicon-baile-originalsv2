@@ -1,0 +1,152 @@
+{
+  "name": "InvestigacionLya",
+  "title": "Investigaci\u00f3n privada de Lya",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "string"
+    },
+    "solicitud_id": {
+      "type": "string"
+    },
+    "entorno": {
+      "type": "string",
+      "enum": [
+        "dev",
+        "prod"
+      ]
+    },
+    "estado": {
+      "type": "string",
+      "enum": [
+        "registrada",
+        "iniciando",
+        "en_curso",
+        "completada",
+        "fallida",
+        "cancelada"
+      ],
+      "default": "registrada"
+    },
+    "consulta": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "creada_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "version_autorizacion": {
+      "type": "string"
+    },
+    "correlacion_proveedor": {
+      "type": "string"
+    },
+    "grafo": {
+      "type": "string",
+      "enum": [
+        "consultado",
+        "sin_referencias",
+        "no_disponible"
+      ]
+    },
+    "proveedor_run_id": {
+      "type": "string"
+    },
+    "notificacion": {
+      "type": "boolean"
+    },
+    "actualizada_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "consultada_en": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resumen": {
+      "type": "string"
+    },
+    "hallazgos": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "fuentes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "titulo": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "extracto": {
+            "type": "string"
+          },
+          "campos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "titulo",
+          "url"
+        ]
+      }
+    },
+    "evento_proveedor": {
+      "type": "string"
+    },
+    "finalizada_por": {
+      "type": "string",
+      "enum": [
+        "webhook",
+        "consulta"
+      ]
+    },
+    "memoria_id": {
+      "type": "string"
+    },
+    "memoria_consentimiento_id": {
+      "type": "string"
+    },
+    "memoria_version_guardado": {
+      "type": "string"
+    },
+    "memoria_guardada_en": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "user_id",
+    "solicitud_id",
+    "entorno"
+  ],
+  "rls": {
+    "read": {
+      "data.user_id": "{{user.id}}"
+    },
+    "create": {
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "collaborator_role": "editor"
+      }
+    }
+  }
+}
