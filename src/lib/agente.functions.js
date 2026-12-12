@@ -25,7 +25,16 @@ export const estadoVozPruebaLya = createServerFn({ method: 'GET' }).middleware([
     assertAdmin(context);
     if (!esRamaConDatosDePrueba(getRequest())) return { enPruebas: false };
     const habitual = await config(context.getBase44().asServiceRole);
+    const probe = await fetch('https://api.elevenlabs.io/v1/convai/knowledge-base?search=SiliconBaile%20QA&page_size=50', {
+      headers: { 'xi-api-key': claveElevenLabs() }, redirect: 'error', signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+    const docs = probe?.ok ? (await probe.json()).documents : [];
+    const estadoTemporal = { status: probe?.status, propios: docs?.filter(d => /^SiliconBaile QA [0-9a-f-]{36}$/.test(d.name)).map(d => ({
+      fuente: d.url === 'https://es.wikipedia.org/wiki/Atacama_Large_Millimeter_Array', tipo: d.type,
+      momento: d.metadata?.created_at_unix_secs, vinculos: d.dependent_agents?.length, ref: d.name.slice(-10),
+    })) };
     return {
+      estadoTemporal,
       enPruebas: true,
       vozHabitual: Boolean(habitual?.activo && habitual.agent_id),
       configurada: Boolean(claveElevenLabs()),
