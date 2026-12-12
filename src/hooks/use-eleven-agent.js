@@ -14,6 +14,7 @@ export function useElevenAgent() {
   const ejecutar = useServerFn(ejecutarHerramientaLya);
   const cargar = useServerFn(cargarAdjuntoPrivadoLya);
   const [estado, setEstado] = useState('idle');
+  const [inicio, setInicio] = useState(null);
   const [error, setError] = useState('');
   const [mensajes, setMensajes] = useState([]);
   const [muted, setMuted] = useState(false);
@@ -29,7 +30,7 @@ export function useElevenAgent() {
     s.abort.abort();
     clearInterval(s.timer); s.altavoz?.callar(); s.mic?.cerrar(); s.ws?.close(); s.mic?.ctx.close();
     if (s.conversationId) cerrar({ data: { conversation_id: s.conversationId } }).catch(() => {});
-    setArchivosDisponibles(false); setHablando(false); setHerramienta(null); setEstado(final);
+    setInicio(null); setArchivosDisponibles(false); setHablando(false); setHerramienta(null); setEstado(final);
   };
 
   const responderHerramienta = (s, evento) => responderHerramientaLya(s, evento, {
@@ -63,6 +64,7 @@ export function useElevenAgent() {
         if (m.type === 'conversation_initiation_metadata') {
           s.conversationId = m.conversation_initiation_metadata_event?.conversation_id;
           s.listo = true;
+          setInicio(Date.now());
           setArchivosDisponibles(Boolean(s.adjuntos && s.adjuntos.id === s.conversationId));
           setEstado('en_llamada');
         }
@@ -168,6 +170,6 @@ export function useElevenAgent() {
     return () => { window.removeEventListener('pagehide', salir); terminar(); };
   }, [user?.id]);
 
-  return { estado, error, mensajes, muted, hablando, fuentes, herramienta, archivosDisponibles,
+  return { estado, inicio, error, mensajes, muted, hablando, fuentes, herramienta, archivosDisponibles,
     empezar, colgar: () => terminar(), alternarMicro, enviar, avisarActividad, valorar };
 }

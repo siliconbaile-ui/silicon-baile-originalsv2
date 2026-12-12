@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { AudioLines, Check, ChevronRight, CirclePause, Loader2, Mic, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { AudioLines, ChevronRight, CirclePause, Loader2, Mic, Pause, Play, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { guardarProduccion } from '@/lib/podcast.functions';
 import { useAuth } from '@/lib/AuthContext';
 import { separarGuion } from '@/lib/podcast-bloques';
-import { conciliarBloquePodcast, estadoEstudioPodcast, generarBloquePodcast, montarPodcastBloques, planPodcastBloques } from '@/lib/podcast-bloques.functions';
+import { conciliarBloquePodcast, escucharBloquePodcast, estadoEstudioPodcast, generarBloquePodcast, montarPodcastBloques, planPodcastBloques } from '@/lib/podcast-bloques.functions';
 import ElevenLabsCredit from '@/components/silicon/elevenlabs/ElevenLabsCredit';
 import './estudio-bloques.css';
 
@@ -32,6 +32,15 @@ function inicio(guion) {
   const filas = separarGuion(guion);
   while (filas.length < 2) filas.push({ voz: filas[0]?.voz === 'A' ? 'B' : 'A', texto: '' });
   return filas;
+}
+
+function liberarPista(ref) {
+  const pista = ref.current;
+  if (!pista) return;
+  ref.current = null;
+  pista.pause();
+  pista.removeAttribute('src');
+  pista.load();
 }
 
 export default function EstudioBloques({ capitulo, catalogo = [], sinGuardar }) {
@@ -72,6 +81,7 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
   const calcular = useServerFn(planPodcastBloques);
   const generar = useServerFn(generarBloquePodcast);
   const conciliar = useServerFn(conciliarBloquePodcast);
+  const escuchar = useServerFn(escucharBloquePodcast);
   const montar = useServerFn(montarPodcastBloques);
   const [base, setBase] = useState({ revision: capitulo.updated_date, guion: capitulo.guion });
   const [filas, setFilas] = useState(() => inicio(capitulo.guion));
@@ -79,6 +89,9 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
   const [plan, setPlan] = useState(null);
   const [acepto, setAcepto] = useState(false);
   const [audio, setAudio] = useState(null);
+  const [previa, setPrevia] = useState(null);
+  const pista = useRef(null);
+  const montaje = useRef(null);
   const [error, setError] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const [accion, setAccion] = useState('');
@@ -98,8 +111,12 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
   }, [user?.id, claveVoces, catalogo]);
   useEffect(() => {
     vigente.current = true;
-    return () => { vigente.current = false; pausa.current = true; };
+    return () => { vigente.current = false; pausa.current = true; liberarPista(pista); };
   }, []);
+  useEffect(() => {
+    const reproductor = montaje.current;
+    return () => reproductor?.pause();
+  }, [audio]);
 
   const guion = filas.map(linea).join('\n');
   const modificado = guion !== separarGuion(base.guion).map(linea).join('\n');
@@ -113,7 +130,45 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
   const revisar = plan?.bloques.find(b => b.estado === 'revisar');
   const superaTope = plan && plan.caracteres > plan.restantes;
   const bloqueado = Boolean(revisar || superaTope);
+  const detenerPrevia = () => {
+    liberarPista(pista);
+    setPrevia(null);
+  };
+  const escucharFrase = async indice => {
+    if (ocupado || plan?.bloques[indice]?.estado !== 'listo') return;
+    montaje.current?.pause();
+    const misma = previa?.indice === indice && pista.current;
+    if (misma && previa.estado === 'sonando') {
+      pista.current.pause();
+      setPrevia({ indice, estado: 'pausa' });
+      return;
+    }
+    if (misma && previa.estado === 'cargando') return;
+    if (!misma) liberarPista(pista);
+    const reproductor = pista.current || new Audio();
+    pista.current = reproductor;
+    setError('');
+    setPrevia({ indice, estado: 'cargando' });
+    const fallo = () => {
+      if (pista.current !== reproductor) return;
+      detenerPrevia();
+      setError('No se pudo reproducir la frase ' + (indice + 1) + '. Vuelve a escucharla para renovar el acceso.');
+    };
+    try {
+      if (!misma) {
+        const { url } = await escuchar({ data: { id: capitulo.id, revision: base.revision, voces, plan: plan.plan, indice } });
+        if (pista.current !== reproductor) return;
+        reproductor.onended = () => { if (pista.current === reproductor) detenerPrevia(); };
+        reproductor.onerror = fallo;
+        reproductor.src = url;
+      }
+      await reproductor.play();
+      if (pista.current === reproductor) setPrevia({ indice, estado: 'sonando' });
+    } catch { fallo(); }
+  };
   const cambiar = (nuevas, seleccion = voces) => {
+    detenerPrevia();
+    montaje.current?.pause();
     setFilas(nuevas);
     setVoces(seleccion);
     setPlan(null);
@@ -143,6 +198,7 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
   };
   const recuperar = async () => {
     if (!revisar || ocupado || modificado) return;
+    detenerPrevia();
     const { indice, huella } = revisar;
     setOcupado(true);
     setAcepto(false);
@@ -172,6 +228,8 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
   };
   const procesar = async () => {
     if (ocupado || aviso) return;
+    detenerPrevia();
+    montaje.current?.pause();
     setOcupado(true);
     setError('');
     setConfirmacion('');
@@ -255,6 +313,8 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
     <ol className="pf-script" ref={editor} aria-label="Guion por frases">
       {filas.map((fila, i) => {
         const estado = plan?.bloques[i]?.estado;
+        const escucha = previa?.indice === i ? previa.estado : '';
+        const control = (escucha === 'sonando' ? 'Pausar' : escucha === 'cargando' ? 'Cargando' : 'Escuchar') + ' frase ' + (i + 1);
         return <li key={i} data-voz={fila.voz}>
           <div className="pf-index">{String(i + 1).padStart(2, '0')}</div>
           <select aria-label={'Voz de frase ' + (i + 1)} value={fila.voz} disabled={ocupado} onChange={e => editar(i, { voz: e.target.value })}>
@@ -262,7 +322,14 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
           </select>
           <textarea rows={2} placeholder="Escribe una frase…" aria-label={'Frase ' + (i + 1)} aria-describedby={estado ? uid + '-estado-' + i : undefined} disabled={ocupado} value={fila.texto}
             onChange={e => editar(i, { texto: e.target.value.replace(/[\r\n]+/g, ' ') })} />
-          {estado && <small id={uid + '-estado-' + i} data-status={estado}>{estado === 'listo' && <Check aria-hidden="true" />}{etiqueta[estado]}</small>}
+          {estado && <small data-status={estado}>
+            <span id={uid + '-estado-' + i}>{etiqueta[estado]}</span>
+            {estado === 'listo' && <button type="button" className="pf-preview" aria-label={control} title={control}
+              data-playing={escucha === 'sonando'} disabled={ocupado || escucha === 'cargando'} onClick={() => escucharFrase(i)}>
+              {escucha === 'cargando' ? <Loader2 aria-hidden="true" className="animate-spin" />
+                : escucha === 'sonando' ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+            </button>}
+          </small>}
           <button type="button" aria-label={'Eliminar frase ' + (i + 1)} disabled={ocupado || filas.length <= 2}
             onClick={() => quitar(i)}><Trash2 /></button>
         </li>;
@@ -285,7 +352,7 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
         Autorizo el uso de {numero.format(plan.caracteres)} caracteres en ElevenLabs para esta versión.
       </label>}
       {audio && <div className="pf-listen">
-        <audio src={audio.url} controls preload="metadata" aria-label="Escuchar montaje privado" />
+        <audio ref={montaje} src={audio.url} controls preload="metadata" onPlay={detenerPrevia} aria-label="Escuchar montaje privado" />
         <span title={audio.sha256}>{Math.round(audio.duracion_seg)} s · SHA-256 {audio.sha256.slice(0, 10)}</span>
       </div>}
       <div className="pf-bottom">

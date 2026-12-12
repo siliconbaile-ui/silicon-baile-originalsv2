@@ -8,10 +8,17 @@ import { LYA_TOOL } from '@/lib/lya-tools';
 
 const numero = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 });
 
+export function dominioFuente(url) {
+  try {
+    const enlace = new URL(url);
+    return ['https:', 'http:'].includes(enlace.protocol) ? enlace.hostname : '';
+  } catch { return ''; }
+}
+
 export function FuentesLya({ fuentes }) {
-  return <ul className="grid gap-2 text-sm">{fuentes.map(({ url, titulo, fuente, fecha, lector, extracto }) => (
-    <li key={url}><a className="text-primary underline underline-offset-4" href={url} target="_blank" rel="noreferrer">{titulo}</a>
-      <small className="mt-0.5 block text-muted-foreground">{fuente}{lector && ' · Lectura con ' + lector}{fecha ? ` · ${fecha.slice(0, 10)}` : ''}</small>
+  return <ul className="grid gap-3 text-sm [overflow-wrap:anywhere]">{fuentes.map(({ url, titulo, fuente, fecha, lector, extracto }) => (
+    <li key={url}>{dominioFuente(url) ? <a className="text-primary underline underline-offset-4" href={url} target="_blank" rel="noreferrer">{titulo}</a> : titulo}
+      <small className="mt-0.5 block text-muted-foreground">{[...new Set([fuente, dominioFuente(url), lector && 'Lectura con ' + lector, fecha?.slice(0, 10)].filter(Boolean))].join(' · ')}</small>
       {extracto && <p className="sb-note line-clamp-3">{extracto}</p>}
     </li>
   ))}</ul>;

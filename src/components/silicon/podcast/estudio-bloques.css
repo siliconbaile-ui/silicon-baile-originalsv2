@@ -46,10 +46,15 @@
 .pf-script li select { color: var(--pf-label); }
 .pf-script textarea { resize: vertical; padding: 6px; min-width: 0; min-height: 46px; color: #fff; background: transparent; }
 .pf-script li:not(:has(small)) textarea { grid-column: 3/5; }
-.pf-script li button { display: grid; place-items: center; min-height: 34px; color: var(--pf-muted); grid-column: 5; }
-.pf-script li button:enabled:hover { color: #ffb2a4; }
-.pf-script small { gap: 4px; justify-content: end; color: var(--pf-gold); }
+.pf-script li > button { display: grid; place-items: center; min-height: 34px; color: var(--pf-muted); grid-column: 5; }
+.pf-script li > button:enabled:hover { color: #ffb2a4; }
+.pf-script small { gap: 8px; justify-content: end; color: var(--pf-gold); }
 .pf-script small[data-status=listo] { color: #98e7ca; }
+.pf-preview {
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
+  color: inherit; background: #98e7ca12; border: 1px solid #98e7ca55; border-radius: 50%;
+}
+.pf-preview:enabled:hover, .pf-preview[data-playing=true] { background: #98e7ca; color: #172320; }
 .pf-script small[data-status=revisar] { color: #ffbba9; font-weight: 600; }
 .pf-summary { display: grid; gap: 10px; padding-top: 13px; border-top: 1px solid var(--pf-line); font-size: 13px; color: var(--pf-muted); }
 .pf-summary [role=alert] { color: #ffbba9; }
@@ -67,11 +72,17 @@
   .pf-studio[role=dialog] { gap: 6px; border-radius: 16px; }
   .pf-voices { gap: 6px; }
   .pf-person { flex-direction: column; align-items: stretch; padding: 6px; font-size: 12px; gap: 3px; }
-  .pf-script li { grid-template-columns: 48px minmax(0,1fr) 30px; gap: 3px; padding: 6px; }
-  .pf-script li textarea, .pf-script li:not(:has(small)) textarea { grid-column: 2; grid-row: 1/3; font-size: 16px; }
+  .pf-script li { grid-template-columns: 48px minmax(0,1fr) 34px; gap: 3px; padding: 6px; }
+  .pf-script li textarea, .pf-script li:not(:has(small)) textarea {
+    grid-column: 2; grid-row: 1/3; width: 100%; font-size: 16px; line-height: 1.32;
+    field-sizing: content; max-height: 9rem; padding: 4px;
+  }
   .pf-script li select { grid-column: 1; grid-row: 2; padding: 6px; }
-  .pf-script li button { grid-column: 3; grid-row: 1/3; }
+  .pf-script li > button { grid-column: 3; grid-row: 1/3; }
   .pf-script small { grid-column: 2; justify-content: start; padding-left: 6px; }
+  .pf-script small[data-status=listo] { grid-column: 3; grid-row: 1; padding: 0; }
+  .pf-script small[data-status=listo] + button { grid-row: 2; }
+  .pf-script small[data-status=listo] span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .pf-summary { padding-top: 7px; gap: 7px; font-size: 12px; }
   .pf-progress { gap: 7px; }
   .pf-bottom .sb-el-credit, .pf-listen span { display: none; }

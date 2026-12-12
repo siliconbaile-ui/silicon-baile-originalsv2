@@ -11,7 +11,8 @@ import { estadoMemoriaParaLlamada } from '@/lib/memoria-lya.functions';
 import { estadoAgentConnectParaLlamada } from '@/lib/agent-connect.functions';
 import ActaLlamada from '@/components/silicon/agent/ActaLlamada';
 import ElevenLabsCredit from '@/components/silicon/elevenlabs/ElevenLabsCredit';
-import LyaToolsPreview, { FuentesLya } from '@/components/silicon/agent/LyaToolsPreview';
+import LyaToolsPreview, { dominioFuente, FuentesLya } from '@/components/silicon/agent/LyaToolsPreview';
+import { LYA_TOOL } from '@/lib/lya-tools';
 import { TEXTO_CONSENTIMIENTO_LLAMADA, TEXTO_PRUEBA_LYA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
 import { estadoVozPruebaLya } from '@/lib/agente.functions';
 import LyaCallComposer from '@/components/silicon/agent/LyaCallComposer';
@@ -19,6 +20,23 @@ import MarcelaPreview from '@/components/silicon/agent/MarcelaPreview';
 import LyaResearchDialog from '@/components/silicon/agent/LyaResearchDialog';
 
 const ESTADO = { idle: 'Listo para llamar', conectando: 'Conectando con Lya…', en_llamada: 'En llamada', terminada: 'Llamada terminada', error: 'Sin conexión' };
+
+function RelojLlamada({ inicio }) {
+  const [segundos, setSegundos] = useState(0);
+  useEffect(() => {
+    const tick = () => setSegundos(Math.max(0, Math.floor((Date.now() - inicio) / 1000)));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [inicio]);
+  return <span className="lya-clock" role="timer" aria-label="Tiempo de llamada">{[Math.floor(segundos / 60), segundos % 60].map(v => String(v).padStart(2, '0')).join(':')}</span>;
+}
+
+const actividad = {
+  [LYA_TOOL.web]: 'Leyendo fuentes…',
+  [LYA_TOOL.datos]: 'Consultando comunicaciones…',
+  [LYA_TOOL.numeros]: 'Calculando…',
+};
 
 export default function AgentVoiceCall() {
   const { user, isLoadingAuth } = useAuth();
@@ -93,11 +111,13 @@ function PanelVoz() {
   };
   const titulos = { ajustes: 'Configurar Lya', permiso: 'Privacidad de la llamada', fuentes: 'Fuentes de la última búsqueda', acta: 'Transcripción y acta' };
   const hayChat = call.mensajes.length > 0;
+  const avisoEnVivo = actividad[call.herramienta] || estadoVoz;
+  const fuente = call.fuentes[0];
   return <section id="llamada-lya" className="lya-flow" aria-label="Habla con Lya" data-live={activa} data-habla={call.hablando} data-chat={hayChat}>
     <div className="lya-console">
       <div className="lya-scene">
         <LyaRiver />
-        <header><span className="lya-badge"><i data-on={call.estado === 'en_llamada'} />{estadoVoz}</span><ElevenLabsCredit compact label="ElevenAgents" /></header>
+        <header><span className="lya-badge"><i data-on={call.estado === 'en_llamada'} />{estadoVoz}{call.inicio && <RelojLlamada inicio={call.inicio} />}</span><ElevenLabsCredit compact label="ElevenAgents" /></header>
         <div className="lya-greeting"><h2>Lya</h2><p>{activa ? modoLlamada : 'Tu agente de voz e investigación'}</p></div>
       </div>
       {hayChat && <div className="lya-history"><div ref={log} role="log" aria-live="polite" aria-label="Transcripción de la llamada" className="lya-transcript">
@@ -126,14 +146,14 @@ function PanelVoz() {
       <div className="lya-title"><h3>{activa ? 'En conversación' : 'Habla con Lya'}</h3>
         <p>{activa ? 'Puedes escribir, adjuntar archivos o hablar.' : 'Conecta la voz y comparte contexto por chat.'}</p>
       </div>
-      {activa && <div className="lya-live-state" role="status"><AudioLines />{call.herramienta ? 'Consultando datos…' : estadoVoz}</div>}
+      {activa && <div className="lya-live-state" role="status"><AudioLines />{avisoEnVivo}</div>}
       {user && !activa && <div className="lya-steps">
         <div className="lya-progress" aria-label="Preparación de la llamada">
           <span data-ready={!faltaElegir && !bloqueada && !verificando}>01 · Voz</span>
           <span data-ready={aceptado}>02 · Permiso</span>
           <span data-ready={!deshabilitada}>03 · Conectar</span>
         </div>
-        {admin && !sinClave && <label data-next={faltaElegir} className="lya-check">
+        {admin && !sinClave && (enPruebas || !apagada) && <label data-next={faltaElegir} className="lya-check">
           <input ref={prueba} type="checkbox" checked={usarPrueba} onChange={e => { setProbarHerramientas(e.target.checked); setUsarMemoria(false); setUsarAgentConnect(false); }}
             aria-label="Usar Lya de prueba con herramientas" aria-describedby="alcance-prueba-lya" />
           <span><b>{enPruebas && voz.data.perfil?.listo ? 'Catalina (Chile)' : 'Lya de prueba'}</b> · Herramientas
@@ -149,8 +169,12 @@ function PanelVoz() {
         </div>
       </div>}
       {call.error && !activa && <p className="lya-error" role="alert">{call.error}</p>}
-      {call.fuentes.length > 0 && <button type="button" className="lya-link" onClick={() => setPanel('fuentes')}><Globe2 />Ver fuentes ({call.fuentes.length})</button>}
-      {!activa && hayChat && <button type="button" className="lya-link" onClick={() => setPanel('acta')}><FileText />Transcripción y acta <ChevronRight /></button>}
+      {(fuente || (!activa && hayChat)) && <div className="lya-results">
+        {fuente && <button type="button" className="lya-link lya-source" onClick={() => setPanel('fuentes')}>
+          <Globe2 /><span>Fuentes ({call.fuentes.length}){activa && <small>{dominioFuente(fuente.url)} · {fuente.titulo}</small>}</span>
+        </button>}
+        {!activa && hayChat && <button type="button" className="lya-link" onClick={() => setPanel('acta')}><FileText />Transcripción y acta <ChevronRight /></button>}
+      </div>}
       <div className="lya-actions">
         {!activa && user && !verificando && <p role="status" className="lya-step" data-aviso={bloqueada || voz.isError}>{motivo}</p>}
         {isLoadingAuth ? null : !user ? <button type="button" className="sb-primary" onClick={() => navigateToLogin()}><LogIn />Inicia sesión para hablar</button>
@@ -169,7 +193,14 @@ function PanelVoz() {
         {panel === 'fuentes' && <FuentesLya fuentes={call.fuentes} />}
         {panel === 'acta' && <ActaLlamada mensajes={call.mensajes} />}
         {panel === 'ajustes' && <>
-          <div className="lya-setup-info"><AudioLines /><div><strong>{nombreVoz}</strong><p>{user ? motivo : 'Inicia sesión para conectar la voz.'}</p></div></div>
+          <div className="lya-setup-info"><AudioLines /><div><strong>{faltaElegir && !sinPerfil ? 'Catalina · Chile' : nombreVoz}</strong><p>{user ? motivo : 'Inicia sesión para conectar la voz.'}</p></div></div>
+          {enPruebas && voz.data.perfil?.listo && <div className="lya-capabilities" aria-label="Funciones de Catalina">
+            <span>Voz verificada</span>{voz.data.perfil.archivos && <span>Adjuntos</span>}
+            {voz.data.perfil.herramientas > 0 && <span>{voz.data.perfil.herramientas} herramientas</span>}
+          </div>}
+          {faltaElegir && !sinPerfil && <button type="button" className="sb-primary" onClick={() => {
+            setPanel(''); setGuiar(true); requestAnimationFrame(() => prueba.current?.focus());
+          }}>Elegir voz y revisar permisos</button>}
           {user && <button type="button" className="sb-small-btn" disabled={voz.isFetching} onClick={() => voz.refetch()}>{voz.isFetching ? 'Verificando…' : 'Volver a verificar la voz'}</button>}
           {admin && !enPruebas && !voz.isPending && <Link className="sb-btn" to="/radio-ops/elevenlabs">Configurar la voz en Radio Ops <ChevronRight /></Link>}
           {admin && <><LyaToolsPreview alPreparar={voz.refetch} /><MarcelaPreview /></>}
