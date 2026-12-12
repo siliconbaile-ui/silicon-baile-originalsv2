@@ -2,7 +2,8 @@ const BASE = 'https://api.elevenlabs.io/v1/convai/knowledge-base';
 const ALMA = 'https://es.wikipedia.org/wiki/Atacama_Large_Millimeter_Array';
 const GUIA = 'https://elevenlabs.io/docs/eleven-agents/customization/knowledge-base/manage-documents';
 const PRIVADO = /@|https?:|www\.|\b\d{7,}\b|\b\d{1,2}[.\s]\d{3}[.\s]\d{3}-[\dk]\b|\+\d{1,3}(?:[ .()-]*\d){7,}|\b9[ .-]\d{4}[ .-]\d{4}\b/i;
-export const consultaPublicaValida = tema => typeof tema === 'string' && tema.trim().length >= 3 && !PRIVADO.test(tema);
+export const consultaPublicaValida = tema => typeof tema === 'string' && tema.trim().length >= 3 && !PRIVADO.test(tema)
+  && !/(?:[a-z]+:\/\/|(?:codex|file|mailto|data):|[a-z]:[\\/]|\b(?:sk_|eyJ|conv_|agent_)[\w-]{10,}|\b[a-f\d-]{24,}\b)/i.test(tema);
 const acotar = (s, n = 650) => typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) : '';
 
 export function articuloPermitido(url) {

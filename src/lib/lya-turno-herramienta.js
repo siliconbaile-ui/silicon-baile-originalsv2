@@ -74,7 +74,11 @@ export async function responderHerramientaLya(s, evento, { vigente, ejecutar, ac
     if (vigente()) actividad(null);
   }
   if (!abierta() || !s.herramientas) return;
-  if (nombre === LYA_TOOL.web) mostrarFuentes(resultado.ok ? resultado.fuentes || [] : []);
+  if (nombre === LYA_TOOL.web) {
+    const { lecturaPodcast, ...publico } = resultado;
+    resultado = publico;
+    mostrarFuentes(resultado.ok ? resultado.fuentes || [] : [], resultado.ok ? lecturaPodcast || null : null);
+  }
   if (pendiente) s.ws.send(JSON.stringify(contextoLectura(job, resultado)));
   else if (diferida && resultado.ok) responder({ ...resultado, revision: revisionDeDistancia(resultado.fuentes || []) });
   else responder(resultado);

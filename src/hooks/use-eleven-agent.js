@@ -20,6 +20,7 @@ export function useElevenAgent() {
   const [muted, setMuted] = useState(false);
   const [hablando, setHablando] = useState(false);
   const [fuentes, setFuentes] = useState([]);
+  const [lecturaPodcast, setLecturaPodcast] = useState(null);
   const [herramienta, setHerramienta] = useState(null);
   const [archivosDisponibles, setArchivosDisponibles] = useState(false);
   const sesion = useRef(null);
@@ -35,12 +36,12 @@ export function useElevenAgent() {
 
   const responderHerramienta = (s, evento) => responderHerramientaLya(s, evento, {
     vigente: () => sesion.current === s && s.listo,
-    ejecutar, actividad: setHerramienta, mostrarFuentes: setFuentes,
+    ejecutar, actividad: setHerramienta, mostrarFuentes: (lista, lectura) => { setFuentes(lista); setLecturaPodcast(lectura); },
   });
 
   const empezar = async consentimiento => {
     if (sesion.current || !user?.id) return;
-    setEstado('conectando'); setError(''); setMensajes([]); setMuted(false); setFuentes([]);
+    setEstado('conectando'); setError(''); setMensajes([]); setMuted(false); setFuentes([]); setLecturaPodcast(null);
     const s = { usos: 0, ocupada: false, abort: new AbortController(), archivos: new WeakMap(), cargas: 0 };
     sesion.current = s;
     try {
@@ -164,12 +165,12 @@ export function useElevenAgent() {
 
   useLayoutEffect(() => {
     // No mostrar al siguiente usuario la transcripción ni las fuentes de la cuenta anterior.
-    setMensajes([]); setFuentes([]); setError(''); setEstado('idle'); setMuted(false);
+    setMensajes([]); setFuentes([]); setLecturaPodcast(null); setError(''); setEstado('idle'); setMuted(false);
     const salir = () => terminar();
     window.addEventListener('pagehide', salir);
     return () => { window.removeEventListener('pagehide', salir); terminar(); };
   }, [user?.id]);
 
-  return { estado, inicio, error, mensajes, muted, hablando, fuentes, herramienta, archivosDisponibles,
+  return { estado, inicio, error, mensajes, muted, hablando, fuentes, lecturaPodcast, herramienta, archivosDisponibles,
     empezar, colgar: () => terminar(), alternarMicro, enviar, avisarActividad, valorar };
 }
