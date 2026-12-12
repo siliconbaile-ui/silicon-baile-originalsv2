@@ -11,6 +11,14 @@ AGT-03, QA-40, QA-42 y CMD-03.
 
 ## Separación por entorno
 
+### QA-40 · Comprobación de la entrega automática
+
+En una rama nueva se registra una solicitud única con un tema público y el destino de la rama. Se observa el historial privado sin solicitar conciliación. Para acreditar la recepción, el diagnóstico del titular administrador debe asociar un evento firmado con la ejecución registrada. La finalización automática exige además un informe con fuentes y `finalizadaPor = webhook`. Un resultado recuperado mediante consulta conserva su origen aunque luego llegue un aviso. Una petición sin firma se rechaza antes de acceder al registro y el informe por sí solo no crea memoria personal.
+
+El diagnóstico del entorno de prueba distingue entrada, validación y conciliación mediante estados de texto fijos. Excluye cuerpos, cabeceras, identificadores, consultas y respuestas de los proveedores.
+
+### Configuración
+
 La prueba usa solo Datos de prueba en la rama. Las cuentas de Base44 se comparten, por lo que las memorias de QA usan un identificador separado en Neo4j. Los registros de investigaciones se filtran por titular y entorno. La integración utiliza `PARALLEL_API_KEY` o el alias existente `ARALLEL_API_KEY`. Con `PARALLEL_WEBHOOK_SECRET`, el servidor suscribe la ruta HTTPS `/api/lya/parallel-webhook` del host de vista previa validado. `PARALLEL_TASK_WEBHOOK_URL` permite indicar explícitamente ese destino si el host recibido por SSR es interno. Solo se acepta un host de rama de esta app.
 
 En el servidor, `NEO4J_RESEARCH_USERNAME` y `NEO4J_RESEARCH_PASSWORD` corresponden exclusivamente al lector editorial. En QA se puede verificar la consulta fija con la credencial ya configurada y modo de lectura explícito. La escritura de un recuerdo solicitado por el titular usa el flujo de memoria privada.
