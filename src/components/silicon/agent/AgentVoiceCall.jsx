@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { AudioLines, Loader2, LogIn, PhoneCall, PhoneOff, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { AudioLines, LockKeyhole, ChevronRight, FileText, Settings2, SlidersHorizontal, Globe2, Loader2, LogIn, PhoneCall, PhoneOff, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Link } from '@tanstack/react-router';
+import LyaRiver from './LyaRiver';
 import { useAgentCall } from '@/lib/agent-call';
 import { estadoMemoriaParaLlamada } from '@/lib/memoria-lya.functions';
 import { estadoAgentConnectParaLlamada } from '@/lib/agent-connect.functions';
@@ -39,72 +42,65 @@ function PanelVoz() {
   const admin = user?.role === 'admin';
   const voz = useQuery({
     queryKey: ['lya-voz-prueba', user?.id], queryFn: () => leerVoz(),
-    enabled: admin && !activa, retry: false, staleTime: 30_000,
+    enabled: !!user && !activa, retry: false, staleTime: 30_000,
   });
+  const [panel, setPanel] = useState('');
+  const [guiar, setGuiar] = useState(false);
+  const [modoLlamada, setModoLlamada] = useState('');
+  const permiso = useRef(null);
+  const prueba = useRef(null);
+  const boton = useRef(null);
   const enPruebas = admin && voz.data?.enPruebas;
-  const sinClave = enPruebas && !voz.data.configurada;
-  const soloPrueba = enPruebas && !voz.data.vozHabitual;
+  const sinClave = admin && voz.data?.configurada === false;
+  const apagada = voz.data?.vozHabitual === false;
+  const sinPerfil = enPruebas && voz.data.perfil?.listo === false;
   const usarPrueba = admin && probarHerramientas;
-  const faltaElegir = soloPrueba && !usarPrueba;
-  const prepararContexto = !!user && aceptado && !activa && !usarPrueba && !soloPrueba && !sinClave;
-  const estadoVoz = !activa && sinClave ? 'Voz sin configurar'
-    : !activa && faltaElegir ? 'Voz habitual apagada'
-    : !activa && usarPrueba && call.estado !== 'error' ? 'Lya de prueba'
-    : call.estado === 'en_llamada' && call.hablando ? 'Lya está hablando' : ESTADO[call.estado];
+  const faltaElegir = admin && enPruebas && apagada && !usarPrueba;
+  const bloqueada = sinClave || (usarPrueba ? sinPerfil || !enPruebas && apagada : apagada && !faltaElegir);
+  const verificando = user && !activa && voz.isPending;
+  const prepararContexto = !!user && aceptado && !activa && !usarPrueba && !apagada && !sinClave;
+  const estadoVoz = activa ? call.hablando ? 'Lya está hablando' : call.muted ? 'Micrófono silenciado' : ESTADO[call.estado]
+    : !user ? 'Acceso con cuenta' : verificando ? 'Verificando voz…' : voz.isError ? 'Revisar conexión' : sinClave ? 'Voz sin configurar'
+    : faltaElegir ? 'Voz habitual apagada' : bloqueada ? 'Voz no disponible' : usarPrueba ? 'Lya de prueba'
+    : call.estado === 'terminada' ? 'Llamada finalizada' : 'Voz disponible';
   const memoria = useQuery({ queryKey: ['memoria-lya-call', user?.id], queryFn: () => leerMemoria(), enabled: prepararContexto, staleTime: 0 });
   const agentConnect = useQuery({ queryKey: ['agent-connect-lya', user?.id], queryFn: () => leerAgentConnect(), enabled: prepararContexto, staleTime: 0 });
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [call.mensajes.length]);
-  return <section id="llamada-lya" className="sb-surface sb-room-voice" aria-labelledby="orbital-voz">
-    <header className="sb-room-voice-header">
-      <div className="sb-room-voice-symbol"><AudioLines aria-hidden="true" /></div>
-      <div><p className="sb-room-kicker">Llamada privada</p><h2 id="orbital-voz">Habla con Lya</h2></div>
-    </header>
-    {!activa && <p className="sb-note">Conversa con la agente de IA de SiliconBaile sobre conexiones, alianzas o campañas. Hasta 60 minutos por llamada.</p>}
-    <div className="sb-room-voice-status">
-      <ElevenLabsCredit compact label="ElevenAgents" />
-      <span role="status"><i className={`sb-led ${call.estado === 'en_llamada' ? 'is-on' : ''}`} aria-hidden="true" />{estadoVoz}</span>
-    </div>
-    {!activa && <details className="sb-room-voice-notice">
-      <summary>Aviso de consentimiento de voz</summary>
-      <p id="consentimiento-voz" className="sb-note">{TEXTO_CONSENTIMIENTO_LLAMADA}</p>
-    </details>}
-    {admin && !activa && (sinClave
-      ? <p className="sb-note">Configura la conexión con ElevenLabs para habilitar la voz.</p>
-      : <div className="grid gap-1">
-        <label className="sb-room-accept">
-          <input type="checkbox" checked={usarPrueba} onChange={e => setProbarHerramientas(e.target.checked)}
-            aria-describedby="alcance-prueba-lya" />
-          <span>Usar Lya de prueba con herramientas{enPruebas && voz.data.perfil?.listo ? ' · Catalina (Chile)' : ''}</span>
-        </label>
-        <p className="sb-note" id="alcance-prueba-lya">{usarPrueba ? TEXTO_PRUEBA_LYA
-          : faltaElegir ? 'Selecciona esta opción para llamar con Datos de prueba.' : 'Incluye búsqueda web, comunicaciones y cálculos.'}</p>
-      </div>)}
-    {user && !activa && <label className="sb-room-accept" htmlFor="acepto-consentimiento-voz">
-      <input id="acepto-consentimiento-voz" type="checkbox" checked={aceptado} onChange={e => setAceptado(e.target.checked)} aria-describedby="consentimiento-voz" />
-      <span>Acepto transmitir mi voz a ElevenLabs para esta llamada privada.</span>
-    </label>}
-    {prepararContexto && (memoria.isPending || agentConnect.isPending) && <p className="sb-note" role="status">Consultando las opciones de contexto para esta llamada…</p>}
-    {prepararContexto && memoria.data?.permitida && memoria.data?.grafoDisponible && memoria.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-memoria-voz">
-      <input id="incluir-memoria-voz" type="checkbox" checked={usarMemoria} onChange={e => setUsarMemoria(e.target.checked)} />
-      <span>Incluir hasta los seis recuerdos personales más recientes ({memoria.data.cantidad} guardados) en esta llamada privada.</span>
-    </label>}
-    {prepararContexto && (memoria.isError || (memoria.data?.permitida && memoria.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La memoria personal no está disponible para esta llamada.</p>}
-    {prepararContexto && agentConnect.data?.elegible && agentConnect.data?.grafoDisponible && agentConnect.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-agent-connect-voz">
-      <input id="incluir-agent-connect-voz" type="checkbox" checked={usarAgentConnect} onChange={e => setUsarAgentConnect(e.target.checked)} />
-      <span>Incluir hasta seis mensajes de Agent Connect consentidos por sus autores ({agentConnect.data.cantidad} disponibles) en esta llamada privada.</span>
-    </label>}
-    {prepararContexto && (agentConnect.isError || (agentConnect.data?.elegible && agentConnect.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La conversación compartida no está disponible para esta llamada.</p>}
-    {admin && !activa && <>
-      <LyaToolsPreview />
-      {voz.data?.enPruebas === false && <MarcelaPreview />}
-    </>}
-    {call.herramienta && <p className="sb-note" role="status">Lya está consultando una herramienta…</p>}
-    {call.fuentes.length > 0 && <details className="sb-room-voice-notice">
-      <summary>Fuentes de la última búsqueda</summary>
-      <FuentesLya fuentes={call.fuentes} />
-    </details>}
-    {call.mensajes.length > 0 && <div ref={log} role="log" aria-live="polite" aria-label="Transcripción de la llamada" className="grid max-h-64 gap-2 overflow-auto text-sm">
-      {call.mensajes.map((m, i) => <div key={i} className="min-w-0">
+  const nombreVoz = usarPrueba && enPruebas && voz.data.perfil?.listo ? 'Catalina · Chile' : usarPrueba ? 'Voz de prueba' : 'Voz habitual';
+  const motivo = voz.isError ? 'No pudimos verificar la voz. Vuelve a consultar la conexión.'
+    : sinClave ? 'Conecta ElevenLabs en los ajustes de la aplicación.'
+    : bloqueada ? admin ? usarPrueba && enPruebas ? 'Prepara la voz en Ajustes y vuelve a verificarla.' : 'Activa una voz en Radio Ops para poder llamar.' : 'La voz está en pausa. Puedes investigar con Lya por escrito.'
+    : faltaElegir ? 'Elige la voz de prueba para continuar.'
+    : !aceptado ? 'Autoriza el uso de tu voz para continuar.' : 'Todo listo para conversar.';
+  const deshabilitada = !aceptado || verificando || voz.isError || bloqueada || faltaElegir;
+  const activar = () => {
+    if (!user) return navigateToLogin();
+    if (activa || verificando) return;
+    if (bloqueada || voz.isError) return setPanel('ajustes');
+    if (!deshabilitada) return boton.current?.click();
+    setGuiar(true);
+    (faltaElegir ? prueba : permiso).current?.focus();
+  };
+  const iniciar = () => {
+    if (deshabilitada) return;
+    setModoLlamada(nombreVoz);
+    empezar({ aceptado: true, version: VERSION_CONSENTIMIENTO_LLAMADA,
+      usar_memoria: prepararContexto && usarMemoria && memoria.data?.grafoDisponible === true,
+      usar_agent_connect: prepararContexto && usarAgentConnect && agentConnect.data?.grafoDisponible === true,
+      probar_herramientas: usarPrueba });
+    setAceptado(false); setUsarMemoria(false); setUsarAgentConnect(false); setProbarHerramientas(false); setVoto(null); setGuiar(false);
+  };
+  const titulos = { ajustes: 'Configurar Lya', permiso: 'Privacidad de la llamada', fuentes: 'Fuentes de la última búsqueda', acta: 'Transcripción y acta' };
+  const hayChat = call.mensajes.length > 0;
+  return <section id="llamada-lya" className="lya-flow" aria-label="Habla con Lya" data-live={activa} data-habla={call.hablando} data-chat={hayChat}>
+    <div className="lya-console">
+      <div className="lya-scene">
+        <LyaRiver />
+        <header><span className="lya-badge"><i data-on={call.estado === 'en_llamada'} />{estadoVoz}</span><ElevenLabsCredit compact label="ElevenAgents" /></header>
+        <div className="lya-greeting"><h2>Lya</h2><p>{activa ? modoLlamada : 'Tu agente de voz e investigación'}</p></div>
+      </div>
+      {hayChat && <div className="lya-history">    {call.mensajes.length > 0 && <div ref={log} role="log" aria-live="polite" aria-label="Transcripción de la llamada" className="lya-transcript">
+      {call.mensajes.map((m, i) => <div key={i} data-autor={m.quien}>
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><strong className={m.quien === 'agente' ? 'text-primary' : 'text-mint'}>{m.quien === 'agente' ? 'Lya' : m.escrito ? 'Tú · chat' : 'Tú'}:</strong> {m.texto}</p>
         {m.archivos?.length > 0 && <small className="sb-note [overflow-wrap:anywhere]">{m.archivos.join(' · ')}</small>}
       </div>)}
@@ -118,24 +114,78 @@ function PanelVoz() {
         ))}
       </div>
     )}
-    {call.estado === 'en_llamada' && <LyaCallComposer call={call} />}
-    {!activa && call.mensajes.length > 0 && <ActaLlamada mensajes={call.mensajes} />}
-    {call.error && <p className="text-sm text-destructive" role="alert">{call.error}</p>}
-    <div className="sb-room-voice-actions">
-      {isLoadingAuth ? null : !user ? <button type="button" className="sb-primary" onClick={() => navigateToLogin()}><LogIn />Inicia sesión para hablar</button>
-        : activa ? <button type="button" className="sb-btn" onClick={call.colgar}>{call.estado === 'conectando' ? <Loader2 className="animate-spin" /> : <PhoneOff />}Colgar</button>
-        : <button type="button" className="sb-primary" disabled={!aceptado || sinClave || faltaElegir || (admin && voz.isPending)} onClick={() => {
-          empezar({ aceptado: true, version: VERSION_CONSENTIMIENTO_LLAMADA,
-            usar_memoria: prepararContexto && usarMemoria && memoria.data?.grafoDisponible === true,
-            usar_agent_connect: prepararContexto && usarAgentConnect && agentConnect.data?.grafoDisponible === true,
-            probar_herramientas: usarPrueba });
-          setAceptado(false);
-          setUsarMemoria(false);
-          setUsarAgentConnect(false);
-          setProbarHerramientas(false);
-          setVoto(null);
-        }}><PhoneCall />{usarPrueba || soloPrueba ? 'Llamar a Lya de prueba' : call.estado === 'terminada' ? 'Llamar de nuevo' : 'Llamar a Lya'}</button>}
-      {!isLoadingAuth && user && <LyaResearchDialog key={user.id} usuarioId={user.id} />}
+
+      </div>}
+      <LyaCallComposer call={call} alActivar={activar} alConfigurar={() => setPanel('ajustes')} />
     </div>
+    <aside className="lya-connect" aria-label="Control de la llamada" data-guide={guiar}>
+      <header><span className="lya-badge"><LockKeyhole />Privada · 60 min máx.</span>
+        {!activa && <button type="button" className="lya-link" onClick={() => setPanel('ajustes')}><Settings2 />Configurar</button>}
+      </header>
+      <div className="lya-title"><h3>{activa ? 'En conversación' : 'Habla con Lya'}</h3>
+        <p>{activa ? 'Puedes escribir, adjuntar archivos o hablar.' : 'Conecta la voz y comparte contexto por chat.'}</p>
+      </div>
+      {activa && <div className="lya-live-state" role="status"><AudioLines />{call.herramienta ? 'Consultando datos…' : estadoVoz}</div>}
+      {user && !activa && <div className="lya-steps">
+        {admin && !sinClave && <label data-next={faltaElegir} className="lya-check">
+          <input ref={prueba} type="checkbox" checked={usarPrueba} onChange={e => { setProbarHerramientas(e.target.checked); setUsarMemoria(false); setUsarAgentConnect(false); }}
+            aria-label="Usar Lya de prueba con herramientas" aria-describedby="alcance-prueba-lya" />
+          <span><b>{enPruebas && voz.data.perfil?.listo ? 'Catalina (Chile)' : 'Lya de prueba'}</b> · Herramientas
+            <small id="alcance-prueba-lya">{usarPrueba ? TEXTO_PRUEBA_LYA : 'Búsqueda web, comunicaciones y cálculos'}</small></span>
+        </label>}
+        <label className="lya-check" data-next={!faltaElegir && !aceptado}>
+          <input ref={permiso} type="checkbox" checked={aceptado} onChange={e => { setAceptado(e.target.checked); setUsarMemoria(false); setUsarAgentConnect(false); }} />
+          <span>Acepto transmitir mi voz a ElevenLabs para esta llamada privada.</span>
+        </label>
+        <div className="lya-options">
+          <button className="lya-link" type="button" onClick={() => setPanel('permiso')}><LockKeyhole />Privacidad</button>
+          <button className="lya-link" type="button" onClick={() => setPanel('ajustes')}><SlidersHorizontal />{usarPrueba ? 'Herramientas' : 'Memoria y contexto'}</button>
+        </div>
+      </div>}
+      {call.error && !activa && <p className="lya-error" role="alert">{call.error}</p>}
+      {call.fuentes.length > 0 && <button type="button" className="lya-link" onClick={() => setPanel('fuentes')}><Globe2 />Ver fuentes ({call.fuentes.length})</button>}
+      {!activa && hayChat && <button type="button" className="lya-link" onClick={() => setPanel('acta')}><FileText />Transcripción y acta <ChevronRight /></button>}
+      <div className="lya-actions">
+        {!activa && user && !verificando && <p role="status" className="lya-step">{motivo}</p>}
+        {isLoadingAuth ? null : !user ? <button type="button" className="sb-primary" onClick={() => navigateToLogin()}><LogIn />Inicia sesión para hablar</button>
+          : activa ? <button type="button" className="sb-btn lya-stop" onClick={call.colgar}><PhoneOff />Colgar</button>
+          : <button ref={boton} type="button" className="sb-primary" disabled={deshabilitada} onClick={iniciar}>
+            {verificando ? <Loader2 className="animate-spin" /> : <PhoneCall />}{usarPrueba || faltaElegir ? 'Llamar a Lya de prueba' : call.estado === 'terminada' ? 'Llamar de nuevo' : 'Llamar a Lya'}
+          </button>}
+        {user && !activa && <LyaResearchDialog key={user.id} usuarioId={user.id} />}
+      </div>
+    </aside>
+    <Dialog open={!!panel} onOpenChange={v => { if (!v) setPanel(''); }}>
+      <DialogContent className="sb-dialog lya-settings">
+        <DialogHeader><DialogTitle>{titulos[panel]}</DialogTitle>
+          <DialogDescription>{panel === 'ajustes' ? 'Estos ajustes se aplican a tu próxima llamada.' : 'Solo para tu conversación privada con Lya.'}</DialogDescription></DialogHeader>
+        {panel === 'permiso' && <p className="sb-note">{TEXTO_CONSENTIMIENTO_LLAMADA}</p>}
+        {panel === 'fuentes' && <FuentesLya fuentes={call.fuentes} />}
+        {panel === 'acta' && <ActaLlamada mensajes={call.mensajes} />}
+        {panel === 'ajustes' && <>
+          <div className="lya-setup-info"><AudioLines /><div><strong>{nombreVoz}</strong><p>{user ? motivo : 'Inicia sesión para conectar la voz.'}</p></div></div>
+          {user && <button type="button" className="sb-small-btn" disabled={voz.isFetching} onClick={() => voz.refetch()}>{voz.isFetching ? 'Verificando…' : 'Volver a verificar la voz'}</button>}
+          {admin && !enPruebas && !voz.isPending && <Link className="sb-btn" to="/radio-ops/elevenlabs">Configurar la voz en Radio Ops <ChevronRight /></Link>}
+          {admin && <><LyaToolsPreview alPreparar={voz.refetch} /><MarcelaPreview /></>}
+          <h3>Memoria y contexto</h3>
+          {!prepararContexto && <p className="sb-note">{usarPrueba || faltaElegir ? 'La voz de prueba no recibe recuerdos ni mensajes privados de la mesa.' : 'Al aceptar la transmisión de voz podrás elegir si quieres incluir recuerdos y mensajes autorizados.'}</p>}
+              {prepararContexto && (memoria.isPending || agentConnect.isPending) && <p className="sb-note" role="status">Consultando las opciones de contexto para esta llamada…</p>}
+    {prepararContexto && memoria.data?.permitida && memoria.data?.grafoDisponible && memoria.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-memoria-voz">
+      <input id="incluir-memoria-voz" type="checkbox" checked={usarMemoria} onChange={e => setUsarMemoria(e.target.checked)} />
+      <span>Incluir hasta los seis recuerdos personales más recientes ({memoria.data.cantidad} guardados) en esta llamada privada.</span>
+    </label>}
+    {prepararContexto && (memoria.isError || (memoria.data?.permitida && memoria.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La memoria personal no está disponible para esta llamada.</p>}
+    {prepararContexto && agentConnect.data?.elegible && agentConnect.data?.grafoDisponible && agentConnect.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-agent-connect-voz">
+      <input id="incluir-agent-connect-voz" type="checkbox" checked={usarAgentConnect} onChange={e => setUsarAgentConnect(e.target.checked)} />
+      <span>Incluir hasta seis mensajes de Agent Connect consentidos por sus autores ({agentConnect.data.cantidad} disponibles) en esta llamada privada.</span>
+    </label>}
+    {prepararContexto && (agentConnect.isError || (agentConnect.data?.elegible && agentConnect.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La conversación compartida no está disponible para esta llamada.</p>}
+
+          {prepararContexto && memoria.isSuccess && agentConnect.isSuccess && !memoria.data?.cantidad && !agentConnect.data?.cantidad && <p className="sb-note">No hay recuerdos ni mensajes disponibles para compartir.</p>}
+          <p className="sb-note">{TEXTO_CONSENTIMIENTO_LLAMADA}</p>
+          <button type="button" className="sb-primary" onClick={() => setPanel('')}>Volver a Lya</button>
+        </>}
+      </DialogContent>
+    </Dialog>
   </section>;
 }

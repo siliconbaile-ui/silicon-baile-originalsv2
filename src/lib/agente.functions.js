@@ -22,12 +22,13 @@ const alcanceAdjuntos = request => esRamaConDatosDePrueba(request) ? 'datos-prue
 
 export const estadoVozPruebaLya = createServerFn({ method: 'GET' }).middleware([requireUser])
   .handler(async ({ context }) => {
-    assertAdmin(context);
-    if (!esRamaConDatosDePrueba(getRequest())) return { enPruebas: false };
     const habitual = await config(context.getBase44().asServiceRole);
+    const vozHabitual = Boolean(habitual?.activo && habitual.agent_id && claveElevenLabs());
+    if (context.user.role !== 'admin') return { enPruebas: false, vozHabitual };
+    if (!esRamaConDatosDePrueba(getRequest())) return { enPruebas: false, vozHabitual, configurada: Boolean(claveElevenLabs()) };
     return {
       enPruebas: true,
-      vozHabitual: Boolean(habitual?.activo && habitual.agent_id),
+      vozHabitual,
       configurada: Boolean(claveElevenLabs()),
       perfil: claveElevenLabs() ? await comprobarEnsayoLya().then(r => r.perfil).catch(() => ({ listo: false })) : null,
     };

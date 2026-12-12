@@ -17,11 +17,11 @@ export function FuentesLya({ fuentes }) {
   ))}</ul>;
 }
 
-export default function LyaToolsPreview() {
+export default function LyaToolsPreview({ alPreparar }) {
   const preparar = useServerFn(prepararPruebaLya);
   const ejecutar = useServerFn(ejecutarHerramientaLya);
   const [consulta, setConsulta] = useState('');
-  const prep = useMutation({ mutationFn: () => preparar() });
+  const prep = useMutation({ mutationFn: () => preparar(), onSuccess: r => { if (r.ok) alPreparar?.(); } });
   const prueba = useMutation({ mutationFn: data => ejecutar({ data }) });
   const r = prueba.data;
 
