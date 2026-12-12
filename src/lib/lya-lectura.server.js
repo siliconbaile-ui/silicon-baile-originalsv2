@@ -44,34 +44,45 @@ async function pasaje(response, consulta) {
   return frases.sort((a, b) => puntaje(b) - puntaje(a))[0] || acotar(texto, 600);
 }
 
+async function recuperarCopia(llamar, nombre, url) {
+  const consulta = await llamar('?show_only_owned_documents=true&search=' + encodeURIComponent(nombre), 'GET', 2500);
+  if (!consulta.ok) return null;
+  const { documents = [] } = await consulta.json();
+  const propias = documents.filter(d => d.name === nombre && d.url === url && d.type === 'url'
+    && d.access_info?.is_creator === true && d.dependent_agents?.length === 0
+    && typeof d.id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(d.id));
+  return propias.length === 1 ? '/' + propias[0].id : null;
+}
+
 // Solo una importación de referencia. Nunca asociar el documento a un agente o a una carpeta compartida.
 export async function leerPaginaEleven({ url, consulta, clave, fetcher = fetch }) {
   if (!clave || (url !== GUIA && !articuloPermitido(url))) return { estado: 'sin_lectura' };
   const nombre = 'SiliconBaile QA ' + crypto.randomUUID();
   const llamar = (ruta, method, ms, body) => fetcher(BASE + ruta, {
-    method, redirect: 'error', signal: AbortSignal.timeout(ms),
+    method, redirect: 'manual', signal: AbortSignal.timeout(ms),
     headers: { 'xi-api-key': clave, ...(body && { 'content-type': 'application/json' }) },
     ...(body && { body: JSON.stringify(body) }),
   });
   let ruta;
   const resultado = { estado: 'sin_lectura' };
   try {
-    const alta = await llamar('/url', 'POST', 4800, { url, name: nombre, enable_auto_sync: false });
+    const alta = await llamar('/url', 'POST', 17000, { url, name: nombre, enable_auto_sync: false });
     if (!alta.ok) return { estado: 'http_' + alta.status };
     const doc = await alta.json();
-    if (doc?.name !== nombre || !/^[a-zA-Z0-9_-]{1,128}$/.test(doc?.id || '')) {
+    if (doc?.name !== nombre || typeof doc.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(doc.id)) {
       return { estado: 'registro_sin_confirmar', revisarLimpieza: true };
     }
     ruta = '/' + doc.id;
     const texto = await pasaje(await llamar(ruta + '/content', 'GET', 2300), consulta);
     if (texto) Object.assign(resultado, { estado: 'leida', extracto: texto });
-  } catch {
-    resultado.estado = 'lectura_interrumpida';
+  } catch (error) {
+    resultado.estado = ['TimeoutError', 'AbortError'].includes(error?.name) ? 'tiempo_agotado' : 'lectura_interrumpida';
+    if (!ruta) ruta = await recuperarCopia(llamar, nombre, url).catch(() => null);
     if (!ruta) resultado.revisarLimpieza = true;
   } finally {
     if (ruta) {
       try {
-        const baja = await llamar(ruta, 'DELETE', 1500);
+        const baja = await llamar(ruta, 'DELETE', 2100);
         if (!baja.ok && baja.status !== 404) resultado.revisarLimpieza = true;
       } catch { resultado.revisarLimpieza = true; }
     }
@@ -79,7 +90,23 @@ export async function leerPaginaEleven({ url, consulta, clave, fetcher = fetch }
   return resultado;
 }
 
-export async function buscarFuentesLya(consulta, { clave, noticias, referencias, fetcher = fetch }) {
+async function lecturaConPlazo(opciones, diferir, plazo) {
+  const pendiente = leerPaginaEleven(opciones);
+  if (!diferir) return pendiente;
+  let timer;
+  const limite = new Promise(resolve => {
+    timer = setTimeout(() => resolve({ estado: 'lectura_demorada' }), plazo);
+  });
+  const resultado = await Promise.race([pendiente, limite]).finally(() => clearTimeout(timer));
+  if (resultado.estado === 'lectura_demorada') {
+    diferir(pendiente.then(fin => {
+      if (fin.revisarLimpieza) console.warn('Lya QA · revisión de copia pública pendiente');
+    }));
+  }
+  return resultado;
+}
+
+export async function buscarFuentesLya(consulta, { clave, noticias, referencias, fetcher = fetch, diferir, plazo = 6000 }) {
   if (!consultaPublicaValida(consulta)) return { ok: false, mensaje: 'Escribe un tema público sin enlaces, correos ni identificadores personales.' };
   const sugerida = sugerencia(consulta);
   const [wiki, rss] = await Promise.allSettled([referencias(consulta), noticias(consulta)]);
@@ -87,7 +114,7 @@ export async function buscarFuentesLya(consulta, { clave, noticias, referencias,
   const fuentes = [...articulos, ...(rss.value || [])];
   if (sugerida && !fuentes.some(f => f.url === sugerida.url)) fuentes.unshift(sugerida);
   const pagina = sugerida || articulos[0];
-  const lectura = pagina ? await leerPaginaEleven({ url: pagina.url, consulta, clave, fetcher }) : { estado: 'sin_pagina' };
+  const lectura = pagina ? await lecturaConPlazo({ url: pagina.url, consulta, clave, fetcher }, diferir, plazo) : { estado: 'sin_pagina' };
   if (lectura.extracto) {
     const fuente = fuentes.find(f => f.url === pagina.url);
     Object.assign(fuente, { tipo: 'documento', extracto: lectura.extracto, lector: 'ElevenLabs' });
