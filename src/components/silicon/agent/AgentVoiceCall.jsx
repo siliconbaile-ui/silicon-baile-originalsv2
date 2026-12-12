@@ -18,6 +18,11 @@ import LyaResearchDialog from '@/components/silicon/agent/LyaResearchDialog';
 const ESTADO = { idle: 'Listo para llamar', conectando: 'Conectando con Lya…', en_llamada: 'En llamada', terminada: 'Llamada terminada', error: 'Sin conexión' };
 
 export default function AgentVoiceCall() {
+  const { user } = useAuth();
+  return <PanelVoz key={user?.id ?? 'visitante'} />;
+}
+
+function PanelVoz() {
   const { user, isLoadingAuth, navigateToLogin } = useAuth();
   const call = useAgentCall();
   const leerMemoria = useServerFn(estadoMemoriaParaLlamada);
@@ -91,7 +96,7 @@ export default function AgentVoiceCall() {
     {prepararContexto && (agentConnect.isError || (agentConnect.data?.elegible && agentConnect.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La conversación compartida no está disponible para esta llamada.</p>}
     {admin && !activa && <>
       <LyaToolsPreview />
-      {!enPruebas && <MarcelaPreview />}
+      {voz.data?.enPruebas === false && <MarcelaPreview />}
     </>}
     {call.herramienta && <p className="sb-note" role="status">Lya está consultando una herramienta…</p>}
     {call.fuentes.length > 0 && <details className="sb-room-voice-notice">

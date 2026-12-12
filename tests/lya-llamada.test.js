@@ -1,3 +1,6 @@
+import { compararPerfilQA, NOMBRE_ENSAYO, VOZ_ENSAYO } from '../src/lib/lya-perfil-qa.js';
+import { responderHerramientaLya } from '../src/lib/lya-turno-herramienta.js';
+import { LYA_TOOL } from '../src/lib/lya-tools.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { caracteresLya, formatoAdjuntoLya, MAX_LYA_CARACTERES, turnoLya } from '../src/lib/lya-chat.js';
@@ -49,4 +52,142 @@ test('un permiso de adjuntos solo autoriza su conversación, titular y entorno h
   assert.equal(await verificarPermisoAdjuntoLya({ ...args, permiso, alcance: 'app' }), null);
   assert.equal(await verificarPermisoAdjuntoLya({ ...args, permiso: permiso.replace(id, 'conv_fixture_23') }), null);
   assert.equal(await verificarPermisoAdjuntoLya({ ...args, permiso, ahora: args.ahora + 4_500_000 }), null);
+});
+
+test('V1/V2 · el perfil de Catalina requiere la voz exacta, agente privado, archivos y modelos de referencia', () => {
+  const voz = { voice_id: VOZ_ENSAYO, name: 'Catalina' };
+  const agente = {
+    name: NOMBRE_ENSAYO, platform_settings: { auth: { enable_auth: true } },
+    conversation_config: {
+      tts: { voice_id: VOZ_ENSAYO, model_id: 'eleven_flash_v2_5' },
+      agent: { prompt: { llm: 'gemini-2.5-flash', tool_ids: ['a', 'b', 'c'] } },
+      conversation: { file_input: { enabled: true } },
+    },
+  };
+  assert.equal(compararPerfilQA(voz, agente).listo, true);
+  assert.equal(compararPerfilQA(voz, null).listo, false);
+  assert.equal(compararPerfilQA(null, agente).listo, false);
+  for (const cambiar of [
+    a => { a.name = 'principal'; },
+    a => { a.platform_settings.auth.enable_auth = false; },
+    a => { a.platform_settings.overrides = { conversation_config_override: { tts: { voice_id: true } } }; },
+    a => { a.conversation_config.tts.voice_id = 'anterior'; },
+    a => { a.conversation_config.agent.prompt.llm = 'experimental'; },
+    a => { a.conversation_config.conversation.file_input.enabled = false; },
+    a => { a.conversation_config.agent.prompt.tool_ids.pop(); },
+  ]) {
+    const otro = structuredClone(agente);
+    cambiar(otro);
+    assert.equal(compararPerfilQA(voz, otro).listo, false);
+  }
+});
+
+function prepararLectura(t) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tramas = [], consultas = [], fuentes = [];
+  const lectura = Promise.withResolvers();
+  const llamada = {
+    abort: new AbortController(), herramientas: true, lecturaDiferida: true, usos: 0,
+    ws: { readyState: 1, send: raw => tramas.push(JSON.parse(raw)) },
+  };
+  const actual = { sesion: llamada };
+  const ejecutar = (id = 'prueba', nombre = LYA_TOOL.web) => responderHerramientaLya(llamada, {
+    tool_call_id: id, tool_name: nombre, parameters: { consulta: 'Observatorio ALMA' },
+  }, {
+    vigente: () => actual.sesion === llamada,
+    ejecutar: ({ data }) => { consultas.push(data); return lectura.promise; },
+    mostrarFuentes: datos => fuentes.push(datos), actividad: () => {},
+  });
+  return { llamada, actual, consultas, tramas, fuentes, ejecutar, lectura };
+}
+
+const publicacion = { ok: true, consultado_en: '2026-12-11', fuentes: [
+  { titulo: 'ALMA', tipo: 'documento', fuente: 'Ejemplo', url: 'https://example.org/alma', extracto: 'Prueba de 16 km.' },
+] };
+
+test('B3 · 12 segundos, un acuse y un único contexto, incluso con el mismo evento antes y después', async t => {
+  const { ejecutar, consultas, tramas, fuentes, lectura } = prepararLectura(t);
+  const respuesta = ejecutar();
+  await ejecutar();
+  t.mock.timers.tick(899);
+  assert.equal(tramas.length, 0);
+  t.mock.timers.tick(1);
+  assert.equal(JSON.parse(tramas[0].result).status, 'in_progress');
+  assert.equal(tramas[0].tool_call_id, 'prueba');
+  t.mock.timers.tick(11_100);
+  lectura.resolve(publicacion);
+  await respuesta;
+  await ejecutar();
+  assert.equal(consultas.length, 1);
+  assert.equal(consultas[0].lecturaDiferida, true);
+  assert.deepEqual(tramas.map(m => m.type), ['client_tool_result', 'contextual_update']);
+  assert.ok(tramas[1].text.includes(JSON.parse(tramas[0].result).job_id));
+  assert.match(tramas[1].text, /16 km/);
+  assert.match(tramas[1].text, /example.org/);
+  assert.match(tramas[1].text, /unidades y períodos/);
+  assert.equal(fuentes.length, 1);
+});
+
+test('B3 · respuesta rápida sin actualización adicional ni reejecución', async t => {
+  const { ejecutar, consultas, tramas, lectura } = prepararLectura(t);
+  const fin = ejecutar();
+  lectura.resolve(publicacion);
+  await fin;
+  await ejecutar();
+  t.mock.timers.tick(15000);
+  assert.equal(consultas.length, 1);
+  assert.deepEqual(tramas.map(m => m.type), ['client_tool_result']);
+  assert.deepEqual(JSON.parse(tramas[0].result), { ...publicacion, revision: null });
+});
+
+for (const corte of ['colgar', 'cambiar de cuenta', 'cerrar socket', 'retirar permiso']) {
+  test('B3 · descartar la evidencia al ' + corte, async t => {
+    const { llamada, actual, ejecutar, tramas, fuentes, lectura } = prepararLectura(t);
+    const fin = ejecutar();
+    t.mock.timers.tick(8000);
+    if (corte === 'colgar') llamada.abort.abort();
+    if (corte === 'cambiar de cuenta') actual.sesion = {};
+    if (corte === 'cerrar socket') llamada.ws.readyState = 3;
+    if (corte === 'retirar permiso') llamada.herramientas = false;
+    lectura.resolve(publicacion);
+    await fin;
+    assert.equal(fuentes.length, 0);
+    assert.deepEqual(tramas.map(m => m.type), ['client_tool_result']);
+  });
+}
+
+test('B3 · fallo tardío sin datos ni segundo resultado de herramienta', async t => {
+  const { ejecutar, tramas, lectura } = prepararLectura(t);
+  const fin = ejecutar();
+  t.mock.timers.tick(12000);
+  lectura.reject(new Error('detalle interno'));
+  await fin;
+  assert.deepEqual(tramas.map(m => m.type), ['client_tool_result', 'contextual_update']);
+  assert.match(tramas[1].text, /sin_evidencia/);
+  assert.doesNotMatch(tramas[1].text, /detalle interno/);
+});
+
+test('B3 · distinguir una contradicción de unidad de dos distancias equivalentes', async t => {
+  const { ejecutar, tramas, lectura } = prepararLectura(t);
+  const fin = ejecutar('distancia');
+  const a = { extracto: 'Línea de base máxima de 16 km.' };
+  const b = { extracto: 'La línea de base máxima es de 16000 metros.' };
+  const fuentes = [a, b];
+  lectura.resolve({ ok: true, fuentes });
+  await fin;
+  assert.equal(JSON.parse(tramas[0].result).revision, null);
+  fuentes[1] = { extracto: 'Línea de base máxima de 16 m.' };
+  await ejecutar('distancia-2');
+  assert.match(JSON.parse(tramas[1].result).revision, /Pendiente de revisión técnica/);
+});
+
+test('B3 · una operación numérica nunca utiliza la vía diferida de investigación', async t => {
+  const { ejecutar, tramas, consultas, lectura } = prepararLectura(t);
+  const fin = ejecutar('calculo', LYA_TOOL.numeros);
+  t.mock.timers.tick(1200);
+  assert.equal(tramas.length, 0);
+  assert.equal(consultas[0].lecturaDiferida, undefined);
+  lectura.resolve({ ok: true, resultado: 20 });
+  await fin;
+  assert.deepEqual(tramas.map(m => m.type), ['client_tool_result']);
 });

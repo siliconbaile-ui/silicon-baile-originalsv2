@@ -2,6 +2,18 @@ import { LYA_TOOL } from './lya-tools.js';
 
 const errorConsulta = { ok: false, mensaje: 'No pude terminar la consulta. No hay datos confirmados.' };
 
+// Señal editorial conservadora para líneas de base de interferometría. No certifica cifras.
+function revisionDeDistancia(fuentes) {
+  const metros = new Set();
+  const patron = /línea de base máxima(?:\s+(?:de|es|es de|era de))?\s*:?\s*(\d+(?:[.,]\d+)?)\s*(km|m|kilómetros?|metros?)\b/giu;
+  for (const fuente of fuentes) {
+    for (const [, cantidad, unidad] of (fuente.extracto || '').matchAll(patron)) {
+      metros.add(Number(cantidad.replace(',', '.')) * (unidad.toLowerCase().startsWith('k') ? 1000 : 1));
+    }
+  }
+  return metros.size > 1 ? 'Pendiente de revisión técnica. Hay distancias distintas para la línea de base máxima. Confirmar unidad y período antes de citar una cifra.' : null;
+}
+
 function contextoLectura(job, resultado) {
   const fuentes = resultado.ok ? (resultado.fuentes || []).slice(0, 3).map(f => ({
     titulo: f.titulo?.slice(0, 180), url: f.url, fuente: f.fuente, fecha: f.fecha,
@@ -9,7 +21,7 @@ function contextoLectura(job, resultado) {
   })) : [];
   const evidencia = {
     job_id: job, estado: fuentes.length ? 'completada' : 'sin_evidencia',
-    fechaConsulta: resultado.consultado_en, fuentes,
+    fechaConsulta: resultado.consultado_en, revision: revisionDeDistancia(fuentes), fuentes,
   };
   return {
     type: 'contextual_update',
@@ -64,5 +76,6 @@ export async function responderHerramientaLya(s, evento, { vigente, ejecutar, ac
   if (!abierta() || !s.herramientas) return;
   if (nombre === LYA_TOOL.web) mostrarFuentes(resultado.ok ? resultado.fuentes || [] : []);
   if (pendiente) s.ws.send(JSON.stringify(contextoLectura(job, resultado)));
+  else if (diferida && resultado.ok) responder({ ...resultado, revision: revisionDeDistancia(resultado.fuentes || []) });
   else responder(resultado);
 }

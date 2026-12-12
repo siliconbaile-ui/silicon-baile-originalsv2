@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { cargarAdjuntoPrivadoLya, cerrarAgente, iniciarAgente } from '@/lib/agente.functions';
 import { aBase64, abrirMicrofono, crearAltavoz } from '@/lib/agent-audio';
@@ -160,7 +160,9 @@ export function useElevenAgent() {
     return true;
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // No mostrar al siguiente usuario la transcripción ni las fuentes de la cuenta anterior.
+    setMensajes([]); setFuentes([]); setError(''); setEstado('idle'); setMuted(false);
     const salir = () => terminar();
     window.addEventListener('pagehide', salir);
     return () => { window.removeEventListener('pagehide', salir); terminar(); };
