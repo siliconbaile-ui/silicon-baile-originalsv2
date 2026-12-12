@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { abrirFichaLya, firmarFichaLya } from './lya-podcast-firma.server.js';
 import { prepararGuionLya, validarGuionLya } from './lya-podcast-guion.js';
-import { huellaPodcast } from './podcast-bloques.js';
+import { huellaPodcast, separarGuion } from './podcast-bloques.js';
 
 const ORIGEN = 'Lya · guion de investigación · ';
 const MAX_ABIERTOS = 3;
@@ -39,6 +39,57 @@ function puedeCrear({ passport, disponibles }) {
   if (!disponibles) throw new Error('Ya tienes tres capítulos en curso. Puedes retomar uno de tus borradores.');
 }
 
+const cambio = () => new Error('El capítulo cambió o ya no se puede ampliar. Revisa la versión en tu cuenta.');
+
+async function destinoAmpliacion(e, usuario, { id, revision }) {
+  if (!id || !revision) throw cambio();
+  const [[c], [passport]] = await Promise.all([
+    e.CapituloPodcast.filter({ id, owner_id: usuario }, '-updated_date', 1),
+    e.StartupPassport.filter({ created_by_id: usuario }, '-created_date', 1),
+  ]);
+  if (!passport?.id || passport.created_by_id !== usuario || passport.id !== c?.passport_id) {
+    throw new Error('Comprueba tu Startup Passport y la titularidad del capítulo.');
+  }
+  if (c.id !== id || !editable(c, usuario) || c.updated_date !== revision) throw cambio();
+  const frases = separarGuion(c.guion);
+  if (!frases.length || frases.some(f => !f.texto || f.texto.length > 2000)) throw cambio();
+  return { c, frases };
+}
+
+function sumarFuentes(anteriores = '', nuevas) {
+  const lineas = anteriores ? anteriores.split(/\r?\n/) : [];
+  const urls = new Set(lineas.map(linea => linea.split(' · ').at(-1).trim()));
+  for (const f of nuevas) {
+    if (urls.has(f.url)) continue;
+    urls.add(f.url);
+    lineas.push('[' + (lineas.length + 1) + '] ' + f.titulo + ' · ' + f.url);
+  }
+  const fuentes = lineas.join('\n');
+  if (fuentes.length > 1500) throw new Error('Las fuentes superan los 1.500 caracteres. Reduce las referencias.');
+  return fuentes;
+}
+
+function contenidoAmpliado({ c, frases }, ficha) {
+  const { titulo, anteriores } = ficha.ampliar;
+  if (titulo !== c.titulo || anteriores !== frases.length) throw cambio();
+  const guion = c.guion + (c.guion.endsWith('\n') ? '' : '\n') + ficha.guion;
+  if (guion.length > 20000 || separarGuion(guion).length > 200) {
+    throw new Error('El capítulo admite hasta 200 frases y 20.000 caracteres. Acorta el guion antes de ampliar.');
+  }
+  return { guion, fuentes: sumarFuentes(c.fuentes || '', ficha.fuentes) };
+}
+
+// La respuesta de create puede traer más precisión temporal que el registro que usa el plan.
+async function confirmarEscritura(e, usuario, id, esperado) {
+  const [c] = id ? await e.CapituloPodcast.filter({ id, owner_id: usuario }, '-updated_date', 1) : [];
+  if (!c || c.id !== id || !editable(c, usuario) || !c.updated_date || c.passport_id !== esperado.passport_id
+    || c.titulo !== esperado.titulo || c.guion !== esperado.guion || c.mensajes !== esperado.mensajes
+    || c.fuentes !== esperado.fuentes || (c.notas_produccion || '') !== (esperado.notas_produccion || '')) {
+    throw new Error('No se pudo confirmar la versión guardada. Reabre el capítulo antes de continuar.');
+  }
+  return presentar(c);
+}
+
 export async function generarGuionLya({ e, usuario, clave, invocar }, data) {
   if (data.aceptado !== true || !!data.lectura === !!data.investigacion_id) throw new Error('Selecciona una lectura y autoriza el guion.');
   let investigacion;
@@ -51,7 +102,11 @@ export async function generarGuionLya({ e, usuario, clave, invocar }, data) {
   }
   const { extension, indicaciones } = data;
   const { prompt, schema, fuentes } = prepararGuionLya({ investigacion, indicaciones, extension });
-  puedeCrear(await permisos(e, usuario));
+  const destino = data.ampliar ? await destinoAmpliacion(e, usuario, data.ampliar) : null;
+  if (!destino) puedeCrear(await permisos(e, usuario));
+  else if (destino.frases.length + (extension === 'normal' ? 6 : 3) > 200 || destino.c.guion.length >= 20000) {
+    throw new Error('El capítulo admite hasta 200 frases y 20.000 caracteres. Acorta el guion antes de ampliar.');
+  }
   const formato = z.toJSONSchema(schema, { target: 'draft-7' });
   delete formato.$schema;
   let respuesta;
@@ -64,6 +119,12 @@ export async function generarGuionLya({ e, usuario, clave, invocar }, data) {
   const usados = [...new Set(propuesta.referencias.map(r => r.fuente))];
   const ficha = { ...propuesta, fuentes: usados.map(i => ({ titulo: fuentes[i - 1].titulo, url: fuentes[i - 1].url })),
     referencias: propuesta.referencias.map(r => ({ ...r, fuente: usados.indexOf(r.fuente) + 1 })) };
+  if (destino) {
+    const { c, frases } = destino;
+    ficha.ampliar = { id: c.id, revision: c.updated_date, titulo: c.titulo, anteriores: frases.length };
+    if (frases.at(-1).voz === 'A') ficha.guion = ficha.guion.replace(/^[AB](?=:)/gm, voz => voz === 'A' ? 'B' : 'A');
+    contenidoAmpliado(destino, ficha);
+  } else sumarFuentes('', ficha.fuentes);
   return { ...ficha, propuesta: await firmarFichaLya('guion', ficha, usuario, clave) };
 }
 
@@ -75,15 +136,29 @@ export async function guardarGuionLya(contexto, data) {
   turnos.set(usuario, turno.promise);
   try {
     if (anterior) await anterior;
-    return await guardarEnTurno(contexto, data.propuesta);
+    return await guardarEnTurno(contexto, data);
   } finally {
     if (turnos.get(usuario) === turno.promise) turnos.delete(usuario);
     turno.resolve();
   }
 }
 
-async function guardarEnTurno({ e, usuario, clave }, propuesta) {
+async function guardarEnTurno({ e, usuario, clave }, { propuesta, confirmarAmpliacion }) {
   const ficha = await abrirFichaLya('guion', propuesta, usuario, clave);
+  if (ficha.ampliar) {
+    if (confirmarAmpliacion !== true) throw new Error('Confirma que quieres ampliar este capítulo.');
+    const destino = await destinoAmpliacion(e, usuario, ficha.ampliar);
+    const cambios = contenidoAmpliado(destino, ficha);
+    const { c } = destino;
+    const resultado = await e.CapituloPodcast.updateMany({
+      id: c.id, owner_id: usuario, passport_id: c.passport_id, estado: c.estado, version: c.version,
+      updated_date: c.updated_date, archivo_id: c.archivo_id,
+    }, { $set: cambios });
+    if (resultado.updated !== 1) throw cambio();
+    const capitulo = await confirmarEscritura(e, usuario, c.id, { ...c, ...cambios });
+    return { capitulo, ampliado: true, reutilizado: false };
+  }
+  if (confirmarAmpliacion) throw new Error('La propuesta no corresponde a una ampliación.');
   // La misma propuesta no puede sustituir una corrección manual al reenviarse.
   const mensajes = ORIGEN + await huellaPodcast([usuario, ficha.titulo, ficha.guion, ficha.fuentes]);
   const [previo] = await e.CapituloPodcast.filter({ owner_id: usuario, mensajes }, '-created_date', 1);
@@ -93,12 +168,13 @@ async function guardarEnTurno({ e, usuario, clave }, propuesta) {
   }
   const acceso = await permisos(e, usuario);
   puedeCrear(acceso);
-  const fuentes = ficha.fuentes.map((f, i) => '[' + (i + 1) + '] ' + f.titulo + ' · ' + f.url).join('\n');
-  const creado = await e.CapituloPodcast.create({
+  const fuentes = sumarFuentes('', ficha.fuentes);
+  const datos = {
     owner_id: usuario, passport_id: acceso.passport.id, startup_nombre: acceso.passport.nombre,
     titulo: ficha.titulo, guion: ficha.guion, mensajes, fuentes,
     objetivo: 'Podcast de investigación con Lya. Revisar el guion y los permisos de cada canal antes de distribuir.',
     estado: 'en_produccion', version: 0, archivo_id: '', notas_produccion: '',
-  });
-  return { capitulo: presentar(creado), reutilizado: false };
+  };
+  const creado = await e.CapituloPodcast.create(datos);
+  return { capitulo: await confirmarEscritura(e, usuario, creado.id, datos), reutilizado: false };
 }

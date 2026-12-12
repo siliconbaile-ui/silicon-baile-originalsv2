@@ -26,9 +26,13 @@ export const crearGuionPodcastLya = createServerFn({ method: 'POST' }).middlewar
   .inputValidator(z.strictObject({
     lectura: ficha.optional(), investigacion_id: z.string().regex(/^[a-zA-Z0-9_-]{8,80}$/).optional(),
     indicaciones: z.string().trim().max(1200), extension: z.enum(['breve', 'normal']), aceptado: z.literal(true),
+    ampliar: z.strictObject({
+      id: z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/),
+      revision: z.iso.datetime({ offset: true, local: true }),
+    }).optional(),
   }))
   .handler(({ context, data }) => generarGuionLya(taller(context), data));
 
 export const guardarPodcastLya = createServerFn({ method: 'POST' }).middleware([requireUser])
-  .inputValidator(z.strictObject({ propuesta: ficha, aceptado: z.literal(true) }))
+  .inputValidator(z.strictObject({ propuesta: ficha, aceptado: z.literal(true), confirmarAmpliacion: z.boolean().optional() }))
   .handler(({ context, data }) => guardarGuionLya(taller(context), data));

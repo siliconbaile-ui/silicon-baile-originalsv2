@@ -8,7 +8,9 @@
   gap: 15px; overflow: hidden;
 }
 .lp-shell[aria-busy=true] > button:last-child { visibility: hidden; }
-.lp-shell :is(button,input,textarea,a,summary):focus-visible { outline: 2px solid var(--warm); outline-offset: 1px; }
+.lp-shell :is(button,input,textarea,select,a,summary):focus-visible { outline: 2px solid var(--warm); outline-offset: 1px; }
+.lp-body label:has(select) { min-width: 0; }
+.lp-body select { display: block; width: 100%; min-width: 0; font-size: 14px; color: #f4f5f7; margin: 6px 0; background: #1c1f2a; border: 1px solid #e8a87c59; border-radius: 8px; padding: 10px; text-overflow: ellipsis; }
 .lp-shell button:disabled { opacity: .54; cursor: not-allowed; }
 .lp-shell svg { width: 17px; height: 17px; flex: none; }
 .lp-header { text-align: left; padding-right: 25px; }
