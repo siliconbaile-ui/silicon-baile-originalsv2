@@ -21,7 +21,8 @@ import LyaResearchDialog from '@/components/silicon/agent/LyaResearchDialog';
 const ESTADO = { idle: 'Listo para llamar', conectando: 'Conectando con Lya…', en_llamada: 'En llamada', terminada: 'Llamada terminada', error: 'Sin conexión' };
 
 export default function AgentVoiceCall() {
-  const { user } = useAuth();
+  const { user, isLoadingAuth } = useAuth();
+  if (isLoadingAuth) return <div className="lya-loading" role="status"><LyaRiver /><span>Preparando tu espacio privado…</span></div>;
   return <PanelVoz key={user?.id ?? 'visitante'} />;
 }
 
@@ -53,7 +54,7 @@ function PanelVoz() {
   const enPruebas = admin && voz.data?.enPruebas;
   const sinClave = admin && voz.data?.configurada === false;
   const apagada = voz.data?.vozHabitual === false;
-  const sinPerfil = enPruebas && voz.data.perfil?.listo === false;
+  const sinPerfil = enPruebas && voz.data.perfil?.listo !== true;
   const usarPrueba = admin && probarHerramientas;
   const faltaElegir = admin && enPruebas && apagada && !usarPrueba;
   const bloqueada = sinClave || (usarPrueba ? sinPerfil || !enPruebas && apagada : apagada && !faltaElegir);
@@ -61,7 +62,7 @@ function PanelVoz() {
   const prepararContexto = !!user && aceptado && !activa && !usarPrueba && !apagada && !sinClave;
   const estadoVoz = activa ? call.hablando ? 'Lya está hablando' : call.muted ? 'Micrófono silenciado' : ESTADO[call.estado]
     : !user ? 'Acceso con cuenta' : verificando ? 'Verificando voz…' : voz.isError ? 'Revisar conexión' : sinClave ? 'Voz sin configurar'
-    : faltaElegir ? 'Voz habitual apagada' : bloqueada ? 'Voz no disponible' : usarPrueba ? 'Lya de prueba'
+    : faltaElegir ? enPruebas && voz.data.perfil?.listo ? 'Catalina disponible' : 'Voz habitual apagada' : bloqueada ? 'Voz no disponible' : usarPrueba ? 'Lya de prueba'
     : call.estado === 'terminada' ? 'Llamada finalizada' : 'Voz disponible';
   const memoria = useQuery({ queryKey: ['memoria-lya-call', user?.id], queryFn: () => leerMemoria(), enabled: prepararContexto, staleTime: 0 });
   const agentConnect = useQuery({ queryKey: ['agent-connect-lya', user?.id], queryFn: () => leerAgentConnect(), enabled: prepararContexto, staleTime: 0 });
@@ -99,12 +100,12 @@ function PanelVoz() {
         <header><span className="lya-badge"><i data-on={call.estado === 'en_llamada'} />{estadoVoz}</span><ElevenLabsCredit compact label="ElevenAgents" /></header>
         <div className="lya-greeting"><h2>Lya</h2><p>{activa ? modoLlamada : 'Tu agente de voz e investigación'}</p></div>
       </div>
-      {hayChat && <div className="lya-history">    {call.mensajes.length > 0 && <div ref={log} role="log" aria-live="polite" aria-label="Transcripción de la llamada" className="lya-transcript">
+      {hayChat && <div className="lya-history"><div ref={log} role="log" aria-live="polite" aria-label="Transcripción de la llamada" className="lya-transcript">
       {call.mensajes.map((m, i) => <div key={i} data-autor={m.quien}>
         <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><strong className={m.quien === 'agente' ? 'text-primary' : 'text-mint'}>{m.quien === 'agente' ? 'Lya' : m.escrito ? 'Tú · chat' : 'Tú'}:</strong> {m.texto}</p>
         {m.archivos?.length > 0 && <small className="sb-note [overflow-wrap:anywhere]">{m.archivos.join(' · ')}</small>}
       </div>)}
-    </div>}
+    </div>
     {call.estado === 'en_llamada' && ultimo?.quien === 'agente' && Number.isInteger(ultimo.evento) && (
       <div className="sb-lya-feedback" role="group" aria-label="Valorar la respuesta de Lya">
         {[['like', 'Respuesta útil', ThumbsUp], ['dislike', 'Respuesta poco útil', ThumbsDown]].map(([score, nombre, Icono]) => (
@@ -127,6 +128,11 @@ function PanelVoz() {
       </div>
       {activa && <div className="lya-live-state" role="status"><AudioLines />{call.herramienta ? 'Consultando datos…' : estadoVoz}</div>}
       {user && !activa && <div className="lya-steps">
+        <div className="lya-progress" aria-label="Preparación de la llamada">
+          <span data-ready={!faltaElegir && !bloqueada && !verificando}>01 · Voz</span>
+          <span data-ready={aceptado}>02 · Permiso</span>
+          <span data-ready={!deshabilitada}>03 · Conectar</span>
+        </div>
         {admin && !sinClave && <label data-next={faltaElegir} className="lya-check">
           <input ref={prueba} type="checkbox" checked={usarPrueba} onChange={e => { setProbarHerramientas(e.target.checked); setUsarMemoria(false); setUsarAgentConnect(false); }}
             aria-label="Usar Lya de prueba con herramientas" aria-describedby="alcance-prueba-lya" />
@@ -146,7 +152,7 @@ function PanelVoz() {
       {call.fuentes.length > 0 && <button type="button" className="lya-link" onClick={() => setPanel('fuentes')}><Globe2 />Ver fuentes ({call.fuentes.length})</button>}
       {!activa && hayChat && <button type="button" className="lya-link" onClick={() => setPanel('acta')}><FileText />Transcripción y acta <ChevronRight /></button>}
       <div className="lya-actions">
-        {!activa && user && !verificando && <p role="status" className="lya-step">{motivo}</p>}
+        {!activa && user && !verificando && <p role="status" className="lya-step" data-aviso={bloqueada || voz.isError}>{motivo}</p>}
         {isLoadingAuth ? null : !user ? <button type="button" className="sb-primary" onClick={() => navigateToLogin()}><LogIn />Inicia sesión para hablar</button>
           : activa ? <button type="button" className="sb-btn lya-stop" onClick={call.colgar}><PhoneOff />Colgar</button>
           : <button ref={boton} type="button" className="sb-primary" disabled={deshabilitada} onClick={iniciar}>
