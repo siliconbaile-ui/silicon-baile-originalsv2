@@ -6,6 +6,75 @@ import assert from 'node:assert/strict';
 import { caracteresLya, formatoAdjuntoLya, MAX_LYA_CARACTERES, turnoLya } from '../src/lib/lya-chat.js';
 import { prepararAdjuntoLya } from '../src/lib/lya-adjuntos.js';
 import { emitirPermisoAdjuntoLya, verificarPermisoAdjuntoLya } from '../src/lib/lya-adjunto-permiso.server.js';
+import { aislarAudio, avisarActividadVoz, enviarMuestraVoz, reproducirVoz, volverAlMicrofono } from '../src/lib/agent-audio.js';
+
+function llamadaDeEstudio(enabled = true) {
+  const pista = { enabled, readyState: 'live' };
+  const tramas = [], sonidos = [];
+  const sesion = {
+    listo: true, abort: new AbortController(),
+    mic: { stream: { getAudioTracks: () => [pista] } },
+    altavoz: { callar: () => sonidos.push('parar'), reproducir: valor => sonidos.push(valor) },
+    ws: { readyState: 1, send: raw => tramas.push(JSON.parse(raw)) },
+  };
+  return { sesion, pista, tramas, sonidos };
+}
+
+test('QA-56 · escuchar sin colgar corta la cola de voz y sustituye el PCM pendiente por silencio', () => {
+  const { sesion, pista, tramas, sonidos } = llamadaDeEstudio();
+  const muestra = Uint8Array.of(1, 2, 3, 4).buffer;
+  reproducirVoz(sesion, 'saludo');
+  enviarMuestraVoz(sesion, muestra);
+  const id = aislarAudio(sesion);
+  assert.ok(id);
+  assert.equal(pista.enabled, false);
+  assert.equal(aislarAudio(sesion), id);
+  reproducirVoz(sesion, 'durante el podcast');
+  enviarMuestraVoz(sesion, muestra);
+  assert.equal(volverAlMicrofono(sesion, id), true);
+  assert.equal(pista.enabled, true);
+  reproducirVoz(sesion, 'retorno');
+  enviarMuestraVoz(sesion, muestra);
+  assert.deepEqual(sonidos, ['saludo', 'parar', 'retorno']);
+  assert.deepEqual(tramas, [
+    { user_audio_chunk: 'AQIDBA==' }, { type: 'user_activity' },
+    { user_audio_chunk: 'AAAAAA==' }, { user_audio_chunk: 'AQIDBA==' },
+  ]);
+});
+
+test('QA-56 · preservar silencio manual, sin reactivar pistas finalizadas ni controles de otra escucha', () => {
+  const { sesion, pista } = llamadaDeEstudio(false);
+  const anterior = aislarAudio(sesion);
+  assert.equal(volverAlMicrofono(sesion, anterior), true);
+  assert.equal(pista.enabled, false);
+  pista.enabled = true;
+  const actual = aislarAudio(sesion);
+  assert.equal(volverAlMicrofono(sesion, anterior), false);
+  assert.equal(pista.enabled, false);
+  pista.readyState = 'ended';
+  assert.equal(volverAlMicrofono(sesion, actual), true);
+  assert.equal(pista.enabled, false);
+});
+
+test('QA-57 · actividad real limitada a un aviso por cinco segundos y sin audio tras un cierre', () => {
+  for (const cerrar of [s => s.abort.abort(), s => { s.ws.readyState = 3; }]) {
+    const { sesion, tramas, pista, sonidos } = llamadaDeEstudio();
+    const id = aislarAudio(sesion);
+    const inicio = sesion.actividad;
+    avisarActividadVoz(sesion, inicio + 4999);
+    assert.equal(tramas.length, 1);
+    avisarActividadVoz(sesion, inicio + 5000);
+    cerrar(sesion);
+    avisarActividadVoz(sesion, inicio + 10000);
+    assert.equal(aislarAudio(sesion), null);
+    assert.equal(volverAlMicrofono(sesion, id), false);
+    enviarMuestraVoz(sesion, new ArrayBuffer(8));
+    reproducirVoz(sesion, 'no debe sonar');
+    assert.equal(pista.enabled, false);
+    assert.deepEqual(sonidos, ['parar']);
+    assert.deepEqual(tramas, [{ type: 'user_activity' }, { type: 'user_activity' }]);
+  }
+});
 
 test('Lya recibe un solo turno con 20.000 caracteres íntegros, incluidos saltos y Unicode', () => {
   const texto = '🎙\n' + 'á'.repeat(MAX_LYA_CARACTERES - 10) + 'FINAL777';
