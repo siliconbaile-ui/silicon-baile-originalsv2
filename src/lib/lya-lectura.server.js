@@ -49,7 +49,7 @@ export async function leerPaginaEleven({ url, consulta, clave, fetcher = fetch }
   if (!clave || (url !== GUIA && !articuloPermitido(url))) return { estado: 'sin_lectura' };
   const nombre = 'SiliconBaile QA ' + crypto.randomUUID();
   const llamar = (ruta, method, ms, body) => fetcher(BASE + ruta, {
-    method, redirect: 'error', signal: AbortSignal.timeout(ms),
+    method, redirect: 'manual', signal: AbortSignal.timeout(ms),
     headers: { 'xi-api-key': clave, ...(body && { 'content-type': 'application/json' }) },
     ...(body && { body: JSON.stringify(body) }),
   });
@@ -65,13 +65,13 @@ export async function leerPaginaEleven({ url, consulta, clave, fetcher = fetch }
     ruta = '/' + doc.id;
     const texto = await pasaje(await llamar(ruta + '/content', 'GET', 2300), consulta);
     if (texto) Object.assign(resultado, { estado: 'leida', extracto: texto });
-  } catch {
-    resultado.estado = 'lectura_interrumpida';
+  } catch (error) {
+    resultado.estado = ['TimeoutError', 'AbortError'].includes(error?.name) ? 'tiempo_agotado' : 'lectura_interrumpida';
     if (!ruta) resultado.revisarLimpieza = true;
   } finally {
     if (ruta) {
       try {
-        const baja = await llamar(ruta, 'DELETE', 1500);
+        const baja = await llamar(ruta, 'DELETE', 2100);
         if (!baja.ok && baja.status !== 404) resultado.revisarLimpieza = true;
       } catch { resultado.revisarLimpieza = true; }
     }
