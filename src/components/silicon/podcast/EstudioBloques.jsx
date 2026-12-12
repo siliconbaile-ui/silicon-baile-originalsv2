@@ -2,7 +2,7 @@ import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useStat
 import { useAgentCall } from '@/lib/agent-call';
 import { useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { AudioLines, ChevronRight, CirclePause, Download, Loader2, Mic, Pause, Play, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { AudioLines, ChevronLeft, ChevronRight, CirclePause, Download, Loader2, Mic, Pause, Play, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { guardarProduccion } from '@/lib/podcast.functions';
 import { useAuth } from '@/lib/AuthContext';
@@ -122,6 +122,25 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado, alActualiz
   const pausa = useRef(false);
   const vigente = useRef(true);
   const editor = useRef(null);
+  const [porPagina, setPorPagina] = useState(200);
+  const [ancla, setAncla] = useState(0);
+  const paginar = Boolean(reproductores);
+  const inmovil = Math.min(ancla, filas.length - 1);
+  const desde = paginar ? Math.floor(inmovil / porPagina) * porPagina : 0;
+  const limite = Math.min(desde + porPagina, filas.length);
+  const varias = paginar && filas.length > porPagina;
+  useLayoutEffect(() => {
+    if (!paginar) return;
+    const lista = editor.current;
+    const medir = () => {
+      const altoFila = window.matchMedia('(max-width:640px)').matches ? 118 : 75;
+      setPorPagina(Math.max(1, Math.floor((lista.clientHeight + 3) / altoFila)));
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(lista);
+    return () => observador.disconnect();
+  }, [paginar]);
   const restaurado = useRef(null);
   useEffect(() => {
     if (!user?.id || restaurado.current === claveVoces) return;
@@ -243,10 +262,12 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado, alActualiz
     } catch { /* El montaje no depende de la disponibilidad de sessionStorage. */ }
   };
   const agregar = () => {
+    setAncla(filas.length);
     cambiar([...filas, { voz: filas.at(-1)?.voz === 'A' ? 'B' : 'A', texto: '' }]);
     requestAnimationFrame(() => editor.current?.querySelector('li:last-child textarea')?.focus());
   };
   const quitar = i => {
+    setAncla(Math.min(i, filas.length - 2));
     cambiar(filas.filter((_, j) => i !== j));
     requestAnimationFrame(() => editor.current?.querySelectorAll('textarea')[Math.min(i, filas.length - 2)]?.focus());
   };
@@ -373,21 +394,29 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado, alActualiz
         </select>
       </label>)}
     </div>
-    <div className="pf-toolbar">
-      <span>Guion · {filas.length} frases</span>
+    <div className="pf-toolbar" data-paginas={varias}>
+      {varias ? <div className="pf-pages" role="group" aria-label="Páginas del guion">
+        <button type="button" aria-label="Frases anteriores" disabled={desde === 0}
+          onClick={() => { detenerPrevia(); setAncla(desde - porPagina); }}><ChevronLeft /></button>
+        <span aria-live="polite">{desde + 1}–{limite} de {filas.length}</span>
+        <button type="button" aria-label="Frases siguientes" disabled={limite >= filas.length}
+          onClick={() => { detenerPrevia(); setAncla(limite); }}><ChevronRight /></button>
+      </div> : <span>Guion · {filas.length} frases</span>}
       <span className="pf-count">{numero.format(guion.length)} / 20.000{modificado && ' · Sin guardar'}</span>
       <button type="button" title="Descargar guion en TXT" aria-label="Descargar guion en TXT"
         disabled={!filas.some(f => f.texto.trim())} onClick={() => descargarGuion(guion)}>
         <Download aria-hidden="true" /><span>TXT</span>
       </button>
-      <button type="button" disabled={ocupado || filas.length >= 200} onClick={agregar}><Plus aria-hidden="true" />Añadir frase</button>
+      <button type="button" aria-label="Añadir frase" disabled={ocupado || filas.length >= 200} onClick={agregar}><Plus aria-hidden="true" /><span>Añadir frase</span></button>
     </div>
-    <ol className="pf-script" ref={editor} aria-label="Guion por frases">
+    <ol className="pf-script" ref={editor} aria-label="Guion por frases"
+      style={paginar ? { '--pf-cupo': Math.max(1, Math.min(filas.length, porPagina)) } : undefined}>
       {filas.map((fila, i) => {
         const estado = plan?.bloques[i]?.estado;
         const escucha = previa?.indice === i ? previa.estado : '';
         const control = (escucha === 'sonando' ? 'Pausar' : escucha === 'cargando' ? 'Cargando' : 'Escuchar') + ' frase ' + (i + 1);
-        return <li key={i} data-voz={fila.voz}>
+        return <li key={i} data-voz={fila.voz} hidden={paginar && (i < desde || i >= limite)}
+          onFocus={paginar ? () => setAncla(i) : undefined}>
           <div className="pf-index">{String(i + 1).padStart(2, '0')}</div>
           <select aria-label={'Voz de frase ' + (i + 1)} value={fila.voz} disabled={ocupado} onChange={e => editar(i, { voz: e.target.value })}>
             <option>A</option><option>B</option>
