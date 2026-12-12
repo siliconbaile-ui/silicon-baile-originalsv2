@@ -268,6 +268,8 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   await Promise.all([emisor, receptor].map(p => p.goto(worker + '/agent-connect?espacio=mesa')));
   await emisor.getByRole('link', { name: 'Permisos', exact: true }).click();
   await emisor.getByRole('heading', { name: 'Acceso y permisos' }).waitFor();
+  await emisor.getByRole('heading', { name: /Memoria personal de Lya/ }).waitFor();
+  assert.ok(fixture.lecturas.slice(antesDeMesa).includes('ConsentimientoMemoriaLya'));
   await emisor.getByRole('link', { name: 'Conversación', exact: true }).click();
   await Promise.all([emisor, receptor].map(p => p.getByText('Revisa tu Startup Passport', { exact: true }).waitFor()));
   assert.equal(new URL(emisor.url()).searchParams.get('espacio'), 'mesa');
