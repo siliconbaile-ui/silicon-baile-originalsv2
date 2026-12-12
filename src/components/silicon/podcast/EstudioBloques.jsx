@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { AudioLines, ChevronRight, CirclePause, Loader2, Mic, Pause, Play, Plus, RotateCw, Trash2 } from 'lucide-react';
+import { AudioLines, ChevronRight, CirclePause, Download, Loader2, Mic, Pause, Play, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { guardarProduccion } from '@/lib/podcast.functions';
 import { useAuth } from '@/lib/AuthContext';
@@ -43,6 +43,14 @@ function liberarPista(ref) {
   pista.load();
 }
 
+function descargarGuion(guion) {
+  const enlace = document.createElement('a');
+  enlace.href = URL.createObjectURL(new Blob([guion], { type: 'text/plain;charset=utf-8' }));
+  enlace.download = 'guion-podcast.txt';
+  enlace.click();
+  setTimeout(() => URL.revokeObjectURL(enlace.href), 1000);
+}
+
 export default function EstudioBloques({ capitulo, catalogo = [], sinGuardar }) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
@@ -72,7 +80,16 @@ export default function EstudioBloques({ capitulo, catalogo = [], sinGuardar }) 
   </Dialog>;
 }
 
-function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
+// Lya abre únicamente el borrador privado de esta conversación. El diálogo y el cierre pertenecen al chat.
+export function EditorPodcastLya({ capitulo, catalogo = [], ocupado, setOcupado, alActualizar, alMontar, alCambiar }) {
+  if (!capitulo?.id || !capitulo.updated_date || capitulo.archivo_id) {
+    return <p role="alert">Abre un borrador privado sin un original asociado para editarlo con Lya.</p>;
+  }
+  return <Editor key={capitulo.id} capitulo={capitulo} catalogo={catalogo} ocupado={ocupado} setOcupado={setOcupado}
+    alActualizar={alActualizar} alMontar={alMontar} alCambiar={alCambiar} />;
+}
+
+function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado, alActualizar, alMontar, alCambiar }) {
   const { user } = useAuth();
   const uid = useId();
   const claveVoces = 'sb-ensayo-voz:' + user?.id + ':' + capitulo.id;
@@ -89,6 +106,8 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
   const [plan, setPlan] = useState(null);
   const [acepto, setAcepto] = useState(false);
   const [audio, setAudio] = useState(null);
+  const [caducado, setCaducado] = useState(false);
+  const notificarMontaje = useRef(alMontar);
   const [previa, setPrevia] = useState(null);
   const pista = useRef(null);
   const montaje = useRef(null);
@@ -117,13 +136,25 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
     const reproductor = montaje.current;
     return () => reproductor?.pause();
   }, [audio]);
+  useEffect(() => { notificarMontaje.current = alMontar; }, [alMontar]);
+  useEffect(() => {
+    if (!audio) return;
+    // La firma permite iniciar una reproducción durante cinco minutos. Una escucha en curso continúa.
+    const vencimiento = setTimeout(() => {
+      setCaducado(true);
+      notificarMontaje.current?.(null);
+    }, 300_000);
+    return () => clearTimeout(vencimiento);
+  }, [audio]);
 
   const guion = filas.map(linea).join('\n');
-  const modificado = guion !== separarGuion(base.guion).map(linea).join('\n');
+  const guionBase = inicio(base.guion).map(linea).join('\n');
+  const modificado = guion !== guionBase;
   const faltanVoces = !voces[0] || !voces[1] || voces[0] === voces[1];
+  const incompleta = filas.findIndex(f => !f.texto.trim() || f.texto.length > 2000);
   const aviso = faltanVoces ? 'Selecciona dos voces distintas de la biblioteca.'
-    : filas.some(f => !f.texto.trim()) ? 'Escribe una frase en cada línea.'
-    : filas.length > 200 || guion.length > 20000 || filas.some(f => f.texto.length > 2000) ? 'Hasta 200 frases de 2.000 caracteres y 20.000 en total.'
+    : incompleta !== -1 ? (filas[incompleta].texto.trim() ? 'Acorta la frase ' + (incompleta + 1) + ' a 2.000 caracteres.' : 'Completa la frase ' + (incompleta + 1) + '.')
+    : filas.length > 200 || guion.length > 20000 ? 'Hasta 200 frases y 20.000 caracteres en total.'
     : new Set(filas.map(f => f.voz)).size !== 2 ? 'Asigna al menos una frase a cada voz.' : '';
   const pendientes = plan?.bloques.filter(b => b.estado === 'pendiente') ?? [];
   const listos = plan?.bloques.filter(b => b.estado === 'listo').length ?? 0;
@@ -169,12 +200,16 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
   const cambiar = (nuevas, seleccion = voces) => {
     detenerPrevia();
     montaje.current?.pause();
+    const conCambios = nuevas.map(linea).join('\n') !== guionBase;
+    if (conCambios !== modificado) alCambiar?.(conCambios);
+    if (audio || !modificado) alMontar?.(null);
     setFilas(nuevas);
     setVoces(seleccion);
     setPlan(null);
     setAcepto(false);
     setPausado(false);
     setAudio(null);
+    setCaducado(false);
     setError('');
     setConfirmacion('');
   };
@@ -241,12 +276,15 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
         if (modificado) {
           setAccion('Guardando guion…');
           await guardar({ data: { id: capitulo.id, revision, guion, notas_produccion: capitulo.notas_produccion, archivo_id: capitulo.archivo_id, enviar: false } });
-          alGuardar();
+          alGuardar?.();
           const estado = await consultar();
           const actual = estado.capitulos?.find(c => c.id === capitulo.id);
-          if (!actual || actual.guion !== guion) throw new Error('La versión cambió. Cierra el estudio y abre el guion actualizado.');
+          if (!actual?.revision || actual.guion !== guion) throw new Error('La versión cambió. Cierra el estudio y abre el guion actualizado.');
+          if (!vigente.current) return;
           revision = actual.revision;
           setBase({ revision, guion });
+          alActualizar?.({ guion, updated_date: revision });
+          alCambiar?.(false);
         }
         setAccion('Comprobando las frases…');
         const siguiente = await calcular({ data: { id: capitulo.id, revision, voces } });
@@ -279,10 +317,20 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
         return;
       }
       setAccion('Montando el audio…');
-      const resultado = await montar({ data: solicitud });
+      const { url, sha256, duracion_seg } = await montar({ data: solicitud });
+      if (!vigente.current) return;
+      const resultado = { url, sha256, duracion_seg };
+      setCaducado(false);
       setAudio(resultado);
+      alMontar?.(resultado);
       setPlan(previo => ({ ...previo, caracteres: 0 }));
     } catch (e) {
+      if (!vigente.current) return;
+      if (audio) {
+        setAudio(null);
+        setCaducado(false);
+        alMontar?.(null);
+      }
       setPlan(null);
       setPausado(true);
       setError(e.message || 'No se completó la operación. Vuelve a comprobar los bloques.');
@@ -308,7 +356,12 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
     </div>
     <div className="pf-toolbar">
       <span>Guion · {filas.length} frases</span>
-      <button type="button" disabled={ocupado || filas.length >= 200} onClick={agregar}><Plus />Añadir frase</button>
+      <span className="pf-count">{numero.format(guion.length)} / 20.000{modificado && ' · Sin guardar'}</span>
+      <button type="button" title="Descargar guion en TXT" aria-label="Descargar guion en TXT"
+        disabled={!filas.some(f => f.texto.trim())} onClick={() => descargarGuion(guion)}>
+        <Download aria-hidden="true" /><span>TXT</span>
+      </button>
+      <button type="button" disabled={ocupado || filas.length >= 200} onClick={agregar}><Plus aria-hidden="true" />Añadir frase</button>
     </div>
     <ol className="pf-script" ref={editor} aria-label="Guion por frases">
       {filas.map((fila, i) => {
@@ -320,7 +373,8 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
           <select aria-label={'Voz de frase ' + (i + 1)} value={fila.voz} disabled={ocupado} onChange={e => editar(i, { voz: e.target.value })}>
             <option>A</option><option>B</option>
           </select>
-          <textarea rows={2} placeholder="Escribe una frase…" aria-label={'Frase ' + (i + 1)} aria-describedby={estado ? uid + '-estado-' + i : undefined} disabled={ocupado} value={fila.texto}
+          <textarea rows={2} placeholder="Escribe una frase…" aria-label={'Frase ' + (i + 1)} aria-invalid={!fila.texto.trim() || fila.texto.length > 2000}
+            aria-describedby={estado ? uid + '-estado-' + i : undefined} disabled={ocupado} value={fila.texto}
             onChange={e => editar(i, { texto: e.target.value.replace(/[\r\n]+/g, ' ') })} />
           {estado && <small data-status={estado}>
             <span id={uid + '-estado-' + i}>{etiqueta[estado]}</span>
@@ -355,6 +409,7 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado }) {
         <audio ref={montaje} src={audio.url} controls preload="metadata" onPlay={detenerPrevia} aria-label="Escuchar montaje privado" />
         <span title={audio.sha256}>{Math.round(audio.duracion_seg)} s · SHA-256 {audio.sha256.slice(0, 10)}</span>
       </div>}
+      {caducado && <p role="status">Renueva el acceso para volver a escuchar este montaje sin generar voces.</p>}
       <div className="pf-bottom">
         {revisar ? <button type="button" className="sb-small-btn" disabled={ocupado} onClick={recuperar} aria-describedby={uid + '-recuperar'}>
           <RotateCw aria-hidden="true" />Recuperar frase {revisar.indice + 1}

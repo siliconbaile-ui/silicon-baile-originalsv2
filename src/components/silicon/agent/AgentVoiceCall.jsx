@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { AudioLines, LockKeyhole, ChevronRight, FileText, Settings2, SlidersHorizontal, Globe2, Loader2, LogIn, PhoneCall, PhoneOff, ThumbsDown, ThumbsUp } from 'lucide-react';
@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Link } from '@tanstack/react-router';
 import LyaRiver from './LyaRiver';
 import { useAgentCall } from '@/lib/agent-call';
+import { useAudio } from '@/lib/audio-engine';
 import { estadoMemoriaParaLlamada } from '@/lib/memoria-lya.functions';
 import { estadoAgentConnectParaLlamada } from '@/lib/agent-connect.functions';
 import ActaLlamada from '@/components/silicon/agent/ActaLlamada';
@@ -19,7 +20,28 @@ import LyaCallComposer from '@/components/silicon/agent/LyaCallComposer';
 import MarcelaPreview from '@/components/silicon/agent/MarcelaPreview';
 import LyaResearchDialog from '@/components/silicon/agent/LyaResearchDialog';
 
+const LyaPodcast = lazy(() => import('./LyaPodcast'));
 const ESTADO = { idle: 'Listo para llamar', conectando: 'Conectando con Lya…', en_llamada: 'En llamada', terminada: 'Llamada terminada', error: 'Sin conexión' };
+
+function EscuchaPrivada({ pista, alVencer }) {
+  const ref = useRef(null);
+  const radio = useAudio();
+  useEffect(() => {
+    const el = ref.current;
+    const timer = setTimeout(() => {
+      // El enlace firmado caduca para nuevas escuchas. No cortar una reproducción iniciada.
+      if (el.paused) alVencer();
+      else el.addEventListener('pause', alVencer, { once: true });
+    }, Math.max(0, pista.vence - Date.now()));
+    return () => {
+      clearTimeout(timer);
+      el.removeEventListener('pause', alVencer);
+      el.pause();
+    };
+  }, [pista, alVencer]);
+  return <audio ref={ref} aria-label="Escuchar podcast en el chat" controls preload="metadata" src={pista.url}
+    onError={alVencer} onPlay={() => { if (radio?.status === 'playing') radio.toggle(); }} />;
+}
 
 function RelojLlamada({ inicio }) {
   const [segundos, setSegundos] = useState(0);
@@ -64,6 +86,11 @@ function PanelVoz({ visible }) {
     enabled: visible && !!user && !activa, retry: false, staleTime: 30_000,
   });
   const [panel, setPanel] = useState('');
+  const [podcast, setPodcast] = useState(null);
+  const [episodio, setEpisodio] = useState(null);
+  const vencerAudio = useCallback(() => {
+    setEpisodio(anterior => anterior?.url ? { ...anterior, url: null, vencido: true } : anterior);
+  }, []);
   const [guiar, setGuiar] = useState(false);
   const [modoLlamada, setModoLlamada] = useState('');
   const permiso = useRef(null);
@@ -137,7 +164,15 @@ function PanelVoz({ visible }) {
     )}
 
       </div>}
-      <LyaCallComposer call={call} alActivar={activar} alConfigurar={() => setPanel('ajustes')} />
+      {episodio && enPruebas && <div className="lya-episode">
+        <button type="button" onClick={() => setPodcast({ retomar: episodio.id })}>
+          <AudioLines /><span>{episodio.titulo}</span><small>{episodio.vencido ? 'Renovar acceso' : episodio.url ? 'Editar montaje' : 'Editar guion'}</small><ChevronRight />
+        </button>
+        {episodio.url && visible && !activa && !podcast &&
+          <EscuchaPrivada pista={episodio} alVencer={vencerAudio} />}
+      </div>}
+      <LyaCallComposer call={call} alActivar={activar} alConfigurar={() => setPanel('ajustes')}
+        alPodcast={enPruebas ? setPodcast : null} episodio={episodio?.titulo} />
     </div>
     <aside className="lya-connect" aria-label="Control de la llamada" data-guide={guiar}>
       <header><span className="lya-badge"><LockKeyhole />Privada · 60 min máx.</span>
@@ -182,9 +217,12 @@ function PanelVoz({ visible }) {
           : <button ref={boton} type="button" className="sb-primary" disabled={deshabilitada} onClick={iniciar}>
             {verificando ? <Loader2 className="animate-spin" /> : <PhoneCall />}{usarPrueba || faltaElegir ? 'Llamar a Lya de prueba' : call.estado === 'terminada' ? 'Llamar de nuevo' : 'Llamar a Lya'}
           </button>}
-        {user && !activa && <LyaResearchDialog key={user.id} usuarioId={user.id} />}
+        {user && !activa && <LyaResearchDialog key={user.id} usuarioId={user.id} alPodcast={enPruebas ? setPodcast : null} />}
       </div>
     </aside>
+    {podcast && enPruebas && <Suspense fallback={<p role="status">Abriendo el estudio…</p>}>
+      <LyaPodcast entrada={podcast} call={call} usuario={user.id} cerrar={() => setPodcast(null)} alEpisodio={setEpisodio} />
+    </Suspense>}
     <Dialog open={!!panel} onOpenChange={v => { if (!v) setPanel(''); }}>
       <DialogContent className="sb-dialog lya-settings">
         <DialogHeader><DialogTitle>{titulos[panel]}</DialogTitle>

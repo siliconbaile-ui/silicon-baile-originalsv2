@@ -5,6 +5,8 @@ import { huellaPodcast } from './podcast-bloques.js';
 
 const ORIGEN = 'Lya · guion de investigación · ';
 const MAX_ABIERTOS = 3;
+// Un turno por cuenta en esta instancia. Solo se comparte la señal de fin, nunca el resultado.
+const turnos = new Map();
 
 function presentar(c) {
   return { id: c.id, titulo: c.titulo, guion: c.guion, updated_date: c.updated_date, fuentes: c.fuentes || '',
@@ -65,9 +67,23 @@ export async function generarGuionLya({ e, usuario, clave, invocar }, data) {
   return { ...ficha, propuesta: await firmarFichaLya('guion', ficha, usuario, clave) };
 }
 
-export async function guardarGuionLya({ e, usuario, clave }, data) {
+export async function guardarGuionLya(contexto, data) {
   if (data.aceptado !== true) throw new Error('Confirma que quieres guardar el guion.');
-  const ficha = await abrirFichaLya('guion', data.propuesta, usuario, clave);
+  const { usuario } = contexto;
+  const anterior = turnos.get(usuario);
+  const turno = Promise.withResolvers();
+  turnos.set(usuario, turno.promise);
+  try {
+    if (anterior) await anterior;
+    return await guardarEnTurno(contexto, data.propuesta);
+  } finally {
+    if (turnos.get(usuario) === turno.promise) turnos.delete(usuario);
+    turno.resolve();
+  }
+}
+
+async function guardarEnTurno({ e, usuario, clave }, propuesta) {
+  const ficha = await abrirFichaLya('guion', propuesta, usuario, clave);
   // La misma propuesta no puede sustituir una corrección manual al reenviarse.
   const mensajes = ORIGEN + await huellaPodcast([usuario, ficha.titulo, ficha.guion, ficha.fuentes]);
   const [previo] = await e.CapituloPodcast.filter({ owner_id: usuario, mensajes }, '-created_date', 1);

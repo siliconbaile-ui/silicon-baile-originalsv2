@@ -61,6 +61,33 @@
 .lya-flow .sb-lya-ayuda span { white-space: normal; color: var(--dim); }
 .lya-prompts { display: flex; flex-wrap: wrap; gap: 6px; }
 .lya-prompts button { padding: 4px 12px; border: 1px solid var(--edge); color: #e6d9fc; font-size: 12px; border-radius: 40px; }
+.lya-flow .sb-lya-toolbar .lya-podcast-launch { color: #d4c4ff; border-color: #c5a3ff4a; background: #a477ef11; }
+.lya-episode { flex: none; display: flex; gap: 8px; min-width: 0; align-items: center; margin: 0 4% 7px; padding: 7px 10px; background: #b394fe16; color: #eddefe; font-size: 13px; border-radius: 12px; }
+.lya-episode button { flex: 1; display: flex; min-width: 0; width: 100%; align-items: center; gap: 7px; min-height: 30px; }
+.lya-episode button svg { width: 17px; height: 17px; flex: none; }
+.lya-episode audio { width: min(48%,322px); height: 34px; color-scheme: dark; }
+@media (max-width: 1280px) {
+  .lya-episode { flex-direction: column; gap: 3px; }
+  .lya-episode audio { width: 100%; }
+}
+@media (max-width: 760px), (max-height: 730px) {
+  .lya-console:has(.lya-episode audio) .lya-greeting { display: none; }
+}
+.lya-episode span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.lya-episode small { color: var(--peach); }
+.lya-console:has(.lya-episode) .lya-prompts { display: none; }
+@media (max-width:1100px) {
+  .lya-flow .sb-lya-toolbar:has(.lya-podcast-launch) button { padding-inline: 8px; min-width: 34px; }
+  .lya-input-config:has(+ .lya-podcast-launch) span { display: none; }
+}
+@media (max-width:370px) {
+  .lya-flow .sb-lya-toolbar:has(.lya-podcast-launch) button { font-size: 12px; padding-inline: 5px; gap: 3px; }
+  .lya-episode { margin-bottom: 3px; padding: 5px; }
+  .lya-console:has(.lya-episode) .lya-greeting { display: none; }
+}
+@media (max-width:760px) {
+  .lya-flow .sb-lya-composer:has(.lya-podcast-launch) textarea { font-size: 16px; }
+}
 .lya-connect { padding: clamp(14px,1.75vw,30px); gap: clamp(10px,2dvh,24px); overflow: auto; scrollbar-width: thin; }
 .lya-title h3 { font: 650 clamp(23px,2.1vw,36px)/1.17 var(--font-sans,system-ui); letter-spacing: -.045em; margin-bottom: 6px; }
 .lya-link { font-size: 13px; min-height: 30px; color: var(--peach); justify-content: flex-start; }

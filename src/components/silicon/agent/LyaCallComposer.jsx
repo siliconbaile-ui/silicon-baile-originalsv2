@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { ArrowUp, Loader2, Mic, MicOff, Paperclip, X } from 'lucide-react';
+import { ArrowUp, Loader2, Mic, MicOff, Paperclip, Podcast, Settings2, X } from 'lucide-react';
 import {
   ACEPTA_ADJUNTOS_LYA, caracteresLya, formatoAdjuntoLya, MAX_LYA_ARCHIVOS_TURNO, MAX_LYA_CARACTERES,
 } from '@/lib/lya-chat';
@@ -7,7 +7,7 @@ import {
 const clave = a => JSON.stringify([a.name, a.size, a.lastModified]);
 const numero = new Intl.NumberFormat('es-CL');
 
-export default function LyaCallComposer({ call, alConfigurar, alActivar }) {
+export default function LyaCallComposer({ call, alConfigurar, alActivar, alPodcast, episodio }) {
   const id = useId();
   const selector = useRef(null);
   const campo = useRef(null);
@@ -18,6 +18,11 @@ export default function LyaCallComposer({ call, alConfigurar, alActivar }) {
   const [error, setError] = useState('');
   const cantidad = caracteresLya(texto);
   const excede = cantidad > MAX_LYA_CARACTERES;
+  // En directo, solo el comando explícito desvía el mensaje al estudio privado.
+  const orden = alPodcast && (texto.match(/^\s*\/podcast(?:\s+|$)/i) || (!call.activa &&
+    texto.match(/^\s*(?:lya[, ]+)?(?:crea(?:r|me)?|genera(?:r|me)?|haz(?:me)?)\s+(?:un\s+)?p[oó]dcast\s+(?:sobre|de)\s+/i)));
+  const comando = Boolean(orden);
+  const abrirPodcast = () => alPodcast({ tema: comando ? texto.slice(orden[0].length).trim() : '', borrador: !comando && texto.trim().length <= 140 ? texto.trim() : '' });
   const puedeEnviar = enLinea && (!archivos.length || call.archivosDisponibles) && !ocupado && !excede && Boolean(texto.trim() || archivos.length);
 
   const elegir = e => {
@@ -39,6 +44,7 @@ export default function LyaCallComposer({ call, alConfigurar, alActivar }) {
 
   const enviar = async e => {
     e.preventDefault();
+    if (comando && !ocupado) return abrirPodcast();
     if (!puedeEnviar) return;
     setOcupado(true);
     setError('');
@@ -57,13 +63,13 @@ export default function LyaCallComposer({ call, alConfigurar, alActivar }) {
     <div className="lya-caption"><label htmlFor={id}>Mensaje para Lya</label>
       <span id={id+'-cuenta'} className={excede ? 'text-destructive' : undefined}>{numero.format(cantidad)} / 20.000</span></div>
     <textarea ref={campo} id={id} rows={2} value={texto} maxLength={MAX_LYA_CARACTERES * 2} spellCheck
-      placeholder={enLinea ? "Escribe mientras hablamos…" : "¿En qué trabajamos hoy?"} disabled={ocupado}
+      placeholder={enLinea ? "Escribe mientras hablamos…" : alPodcast ? "Crea un podcast sobre…" : "¿En qué trabajamos hoy?"} disabled={ocupado}
       aria-describedby={`${id}-ayuda ${id}-cuenta`} aria-invalid={excede || undefined}
       onChange={e => { setTexto(e.target.value); call.avisarActividad(); }}
       onKeyDown={e => {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
           e.preventDefault();
-          if (puedeEnviar) e.currentTarget.form.requestSubmit();
+          if (puedeEnviar || comando) e.currentTarget.form.requestSubmit();
         }
       }} />
     {archivos.length > 0 && <ul className="sb-lya-archivos" aria-label="Adjuntos del mensaje">
@@ -78,18 +84,19 @@ export default function LyaCallComposer({ call, alConfigurar, alActivar }) {
       <button type="button" className="sb-small-btn" aria-label="Adjuntar archivos"
         disabled={ocupado || (enLinea && !call.archivosDisponibles) || archivos.length >= MAX_LYA_ARCHIVOS_TURNO}
         onClick={() => selector.current?.click()}><Paperclip aria-hidden="true" /></button>
-      {!enLinea && <button type="button" className="sb-small-btn lya-input-config" onClick={alConfigurar}>Ajustes</button>}
+      {!enLinea && <button type="button" className="sb-small-btn lya-input-config" aria-label="Ajustes" onClick={alConfigurar}><Settings2 /><span>Ajustes</span></button>}
+      {alPodcast && <button type="button" className="sb-small-btn lya-podcast-launch" onClick={abrirPodcast} disabled={ocupado} title={episodio || 'Investiga, escribe y produce con dos voces'}><Podcast />Podcast</button>}
       {enLinea && <button type="button" className="sb-small-btn sb-lya-mic" onClick={call.alternarMicro}
         aria-pressed={call.muted} aria-label={call.muted ? 'Activar micrófono' : 'Silenciar micrófono'}>
         {call.muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
       </button>}
-      {enLinea ? <button type="submit" className="sb-primary" disabled={!puedeEnviar}>
+      {comando ? <button type="submit" className="sb-primary lya-activate" disabled={ocupado}><ArrowUp />Abrir</button> : enLinea ? <button type="submit" className="sb-primary" disabled={!puedeEnviar}>
         {ocupado ? <Loader2 className="animate-spin" aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}
         {ocupado ? 'Enviando…' : 'Enviar'}
       </button> : <button type="button" className="sb-primary lya-activate" disabled={call.activa} onClick={alActivar}><Mic aria-hidden="true" />{call.activa ? 'Conectando…' : 'Activar voz'}</button>}
     </div>
     <div className="sb-lya-ayuda">
-      <span id={`${id}-ayuda`}>{!enLinea ? 'Borrador privado. Podrás enviarlo al conectar.' : call.archivosDisponibles ? 'Se comparte al enviar. Los videos se comparten como fotogramas.' : 'ElevenLabs todavía no habilitó archivos en esta llamada.'}</span>
+      <span id={`${id}-ayuda`}>{comando ? 'Abre el estudio sin enviar texto ni adjuntos a la llamada.' : !enLinea ? 'Borrador privado. Podrás enviarlo al conectar.' : call.archivosDisponibles ? 'Se comparte al enviar. Los videos se comparten como fotogramas.' : 'ElevenLabs todavía no habilitó archivos en esta llamada.'}</span>
     </div>
     {!enLinea && !texto && <div className="lya-prompts">{[
       ['Alianzas', 'Ayúdame a encontrar alianzas para '], ['Campaña', 'Quiero preparar una campaña para '], ['Cifras', 'Analicemos estos resultados de ']

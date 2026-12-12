@@ -14,7 +14,7 @@ const activa = estado => estado === 'iniciando' || estado === 'en_curso';
 const fecha = new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeZone: 'America/Santiago' });
 const fechaValida = valor => valor && Number.isFinite(Date.parse(valor)) ? fecha.format(new Date(valor)) : '';
 
-export default function LyaResearchDialog({ usuarioId }) {
+export default function LyaResearchDialog({ usuarioId, alPodcast }) {
   const [abierto, setAbierto] = useState(false);
   const [seleccion, setSeleccion] = useState(null);
   const titulo = useRef(null);
@@ -88,6 +88,8 @@ export default function LyaResearchDialog({ usuarioId }) {
       <div className="grid min-h-0 gap-4 overflow-y-auto overscroll-contain pr-1">
         {actual && iniciar.data?.investigacion?.id === actual.id && iniciar.data.revisarLimpieza &&
           <p role="alert" className="sb-note">No se pudo confirmar la eliminación de la copia pública temporal en ElevenLabs. Avisa a administración.</p>}
+        {alPodcast && actual?.estado === 'completada' && actual.fuentes?.some(f => f.extracto) &&
+          <button type="button" className="sb-primary" onClick={() => { abrir(false); alPodcast({ investigacion: actual }); }}>Crear podcast con esta investigación</button>}
         {actual ? <LyaResearchResult investigacion={actual} {...{ seguimiento, memoria, guardar }}
           volver={() => setSeleccion(null)} cerrar={() => abrir(false)} /> : <>
           <LyaResearchForm iniciar={iniciar} />
