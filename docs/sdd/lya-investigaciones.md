@@ -12,6 +12,14 @@ Decisión del 11 de diciembre de 2026. Se retira Parallel de la rama `codex/sdd-
 | Investigar desde la cuenta | Petición explícita versionada. Se consulta el grafo editorial en modo Read. Se conservan pasajes con fuente y enlaces en el historial privado del titular. Se mantienen tres solicitudes por 24 horas y la idempotencia. | Ninguna tarea externa ni aviso pendiente. El formulario anterior no autoriza proveedores nuevos. Un encargo antiguo incompleto queda identificado como interrumpido sin reenvío. Solo el titular puede confirmar un aprendizaje con consentimiento vigente. |
 | Revisar evidencia | La consulta de estado solo lee Base44. | No espera en bucle por un proveedor retirado. La rama no contiene ni invoca su cliente, sus secretos ni su webhook. |
 
+## Verificación de la lectura en Base44
+
+Seguimiento en `codex/sdd-lya-elevenlabs` sobre `fc28419`. El ensayo de lectura con 4,8 segundos de espera agotó su plazo antes de recibir la confirmación de alta. En voz, si transcurren 6 segundos de lectura, la herramienta devuelve las fuentes de respaldo sin esperar a que termine la importación. El servidor conserva la operación hasta procesar la baja. Si falla la confirmación, busca el nombre aleatorio exacto y la URL, exige una copia propia sin agentes vinculados y nunca fuerza la eliminación. Pruebas negativas con resultados de otros titulares, nombres distintos, fallo de transporte y copia vinculada.
+
+En esta rama se separa el tiempo disponible durante la llamada del disponible al pulsar Buscar fuentes en el panel. La lectura solicitada desde el panel puede esperar hasta 17 segundos por el alta, además del tiempo de descarga y retirada. La herramienta de voz sigue devolviendo fuentes si la lectura tarda más de seis segundos. Los resultados de respaldo indican el lector efectivo.
+
+Se probó con Datos de prueba y fuentes públicas. Durante la llamada sobre ALMA, la lectura superó seis segundos y la herramienta devolvió tres pasajes de MediaWiki y enlaces de actualidad. Desde el panel, ElevenLabs leyó la guía de documentos de ElevenAgents y devolvió un extracto. La baja de la copia del primer ensayo interrumpido respondió 204. La revisión posterior a los ensayos no encontró copias temporales de esta prueba. La consulta administrativa temporal se retiró al terminar. La cuenta ya tenía tres investigaciones en 24 horas, por lo que se mantuvo el cupo y se probó la obtención de fuentes sin crear un cuarto informe.
+
 ## Evidencia histórica del flujo retirado
 
 - La compilación y lint pasaron. El conjunto SDD pasó 49 pruebas y omitió una que requiere FFmpeg. En el navegador se probó con respuestas simuladas la llamada multimodal y el historial de investigación con guardado explícito.

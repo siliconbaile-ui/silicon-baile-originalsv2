@@ -1,5 +1,9 @@
 # Lya en llamada · Texto y adjuntos
 
+## Evidencia de integración del 11 de diciembre de 2026
+
+En Datos de prueba, dos sesiones de 26 y 28 segundos recuperaron cinco marcas con el buscador anterior. En `codex/sdd-lya-elevenlabs`, basada en `fc28419`, una llamada de 30 segundos con ElevenAgents y sin Parallel recuperó las mismas cinco marcas en un turno de 20.000 caracteres con PDF y nota Markdown. La respuesta de audio coincidió con el evento de texto. La herramienta devolvió extractos públicos. No se confirmó que Lya pronunciara el dominio de una fuente. Las cargas sin sesión y con el permiso alterado fueron rechazadas. La prueba de integración usó el socket y texto sintético, sin micrófono físico. Falta medir la estabilidad de una conversación prolongada.
+
 AGT-03 / QA-40 · Una señal de cierre o error de una conversación anterior no debe interrumpir la nueva. Una caída de la llamada activa debe distinguirse de colgar por decisión del usuario. Se expone el código numérico de cierre cuando está disponible, sin conservar la URL, los mensajes ni el motivo textual del proveedor. Una herramienta lenta debe devolver el control antes del límite del agente.
 
 | Requisito | Contrato | Aceptación |

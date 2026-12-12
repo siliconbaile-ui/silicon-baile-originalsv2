@@ -26,6 +26,7 @@ test('ElevenLabs recibe solo la URL pública y se elimina la copia identificada 
   const llamadas = [];
   const fetcher = async (destino, args) => {
     llamadas.push([args.method, new URL(destino).pathname.split('/knowledge-base')[1]]);
+    assert.equal(args.redirect, 'manual');
     if (args.method === 'POST') {
       const body = JSON.parse(args.body);
       assert.deepEqual(Object.keys(body).sort(), ['enable_auto_sync', 'name', 'url']);
@@ -98,4 +99,45 @@ test('un titular no basta para afirmar que se leyó una página', () => {
   const ficha = informeFuentesLya({ fuentes: [{ titulo: 'Titular del día', url: 'https://news.google.com/noticia' }] });
   assert.equal(ficha.hallazgos.length, 0);
   assert.match(ficha.resumen, /No pude verificar/);
+});
+
+test('si la página tarda demasiado, la llamada recibe fuentes y la copia se retira al terminar', async () => {
+  let continuar;
+  let fondo;
+  let borrada = false;
+  const fetcher = async (_, args) => {
+    if (args.method === 'POST') return new Promise(resolve => { continuar = () => resolve(alta(args)); });
+    if (args.method === 'GET') return new Response('Lectura posterior.');
+    borrada = true;
+    return new Response(null, { status: 204 });
+  };
+  const r = await buscarFuentesLya(consulta, { ...fuentes, fetcher, plazo: 3, diferir: tarea => { fondo = tarea; } });
+  assert.equal(r.lectura, 'lectura_demorada');
+  assert.equal(r.proveedor, 'MediaWiki');
+  assert.equal(borrada, false);
+  continuar();
+  await fondo;
+  assert.equal(borrada, true);
+});
+
+test('tras una pérdida de respuesta solo se retira la copia personal de esta lectura sin agentes asociados', async () => {
+  for (const otro of [{}, { name: 'Otra' }, { access_info: { is_creator: false } }, { dependent_agents: [{}] }, { url: url + 'Otro' }]) {
+    let nombre;
+    let baja = false;
+    const fetcher = async (_, args) => {
+      if (args.method === 'POST') {
+        nombre = JSON.parse(args.body).name;
+        throw new DOMException('plazo', 'TimeoutError');
+      }
+      if (args.method === 'GET') return Response.json({ documents: [{
+        name: nombre, type: 'url', url, id: 'copia', dependent_agents: [], access_info: { is_creator: true }, ...otro,
+      }] });
+      baja = true;
+      return new Response(null, { status: 204 });
+    };
+    const r = await leerPaginaEleven({ url, consulta, clave, fetcher });
+    assert.equal(r.estado, 'tiempo_agotado');
+    assert.equal(baja, !Object.keys(otro).length);
+    assert.equal(Boolean(r.revisarLimpieza), !baja);
+  }
 });
