@@ -75,6 +75,9 @@
 }
 .lya-episode span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .lya-episode small { color: var(--peach); }
+.lya-episode button.lya-monitor, .lya-actions .lya-monitor { justify-content: center; color: #e8a87c; border: 1px solid #e8a87c59; background: #1c1f2a; border-radius: 8px; }
+.lya-episode button.lya-monitor { flex: 0 0 auto; width: auto; padding-inline: 10px; }
+.lya-flow[data-live=true] .lya-actions .lya-monitor { padding-inline: 10px; font-size: 12px; }
 .lya-console:has(.lya-episode) .lya-prompts { display: none; }
 .lya-console:has(.lya-episode) .lya-scene { container: escena-podcast / size; overflow: hidden; }
 @container escena-podcast (max-height: 134px) {

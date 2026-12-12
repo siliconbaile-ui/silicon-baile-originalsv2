@@ -144,6 +144,9 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
     url: signed_url, usuario: context.user.id, alcance: alcanceAdjuntos(getRequest()),
     clave: claveElevenLabs(), duracion: MAX_LLAMADA_SEG,
   });
+  if (pruebaEnRama) {
+    contexto += '\nEstudio de prueba durante la llamada. Si el oyente pide investigar un tema para un podcast, utiliza la herramienta web con el tema público. Al terminar la lectura, guíalo a Podcast y Fuentes de la llamada, donde puede revisar el guion, elegir dos voces y confirmar el uso de caracteres. Para oír el montaje sin colgar, puede pulsar Escuchar en privado y después Volver a conversar. No afirmes que has generado o guardado un capítulo. La persona realiza esas acciones en el estudio.';
+  }
   return { disponible: true, signed_url, adjuntos, herramientas: data.probar_herramientas, lecturaDiferida: pruebaEnRama, variables: { nombre: (context.user.full_name || 'oyente').split(' ')[0], hora, contexto } };
 });
 

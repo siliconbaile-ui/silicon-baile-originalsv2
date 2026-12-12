@@ -15,7 +15,8 @@ export default function AgentCallDock() {
     </div>
     {ultimo && <p className="line-clamp-2 text-xs text-muted-foreground"><strong className={ultimo.quien === 'agente' ? 'text-primary' : 'text-mint'}>{ultimo.quien === 'agente' ? 'Lya' : 'Tú'}:</strong> {ultimo.texto}</p>}
     <div className="flex gap-2">
-      <button type="button" className="sb-btn" onClick={call.alternarMicro} aria-pressed={call.muted} disabled={call.estado !== 'en_llamada'}>{call.muted ? <MicOff /> : <Mic />}{call.muted ? 'Activar' : 'Silenciar'}</button>
+      {call.escuchaPrivada ? <button type="button" className="sb-btn" onClick={call.volverAVoz}><Mic />Volver a conversar</button> :
+        <button type="button" className="sb-btn" onClick={call.alternarMicro} aria-pressed={call.muted} disabled={call.estado !== 'en_llamada'}>{call.muted ? <MicOff /> : <Mic />}{call.muted ? 'Activar' : 'Silenciar'}</button>}
       <button type="button" className="sb-primary" onClick={call.colgar}>{call.estado === 'conectando' ? <Loader2 className="animate-spin" /> : <PhoneOff />}Colgar</button>
     </div>
   </aside>;

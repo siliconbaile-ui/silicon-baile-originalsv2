@@ -86,7 +86,7 @@ export default function LyaCallComposer({ call, alConfigurar, alActivar, alPodca
         onClick={() => selector.current?.click()}><Paperclip aria-hidden="true" /></button>
       {!enLinea && <button type="button" className="sb-small-btn lya-input-config" aria-label="Ajustes" onClick={alConfigurar}><Settings2 /><span>Ajustes</span></button>}
       {alPodcast && <button type="button" className="sb-small-btn lya-podcast-launch" onClick={abrirPodcast} disabled={ocupado} title={episodio || 'Investiga, escribe y produce con dos voces'}><Podcast />Podcast</button>}
-      {enLinea && <button type="button" className="sb-small-btn sb-lya-mic" onClick={call.alternarMicro}
+      {enLinea && !call.escuchaPrivada && <button type="button" className="sb-small-btn sb-lya-mic" onClick={call.alternarMicro}
         aria-pressed={call.muted} aria-label={call.muted ? 'Activar micrófono' : 'Silenciar micrófono'}>
         {call.muted ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
       </button>}

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { useAgentCall } from '@/lib/agent-call';
 import { useRouter } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { AudioLines, ChevronRight, CirclePause, Download, Loader2, Mic, Pause, Play, Plus, RotateCw, Trash2 } from 'lucide-react';
@@ -38,6 +39,7 @@ function liberarPista(ref) {
   const pista = ref.current;
   if (!pista) return;
   ref.current = null;
+  pista.ontimeupdate = null;
   pista.pause();
   pista.removeAttribute('src');
   pista.load();
@@ -81,15 +83,17 @@ export default function EstudioBloques({ capitulo, catalogo = [], sinGuardar }) 
 }
 
 // Lya abre únicamente el borrador privado de esta conversación. El diálogo y el cierre pertenecen al chat.
-export function EditorPodcastLya({ capitulo, catalogo = [], ocupado, setOcupado, alActualizar, alMontar, alCambiar }) {
+export function EditorPodcastLya({ capitulo, catalogo = [], ocupado, setOcupado, alActualizar, alMontar, alCambiar, reproductores }) {
   if (!capitulo?.id || !capitulo.updated_date || capitulo.archivo_id) {
     return <p role="alert">Abre un borrador privado sin un original asociado para editarlo con Lya.</p>;
   }
   return <Editor key={capitulo.id} capitulo={capitulo} catalogo={catalogo} ocupado={ocupado} setOcupado={setOcupado}
-    alActualizar={alActualizar} alMontar={alMontar} alCambiar={alCambiar} />;
+    alActualizar={alActualizar} alMontar={alMontar} alCambiar={alCambiar} reproductores={reproductores} />;
 }
 
-function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado, alActualizar, alMontar, alCambiar }) {
+function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado, alActualizar, alMontar, alCambiar, reproductores }) {
+  const call = useAgentCall();
+  const escuchaBloqueada = call?.activa && !call.escuchaPrivada;
   const { user } = useAuth();
   const uid = useId();
   const claveVoces = 'sb-ensayo-voz:' + user?.id + ':' + capitulo.id;
@@ -132,10 +136,24 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado, alActualiz
     vigente.current = true;
     return () => { vigente.current = false; pausa.current = true; liberarPista(pista); };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const reproductor = montaje.current;
     return () => reproductor?.pause();
-  }, [audio]);
+  }, [audio, escuchaBloqueada]);
+  useLayoutEffect(() => {
+    if (escuchaBloqueada) {
+      liberarPista(pista);
+      setPrevia(null);
+    }
+    return () => liberarPista(pista);
+  }, [escuchaBloqueada]);
+  useImperativeHandle(reproductores, () => ({
+    detener() {
+      montaje.current?.pause();
+      liberarPista(pista);
+      setPrevia(null);
+    },
+  }), []);
   useEffect(() => { notificarMontaje.current = alMontar; }, [alMontar]);
   useEffect(() => {
     if (!audio) return;
@@ -166,7 +184,7 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado, alActualiz
     setPrevia(null);
   };
   const escucharFrase = async indice => {
-    if (ocupado || plan?.bloques[indice]?.estado !== 'listo') return;
+    if (escuchaBloqueada || ocupado || plan?.bloques[indice]?.estado !== 'listo') return;
     montaje.current?.pause();
     const misma = previa?.indice === indice && pista.current;
     if (misma && previa.estado === 'sonando') {
@@ -189,6 +207,7 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado, alActualiz
       if (!misma) {
         const { url } = await escuchar({ data: { id: capitulo.id, revision: base.revision, voces, plan: plan.plan, indice } });
         if (pista.current !== reproductor) return;
+        reproductor.ontimeupdate = call?.avisarActividad || null;
         reproductor.onended = () => { if (pista.current === reproductor) detenerPrevia(); };
         reproductor.onerror = fallo;
         reproductor.src = url;
@@ -379,7 +398,7 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado, alActualiz
           {estado && <small data-status={estado}>
             <span id={uid + '-estado-' + i}>{etiqueta[estado]}</span>
             {estado === 'listo' && <button type="button" className="pf-preview" aria-label={control} title={control}
-              data-playing={escucha === 'sonando'} disabled={ocupado || escucha === 'cargando'} onClick={() => escucharFrase(i)}>
+              data-playing={escucha === 'sonando'} disabled={escuchaBloqueada || ocupado || escucha === 'cargando'} onClick={() => escucharFrase(i)}>
               {escucha === 'cargando' ? <Loader2 aria-hidden="true" className="animate-spin" />
                 : escucha === 'sonando' ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
             </button>}
@@ -405,8 +424,11 @@ function Editor({ capitulo, catalogo, alGuardar, ocupado, setOcupado, alActualiz
         <input type="checkbox" checked={acepto} onChange={e => setAcepto(e.target.checked)} />
         Autorizo el uso de {numero.format(plan.caracteres)} caracteres en ElevenLabs para esta versión.
       </label>}
-      {audio && <div className="pf-listen">
-        <audio ref={montaje} src={audio.url} controls preload="metadata" onPlay={detenerPrevia} aria-label="Escuchar montaje privado" />
+      {escuchaBloqueada && <p role="status">{reproductores
+        ? audio ? 'Montaje listo. Pulsa «Escuchar en privado» para reproducirlo.' : 'La reproducción se habilita al elegir «Escuchar en privado».'
+        : 'Abre el estudio de Lya en Agent Connect para escuchar durante la llamada.'}</p>}
+      {audio && !escuchaBloqueada && <div className="pf-listen">
+        <audio ref={montaje} src={audio.url} controls preload="metadata" onPlay={detenerPrevia} onTimeUpdate={call?.avisarActividad} aria-label="Escuchar montaje privado" />
         <span title={audio.sha256}>{Math.round(audio.duracion_seg)} s · SHA-256 {audio.sha256.slice(0, 10)}</span>
       </div>}
       {caducado && <p role="status">Renueva el acceso para volver a escuchar este montaje sin generar voces.</p>}

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { cargarAdjuntoPrivadoLya, cerrarAgente, iniciarAgente } from '@/lib/agente.functions';
-import { aBase64, abrirMicrofono, crearAltavoz } from '@/lib/agent-audio';
+import { abrirMicrofono, aislarAudio, avisarActividadVoz, crearAltavoz, enviarMuestraVoz, reproducirVoz, volverAlMicrofono } from '@/lib/agent-audio';
 import { ejecutarHerramientaLya } from '@/lib/lya-tools.functions';
 import { useAuth } from '@/lib/AuthContext';
 import { responderHerramientaLya } from '@/lib/lya-turno-herramienta';
@@ -18,6 +18,7 @@ export function useElevenAgent() {
   const [error, setError] = useState('');
   const [mensajes, setMensajes] = useState([]);
   const [muted, setMuted] = useState(false);
+  const [escucha, setEscucha] = useState(null);
   const [hablando, setHablando] = useState(false);
   const [fuentes, setFuentes] = useState([]);
   const [lecturaPodcast, setLecturaPodcast] = useState(null);
@@ -31,7 +32,7 @@ export function useElevenAgent() {
     s.abort.abort();
     clearInterval(s.timer); s.altavoz?.callar(); s.mic?.cerrar(); s.ws?.close(); s.mic?.ctx.close();
     if (s.conversationId) cerrar({ data: { conversation_id: s.conversationId } }).catch(() => {});
-    setInicio(null); setArchivosDisponibles(false); setHablando(false); setHerramienta(null); setEstado(final);
+    setEscucha(null); setMuted(false); setInicio(null); setArchivosDisponibles(false); setHablando(false); setHerramienta(null); setEstado(final);
   };
 
   const responderHerramienta = (s, evento) => responderHerramientaLya(s, evento, {
@@ -51,7 +52,7 @@ export function useElevenAgent() {
       s.herramientas = r.herramientas && consentimiento.probar_herramientas;
       s.lecturaDiferida = r.lecturaDiferida;
       s.adjuntos = r.adjuntos;
-      s.mic = await abrirMicrofono(chunk => { if (s.ws?.readyState === 1 && s.listo) s.ws.send(JSON.stringify({ user_audio_chunk: aBase64(chunk) })); });
+      s.mic = await abrirMicrofono(chunk => enviarMuestraVoz(s, chunk));
       if (sesion.current !== s) { s.mic.cerrar(); void s.mic.ctx.close(); return; }
       s.altavoz = crearAltavoz(s.mic.ctx);
       s.timer = setInterval(() => setHablando(s.altavoz.hablando()), 200);
@@ -69,7 +70,7 @@ export function useElevenAgent() {
           setArchivosDisponibles(Boolean(s.adjuntos && s.adjuntos.id === s.conversationId));
           setEstado('en_llamada');
         }
-        else if (m.type === 'audio') s.altavoz.reproducir(m.audio_event.audio_base_64);
+        else if (m.type === 'audio') reproducirVoz(s, m.audio_event.audio_base_64);
         else if (m.type === 'interruption') s.altavoz.callar();
         else if (m.type === 'ping') s.ws.send(JSON.stringify({ type: 'pong', event_id: m.ping_event.event_id }));
         else if (m.type === 'agent_response') setMensajes(v => [...v, { quien: 'agente', texto: m.agent_response_event.agent_response, evento: m.agent_response_event.event_id }]);
@@ -100,9 +101,25 @@ export function useElevenAgent() {
   };
 
   const alternarMicro = () => {
-    const track = sesion.current?.mic?.stream.getAudioTracks()[0];
-    if (!track) return;
+    const s = sesion.current;
+    const track = s?.mic?.stream.getAudioTracks()[0];
+    if (s?.escucha || !track || track.readyState === 'ended') return;
     track.enabled = !track.enabled; setMuted(!track.enabled);
+  };
+
+  const aislarEscucha = () => {
+    const id = aislarAudio(sesion.current);
+    if (!id) return false;
+    setEscucha(id); setMuted(true); setHablando(false);
+    return true;
+  };
+
+  const volverAVoz = () => {
+    const s = sesion.current;
+    if (!volverAlMicrofono(s, escucha)) return false;
+    setEscucha(null);
+    setMuted(!s.mic.stream.getAudioTracks()[0]?.enabled);
+    return true;
   };
 
   const enviar = async (texto, archivos) => {
@@ -148,13 +165,7 @@ export function useElevenAgent() {
     }
   };
 
-  const avisarActividad = () => {
-    const s = sesion.current;
-    const ahora = Date.now();
-    if (!s?.listo || s.ws.readyState !== WebSocket.OPEN || ahora - (s.actividad ?? 0) < 5000) return;
-    s.actividad = ahora;
-    s.ws.send(JSON.stringify({ type: 'user_activity' }));
-  };
+  const avisarActividad = () => avisarActividadVoz(sesion.current);
 
   const valorar = (evento, voto) => {
     const s = sesion.current;
@@ -172,5 +183,6 @@ export function useElevenAgent() {
   }, [user?.id]);
 
   return { estado, inicio, error, mensajes, muted, hablando, fuentes, lecturaPodcast, herramienta, archivosDisponibles,
-    empezar, colgar: () => terminar(), alternarMicro, enviar, avisarActividad, valorar };
+    empezar, colgar: () => terminar(), alternarMicro, enviar, avisarActividad, valorar,
+    escuchaPrivada: Boolean(escucha), aislarEscucha, volverAVoz };
 }

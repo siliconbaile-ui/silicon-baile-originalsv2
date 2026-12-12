@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { AudioLines, LockKeyhole, ChevronRight, FileText, Settings2, SlidersHorizontal, Globe2, Loader2, LogIn, PhoneCall, PhoneOff, ThumbsDown, ThumbsUp } from 'lucide-react';
@@ -23,10 +23,9 @@ import LyaResearchDialog from '@/components/silicon/agent/LyaResearchDialog';
 const LyaPodcast = lazy(() => import('./LyaPodcast'));
 const ESTADO = { idle: 'Listo para llamar', conectando: 'Conectando con Lya…', en_llamada: 'En llamada', terminada: 'Llamada terminada', error: 'Sin conexión' };
 
-function EscuchaPrivada({ pista, alVencer }) {
-  const ref = useRef(null);
+function EscuchaPrivada({ pista, alVencer, ref, actividad }) {
   const radio = useAudio();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
     const timer = setTimeout(() => {
       // El enlace firmado caduca para nuevas escuchas. No cortar una reproducción iniciada.
@@ -38,9 +37,9 @@ function EscuchaPrivada({ pista, alVencer }) {
       el.removeEventListener('pause', alVencer);
       el.pause();
     };
-  }, [pista, alVencer]);
+  }, [pista, alVencer, ref]);
   return <audio ref={ref} aria-label="Escuchar podcast en el chat" controls preload="metadata" src={pista.url}
-    onError={alVencer} onPlay={() => { if (radio?.status === 'playing') radio.toggle(); }} />;
+    onError={alVencer} onTimeUpdate={actividad} onPlay={() => { if (radio?.status === 'playing') radio.toggle(); }} />;
 }
 
 function RelojLlamada({ inicio }) {
@@ -88,6 +87,11 @@ function PanelVoz({ visible }) {
   const [panel, setPanel] = useState('');
   const [podcast, setPodcast] = useState(null);
   const [episodio, setEpisodio] = useState(null);
+  const reproductor = useRef(null);
+  const volverAVoz = () => {
+    reproductor.current?.pause();
+    call.volverAVoz();
+  };
   const vencerAudio = useCallback(() => {
     setEpisodio(anterior => anterior?.url ? { ...anterior, url: null, vencido: true } : anterior);
   }, []);
@@ -105,7 +109,7 @@ function PanelVoz({ visible }) {
   const bloqueada = sinClave || (usarPrueba ? sinPerfil || !enPruebas && apagada : apagada && !faltaElegir);
   const verificando = user && !activa && voz.isPending;
   const prepararContexto = visible && !!user && aceptado && !activa && !usarPrueba && !apagada && !sinClave;
-  const estadoVoz = activa ? call.hablando ? 'Lya está hablando' : call.muted ? 'Micrófono silenciado' : ESTADO[call.estado]
+  const estadoVoz = activa ? call.escuchaPrivada ? 'Escucha privada' : call.hablando ? 'Lya está hablando' : call.muted ? 'Micrófono silenciado' : ESTADO[call.estado]
     : !user ? 'Acceso con cuenta' : verificando ? 'Verificando voz…' : voz.isError ? 'Revisar conexión' : sinClave ? 'Voz sin configurar'
     : faltaElegir ? enPruebas && voz.data.perfil?.listo ? 'Catalina disponible' : 'Voz habitual apagada' : bloqueada ? 'Voz no disponible' : usarPrueba ? 'Lya de prueba'
     : call.estado === 'terminada' ? 'Llamada finalizada' : 'Voz disponible';
@@ -168,8 +172,9 @@ function PanelVoz({ visible }) {
         <button type="button" onClick={() => setPodcast({ retomar: episodio.id })}>
           <AudioLines /><span>{episodio.titulo}</span><small>{episodio.vencido ? 'Renovar acceso' : episodio.url ? 'Editar montaje' : 'Editar guion'}</small><ChevronRight />
         </button>
-        {episodio.url && visible && !activa && !podcast &&
-          <EscuchaPrivada pista={episodio} alVencer={vencerAudio} />}
+        {episodio.url && visible && !podcast && (activa && !call.escuchaPrivada
+          ? <button type="button" className="lya-monitor" onClick={call.aislarEscucha}>Escuchar en privado</button>
+          : <EscuchaPrivada ref={reproductor} pista={episodio} alVencer={vencerAudio} actividad={call.avisarActividad} />)}
       </div>}
       <LyaCallComposer call={call} alActivar={activar} alConfigurar={() => setPanel('ajustes')}
         alPodcast={enPruebas ? setPodcast : null} episodio={episodio?.titulo} />
@@ -204,13 +209,14 @@ function PanelVoz({ visible }) {
         </div>
       </div>}
       {call.error && !activa && <p className="lya-error" role="alert">{call.error}</p>}
-      {(fuente || (!activa && hayChat)) && <div className="lya-results">
+      {!call.escuchaPrivada && (fuente || (!activa && hayChat)) && <div className="lya-results">
         {fuente && <button type="button" className="lya-link lya-source" onClick={() => setPanel('fuentes')}>
           <Globe2 /><span>Fuentes ({call.fuentes.length}){activa && <small>{dominioFuente(fuente.url)} · {fuente.titulo}</small>}</span>
         </button>}
         {!activa && hayChat && <button type="button" className="lya-link" onClick={() => setPanel('acta')}><FileText />Transcripción y acta <ChevronRight /></button>}
       </div>}
       <div className="lya-actions">
+        {activa && call.escuchaPrivada && <button type="button" className="sb-btn lya-monitor" onClick={volverAVoz}>Volver a conversar</button>}
         {!activa && user && !verificando && <p role="status" className="lya-step" data-aviso={bloqueada || voz.isError}>{motivo}</p>}
         {isLoadingAuth ? null : !user ? <button type="button" className="sb-primary" onClick={() => navigateToLogin()}><LogIn />Inicia sesión para hablar</button>
           : activa ? <button type="button" className="sb-btn lya-stop" onClick={call.colgar}><PhoneOff />Colgar</button>
