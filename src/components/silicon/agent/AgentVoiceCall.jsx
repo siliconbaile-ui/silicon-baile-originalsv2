@@ -206,20 +206,20 @@ function PanelVoz() {
           {admin && <><LyaToolsPreview alPreparar={voz.refetch} /><MarcelaPreview /></>}
           <h3>Memoria y contexto</h3>
           {!prepararContexto && <p className="sb-note">{usarPrueba || faltaElegir ? 'La voz de prueba no recibe recuerdos ni mensajes privados de la mesa.' : 'Al aceptar la transmisión de voz podrás elegir si quieres incluir recuerdos y mensajes autorizados.'}</p>}
-              {prepararContexto && (memoria.isPending || agentConnect.isPending) && <p className="sb-note" role="status">Consultando las opciones de contexto para esta llamada…</p>}
-    {prepararContexto && memoria.data?.permitida && memoria.data?.grafoDisponible && memoria.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-memoria-voz">
-      <input id="incluir-memoria-voz" type="checkbox" checked={usarMemoria} onChange={e => setUsarMemoria(e.target.checked)} />
-      <span>Incluir hasta los seis recuerdos personales más recientes ({memoria.data.cantidad} guardados) en esta llamada privada.</span>
-    </label>}
-    {prepararContexto && (memoria.isError || (memoria.data?.permitida && memoria.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La memoria personal no está disponible para esta llamada.</p>}
-    {prepararContexto && agentConnect.data?.elegible && agentConnect.data?.grafoDisponible && agentConnect.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-agent-connect-voz">
-      <input id="incluir-agent-connect-voz" type="checkbox" checked={usarAgentConnect} onChange={e => setUsarAgentConnect(e.target.checked)} />
-      <span>Incluir hasta seis mensajes de Agent Connect consentidos por sus autores ({agentConnect.data.cantidad} disponibles) en esta llamada privada.</span>
-    </label>}
-    {prepararContexto && (agentConnect.isError || (agentConnect.data?.elegible && agentConnect.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La conversación compartida no está disponible para esta llamada.</p>}
+          {prepararContexto && (memoria.isPending || agentConnect.isPending) && <p className="sb-note" role="status">Consultando las opciones de contexto para esta llamada…</p>}
+          {prepararContexto && memoria.data?.permitida && memoria.data?.grafoDisponible && memoria.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-memoria-voz">
+            <input id="incluir-memoria-voz" type="checkbox" checked={usarMemoria} onChange={e => setUsarMemoria(e.target.checked)} />
+            <span>Incluir hasta los seis recuerdos personales más recientes ({memoria.data.cantidad} guardados) en esta llamada privada.</span>
+          </label>}
+          {prepararContexto && (memoria.isError || (memoria.data?.permitida && memoria.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La memoria personal no está disponible para esta llamada.</p>}
+          {prepararContexto && agentConnect.data?.elegible && agentConnect.data?.grafoDisponible && agentConnect.data.cantidad > 0 && <label className="flex items-start gap-2 text-sm" htmlFor="incluir-agent-connect-voz">
+            <input id="incluir-agent-connect-voz" type="checkbox" checked={usarAgentConnect} onChange={e => setUsarAgentConnect(e.target.checked)} />
+            <span>Incluir hasta seis mensajes de Agent Connect consentidos por sus autores ({agentConnect.data.cantidad} disponibles) en esta llamada privada.</span>
+          </label>}
+          {prepararContexto && (agentConnect.isError || (agentConnect.data?.elegible && agentConnect.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La conversación compartida no está disponible para esta llamada.</p>}
 
           {prepararContexto && memoria.isSuccess && agentConnect.isSuccess && !memoria.data?.cantidad && !agentConnect.data?.cantidad && <p className="sb-note">No hay recuerdos ni mensajes disponibles para compartir.</p>}
-          <p className="sb-note">{TEXTO_CONSENTIMIENTO_LLAMADA}</p>
+          <details className="sb-room-voice-notice"><summary>Privacidad de la llamada</summary><p className="sb-note">{TEXTO_CONSENTIMIENTO_LLAMADA}</p></details>
           <button type="button" className="sb-primary" onClick={() => setPanel('')}>Volver a Lya</button>
         </>}
       </DialogContent>

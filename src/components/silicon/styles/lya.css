@@ -82,10 +82,25 @@
 .lya-error, .lya-flow [role=alert] { color: #ffb4ad; font-size: 13px; }
 .lya-flow .lya-stop { color: #ffb5aa; border-color: #bb695e; background: #4d252a; }
 .lya-live-state { color: #95ead9; font-size: 14px; }
-.lya-settings { max-height: 88dvh; overflow: auto; }
+.lya-settings[role=dialog] {
+  max-height: 92dvh; overflow: auto; background: linear-gradient(144deg,#272334,#181721 57%);
+  border-radius: 21px; border: 1px solid #ffffff30; font-family: var(--font-sans,system-ui), sans-serif;
+  gap: 12px; padding: clamp(14px,2vw,25px); width: min(95vw,530px); color: #fff7ed;
+}
+.lya-settings h2, .lya-settings h3 { font-family: inherit; font-weight: 650; letter-spacing: -.035em; }
+.lya-settings h2 { font-size: 24px; }
+.lya-settings h3 { font-size: 16px; }
+.lya-settings .sb-room-voice-notice { border-top: 0; }
+.lya-settings .sb-room-voice-notice summary { padding: 7px 0 10px; }
+.lya-settings .sb-note { font-size: 13px; line-height: 1.45; }
+@media (max-width:540px) {
+  .lya-settings[role=dialog] { gap: 9px; }
+  .lya-settings .sb-room-voice-notice summary { padding-block: 5px 9px; }
+}
 .lya-setup-info { padding: 12px; gap: 12px; background: hsl(var(--muted)); border-radius: 14px; font-size: 14px; }
 .lya-flow[data-chat=true] .lya-scene { flex: none; height: clamp(70px,13dvh,150px); }
-.lya-flow[data-chat=true] .lya-river svg { transform: scale(.42); }
+.lya-flow[data-chat=true] .lya-river { bottom: 0; }
+.lya-flow[data-chat=true] .lya-river svg { transform: scale(.8); }
 .lya-flow[data-chat=true] .lya-greeting { display: none; }
 .lya-history { display: flex; flex: 1; flex-direction: column; padding: 0 clamp(12px,2vw,36px) 8px; }
 .lya-transcript { min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 8px; font-size: 14px; scrollbar-width: thin; }
@@ -135,7 +150,7 @@
   .lya-flow[data-live=true] .lya-stop { padding-inline: 13px; }
   .lya-history { padding-inline: 9px; }
   .lya-live-state { font-size: 12px; }
-  .lya-flow[data-chat=true] .lya-scene { height: 55px; }
+  .lya-flow[data-chat=true] .lya-scene { height: 61px; }
   .lya-transcript { font-size: 13px; }
   .lya-flow .sb-lya-ayuda { font-size: 10px; }
 }
