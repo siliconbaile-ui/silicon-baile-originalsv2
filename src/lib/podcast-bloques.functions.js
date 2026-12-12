@@ -8,7 +8,7 @@ import { claveElevenLabs, usadoMes, vocesElevenLabs } from '@/lib/elevenlabs.ser
 import { cotizarPodcast, estudioPodcast, generarFrase, montarFrases } from '@/lib/podcast-bloques.server';
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
-const seleccion = z.object({ id, revision: z.iso.datetime({ offset: true }), voces: z.tuple([id, id]) });
+const seleccion = z.object({ id, revision: z.iso.datetime({ offset: true, local: true }), voces: z.tuple([id, id]) });
 const version = seleccion.extend({ plan: z.string().regex(/^[0-9a-f]{64}$/) });
 
 function estudio(context) {

@@ -28,7 +28,7 @@ export const estadoElevenLabs = createServerFn({ method: 'GET' }).middleware([re
 });
 
 export const generarVozCapitulo = createServerFn({ method: 'POST' }).middleware([requireUser])
-  .inputValidator(z.object({ id: z.string().min(1).max(64), revision: z.iso.datetime({ offset: true }), voice_id: z.string().min(1).max(64), voz_nombre: z.string().max(120), model_id: z.enum(MODELOS_VOZ.map(m => m.id)) }))
+  .inputValidator(z.object({ id: z.string().min(1).max(64), revision: z.iso.datetime({ offset: true, local: true }), voice_id: z.string().min(1).max(64), voz_nombre: z.string().max(120), model_id: z.enum(MODELOS_VOZ.map(m => m.id)) }))
   .handler(async ({ data, context }) => {
     assertAdmin(context);
     if (!claveElevenLabs()) throw new Error('Falta la clave de ElevenLabs.');
