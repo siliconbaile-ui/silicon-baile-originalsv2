@@ -7,7 +7,7 @@ import { ahoraIso, assertAdmin, firma } from '@/lib/admin.server';
 import { diaSantiago } from '@/lib/fechas';
 import { MAX_LLAMADA_SEG, TOPE_AGENTE_SEG_MES } from '@/lib/elevenlabs-constantes';
 import { claveElevenLabs, muestrasMarcelaElevenLabs, usadoMes } from '@/lib/elevenlabs.server';
-import { agenteLyaPrueba, cargarArchivoConversacionLya, contextoAgente, conversacion, prepararAgenteLyaPrueba, sincronizarAgente, urlFirmada } from '@/lib/agente.server';
+import { agenteLyaPrueba, cargarArchivoConversacionLya, contextoAgente, conversacion, perfilVozPruebaLya, prepararAgenteLyaPrueba, sincronizarAgente, urlFirmada } from '@/lib/agente.server';
 import { TEXTO_CONSENTIMIENTO_LLAMADA, TEXTO_PRUEBA_LYA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
 import { VERSION_CONSENTIMIENTO_MEMORIA } from '@/lib/memoria-lya-consentimiento';
 import { leerMemoriasPersonalesAura } from '@/lib/neo4j-aura.server';
@@ -29,6 +29,7 @@ export const estadoVozPruebaLya = createServerFn({ method: 'GET' }).middleware([
       enPruebas: true,
       vozHabitual: Boolean(habitual?.activo && habitual.agent_id),
       configurada: Boolean(claveElevenLabs()),
+      perfil: claveElevenLabs() ? await perfilVozPruebaLya() : null,
     };
   });
 

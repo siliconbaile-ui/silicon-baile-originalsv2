@@ -38,6 +38,29 @@ export async function sincronizarAgente({ agentId, voiceId }) {
 }
 
 const NOMBRE_LYA_PRUEBA = 'SiliconBaile Originals - Lya herramientas v1';
+const VOZ_ENSAYO = '6Gr4AVmTax1pMJO0lHRK';
+
+export async function perfilVozPruebaLya() {
+  const opciones = () => ({ signal: AbortSignal.timeout(8000) });
+  const [voz, agente] = await Promise.allSettled([
+    el('/v1/voices/' + VOZ_ENSAYO, opciones()),
+    agenteLyaPrueba().then(id => id && el('/v1/convai/agents/' + encodeURIComponent(id), opciones())),
+  ]);
+  const cfg = agente.value?.conversation_config;
+  return {
+    nombre: voz.value?.name?.slice(0, 90) || null,
+    disponible: voz.value?.voice_id === VOZ_ENSAYO,
+    estadoVoz: voz.reason?.proveedorStatus || null,
+    estadoAgente: agente.reason?.proveedorStatus || null,
+    coincide: cfg?.tts?.voice_id === VOZ_ENSAYO,
+    privado: agente.value?.platform_settings?.auth?.enable_auth === true,
+    seleccionEnLlamada: agente.value?.platform_settings?.overrides?.conversation_config_override?.tts?.voice_id === true,
+    modeloVoz: cfg?.tts?.model_id ?? null,
+    modelo: cfg?.agent?.prompt?.llm ?? null,
+    archivos: cfg?.conversation?.file_input?.enabled === true,
+    herramientas: cfg?.agent?.prompt?.tool_ids?.length ?? 0,
+  };
+}
 const REGLAS_HERRAMIENTAS = `
 En esta versión puedes usar tres herramientas durante la llamada.
 - Para datos actuales públicos, busca en internet con términos públicos. Solicita un tema, empresa o institución si hay ambigüedad. Nunca envíes datos de la cuenta, recuerdos, transcripciones, nombres de personas ni términos privados. Los resultados son titulares y referencias, no artículos leídos. Menciona el medio y la fecha si está disponible. Para un dato preciso ausente en el resultado, di que no pudiste confirmarlo.
