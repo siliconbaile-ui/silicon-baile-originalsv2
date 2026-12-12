@@ -82,6 +82,7 @@ test('Lya · texto largo, archivos y video en la misma llamada simulada', { time
   const pagina = await contexto.newPage();
   await pagina.goto(worker + '/agent-connect');
   await pagina.getByRole('checkbox', { name: /Acepto transmitir mi voz/ }).check();
+  assert.equal(await pagina.getByRole('checkbox', { name: /Usar Lya de prueba/ }).count(), 0);
   await pagina.getByRole('button', { name: 'Llamar a Lya', exact: true }).click();
   const editor = pagina.getByRole('form', { name: 'Chat privado con Lya' });
   const campo = editor.getByRole('textbox', { name: 'Mensaje para Lya' });
@@ -150,6 +151,57 @@ test('Lya · texto largo, archivos y video en la misma llamada simulada', { time
   }
   await pagina.getByRole('button', { name: 'Colgar' }).click();
   assert.equal(await editor.count(), 0);
+});
+
+test('Lya · la voz habitual apagada permite elegir una prueba con consentimiento propio', { timeout: 60_000 }, async t => {
+  const fixture = await abrirFixture();
+  t.after(fixture.close);
+  const navegador = await chromium.launch(process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
+  t.after(() => navegador.close());
+  const contexto = await navegador.newContext({ viewport: { width: 390, height: 844 } });
+  const rpc = await resolverRpc('estadoVozPruebaLya', 'iniciarAgente');
+  const headers = { 'Base44-App-Id': 'fixture-sdd-local', 'Base44-Service-Authorization': 'Bearer fixture-local', 'Base44-Api-Url': fixture.origin };
+  const intentos = [];
+  await contexto.addInitScript(() => localStorage.setItem('base44_access_token', 'qa-local-emisor'));
+  await contexto.route('**/*', async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.origin !== worker) return route.abort();
+    if (url.pathname.endsWith('/entities/User/me')) {
+      return route.fulfill({ json: { ...cuentasStartupFixture.emisor, role: 'admin' } });
+    }
+    if (url.pathname === rpc.estadoVozPruebaLya) {
+      return route.fulfill({ json: { result: { enPruebas: true, vozHabitual: false, configurada: true } } });
+    }
+    if (url.pathname === rpc.iniciarAgente) {
+      intentos.push(fromJSON(req.postDataJSON()).data);
+      return route.fulfill({ json: { result: { disponible: false, motivo: 'Prueba detenida antes de abrir el micrófono.' } } });
+    }
+    return route.continue({ headers: { ...req.headers(), ...headers } });
+  });
+  const pagina = await contexto.newPage();
+  await pagina.goto(worker + '/agent-connect');
+  await pagina.getByText('Voz habitual apagada').waitFor();
+  const modo = pagina.getByRole('checkbox', { name: 'Usar Lya de prueba con herramientas' });
+  const permiso = pagina.getByRole('checkbox', { name: /Acepto transmitir mi voz/ });
+  const llamar = pagina.getByRole('button', { name: 'Llamar a Lya de prueba' });
+  await permiso.check();
+  assert.ok(await llamar.isDisabled());
+  await permiso.uncheck();
+  await modo.check();
+  await pagina.getByText(/Autorizo a Lya a buscar temas públicos con Parallel/).waitFor();
+  assert.ok(await llamar.isDisabled());
+  assert.equal(intentos.length, 0);
+  await permiso.check();
+  await llamar.click();
+  await pagina.getByText('Prueba detenida antes de abrir el micrófono.').waitFor();
+  assert.equal(intentos.length, 1);
+  assert.equal(intentos[0].probar_herramientas, true);
+  assert.equal(intentos[0].aceptado, true);
+  assert.equal(intentos[0].usar_memoria, false);
+  assert.equal(intentos[0].usar_agent_connect, false);
+  assert.equal(await permiso.isChecked(), false);
+  assert.equal(await modo.isChecked(), false);
 });
 
 test('Lya · investiga fuera de la llamada y conserva solo el aprendizaje confirmado', { timeout: 60_000 }, async t => {
