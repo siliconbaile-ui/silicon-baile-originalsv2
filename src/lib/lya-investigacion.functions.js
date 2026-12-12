@@ -2,14 +2,15 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
-import { assertAdmin } from '@/lib/admin.server';
+import { secrets } from 'base44:runtime';
 import { consentimientoMemoriaVigente, credencialesMemoriaAura, ultimoConsentimientoMemoria } from '@/lib/memoria-lya.server';
 import { borrarMemoriaPersonalAura, crearMemoriaPersonalAura } from '@/lib/neo4j-aura.server';
 import { titularMemoriaAura } from '@/lib/silicon-entorno.server';
-import { consultaPublicaValida, createParallelTask, getParallelTask, inspeccionarWebhookTask } from '@/lib/lya-parallel-task.server';
+import { consultaPublicaValida, informeFuentesLya } from '@/lib/lya-lectura.server';
+import { buscarWebLya } from '@/lib/lya-tools.server';
+import { VERSION_INVESTIGACION_LYA } from '@/lib/lya-investigacion';
 import {
-  ahoraInvestigacion, buscarInvestigacionLya, claveParallelLya, conciliarInvestigacionLya,
-  entornoInvestigacionLya, presentarInvestigacion, referenciasInvestigacionLya, urlWebhookParallelLya, VERSION_INVESTIGACION_LYA,
+  ahoraInvestigacion, buscarInvestigacionLya, entornoInvestigacionLya, presentarInvestigacion, referenciasInvestigacionLya,
 } from '@/lib/lya-investigacion.server';
 
 const idRegistro = z.string().regex(/^[A-Za-z0-9_-]{8,80}$/);
@@ -44,11 +45,9 @@ export const listarInvestigacionesLya = createServerFn({ method: 'GET' }).middle
   });
 
 export const iniciarInvestigacionLya = createServerFn({ method: 'POST' }).middleware([requireUser])
-  .validator(z.object({ consulta, aceptado: z.literal(true), solicitud_id: z.string().uuid() }))
+  .validator(z.object({ consulta, aceptado: z.literal(true), version: z.literal(VERSION_INVESTIGACION_LYA), solicitud_id: z.string().uuid() }))
   .handler(async ({ context, data }) => {
-    const { request, tabla, propio } = recursos(context);
-    const clave = claveParallelLya();
-    if (!clave) throw new Error('Parallel Task todavía no está disponible.');
+    const { tabla, propio } = recursos(context);
     const llave = { ...propio, solicitud_id: data.solicitud_id };
     let registro = await buscarInvestigacionLya(tabla, llave);
     if (!registro) {
@@ -60,10 +59,9 @@ export const iniciarInvestigacionLya = createServerFn({ method: 'POST' }).middle
     }
     if (!registro) throw new Error('No se pudo registrar la solicitud.');
     // The transition locks this request before any potentially billable provider action.
-    const correlacion = crypto.randomUUID();
     const cambios = {
       consulta: data.consulta, version_autorizacion: VERSION_INVESTIGACION_LYA, estado: 'iniciando',
-      correlacion_proveedor: correlacion, creada_en: ahoraInvestigacion(), actualizada_en: ahoraInvestigacion(),
+      creada_en: ahoraInvestigacion(), actualizada_en: ahoraInvestigacion(),
     };
     const reclamada = await tabla.updateMany({ ...llave, id: registro.id, estado: 'registrada' }, { $set: cambios });
     if (reclamada.updated !== 1) {
@@ -72,53 +70,27 @@ export const iniciarInvestigacionLya = createServerFn({ method: 'POST' }).middle
       return { investigacion: presentarInvestigacion(actual) };
     }
 
-    const webhookUrl = urlWebhookParallelLya(request);
-    const { grafo, referencias } = await referenciasInvestigacionLya(data.consulta, propio.entorno);
-    await tabla.updateMany({ ...llave, id: registro.id, estado: 'iniciando' }, {
-      $set: { grafo, notificacion: Boolean(webhookUrl) },
-    });
-    let run;
-    try {
-      run = await createParallelTask({ clave, consulta: data.consulta, referencias, webhookUrl, solicitudId: correlacion });
-    } catch (error) {
-      // A timeout may hide a run already accepted by Parallel. Keep the same record and do not resend.
-      const rechazo = error.status >= 400 && error.status < 500;
-      if (rechazo) await tabla.updateMany({ ...llave, id: registro.id, estado: 'iniciando' }, {
-        $set: { estado: 'fallida', grafo, actualizada_en: ahoraInvestigacion() },
-      });
-      const actual = await registroPropio(tabla, propio, registro.id);
-      return { investigacion: presentarInvestigacion(actual) };
-    }
-    const iniciado = {
-      grafo, estado: 'en_curso', proveedor_run_id: run.runId, notificacion: Boolean(webhookUrl),
-      actualizada_en: ahoraInvestigacion(),
-    };
-    await tabla.updateMany({ ...llave, id: registro.id, estado: 'iniciando' }, { $set: iniciado });
-    return { investigacion: presentarInvestigacion(await registroPropio(tabla, propio, registro.id)) };
+    const clave = propio.entorno === 'dev' ? secrets.get('ELEVENLABS_API_KEY') : null;
+    const [grafo, web] = await Promise.allSettled([
+      referenciasInvestigacionLya(data.consulta, propio.entorno),
+      buscarWebLya(data.consulta, clave),
+    ]);
+    const resultado = informeFuentesLya(web.value, grafo.value?.referencias);
+    await tabla.updateMany({ ...llave, id: registro.id, estado: 'iniciando' }, { $set: {
+      ...resultado, grafo: grafo.value?.grafo || 'no_disponible', actualizada_en: ahoraInvestigacion(),
+    } });
+    return { investigacion: presentarInvestigacion(await registroPropio(tabla, propio, registro.id)),
+      revisarLimpieza: Boolean(web.value?.revisarLimpieza) };
   });
 
 export const actualizarInvestigacionLya = createServerFn({ method: 'POST' }).middleware([requireUser])
-  .validator(z.object({ id: idRegistro, diagnosticar: z.boolean().default(false) }))
+  .validator(z.object({ id: idRegistro }))
   .handler(async ({ context, data }) => {
-    const { request, tabla, propio, entities } = recursos(context);
-    const registro = await registroPropio(tabla, propio, data.id);
-    if (data.diagnosticar) {
-      assertAdmin(context);
-      if (propio.entorno !== 'dev' || !registro.proveedor_run_id) throw new Error('La investigación no tiene un encargo de prueba.');
-      const args = { clave: claveParallelLya(), runId: registro.proveedor_run_id };
-      const [run, destino] = await Promise.all([
-        getParallelTask(args), inspeccionarWebhookTask({ ...args, destino: urlWebhookParallelLya(request) }),
-      ]);
-      return { diagnostico: { estadoProveedor: run.estado, ...destino, finalizadaPor: registro.finalizada_por, avisoVerificado: Boolean(registro.evento_proveedor) } };
-    }
-    const ultima = Date.parse(registro.consultada_en) || 0;
-    const reclamada = registro.estado === 'en_curso' && Date.now() - ultima >= 10_000 && (await tabla.updateMany({
-      ...propio, id: registro.id, estado: 'en_curso', consultada_en: registro.consultada_en ?? null,
-    }, { $set: { consultada_en: ahoraInvestigacion() } })).updated === 1;
-    const [actual, consentimientoId] = await Promise.all([
-      reclamada ? conciliarInvestigacionLya(tabla, registro, 'consulta') : registro, permisoActual(entities, context.user.id),
+    const { tabla, propio, entities } = recursos(context);
+    const [registro, consentimientoId] = await Promise.all([
+      registroPropio(tabla, propio, data.id), permisoActual(entities, context.user.id),
     ]);
-    return { investigacion: presentarInvestigacion(actual, consentimientoId) };
+    return { investigacion: presentarInvestigacion(registro, consentimientoId) };
   });
 
 async function idMemoriaInvestigacion(id, consentimientoId) {

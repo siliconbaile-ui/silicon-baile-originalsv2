@@ -9,9 +9,10 @@ import { LYA_TOOL } from '@/lib/lya-tools';
 const numero = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 });
 
 export function FuentesLya({ fuentes }) {
-  return <ul className="grid gap-2 text-sm">{fuentes.map(({ url, titulo, fuente, fecha }) => (
+  return <ul className="grid gap-2 text-sm">{fuentes.map(({ url, titulo, fuente, fecha, lector, extracto }) => (
     <li key={url}><a className="text-primary underline underline-offset-4" href={url} target="_blank" rel="noreferrer">{titulo}</a>
-      <small className="mt-0.5 block text-muted-foreground">{fuente}{fecha ? ` · ${fecha.slice(0, 10)}` : ''}</small>
+      <small className="mt-0.5 block text-muted-foreground">{fuente}{lector && ' · Lectura con ' + lector}{fecha ? ` · ${fecha.slice(0, 10)}` : ''}</small>
+      {extracto && <p className="sb-note line-clamp-3">{extracto}</p>}
     </li>
   ))}</ul>;
 }
@@ -49,6 +50,7 @@ export default function LyaToolsPreview() {
       {prueba.isPending && <p className="sb-note" role="status">Consultando…</p>}
       {prueba.isError && <p className="sb-note" role="alert">No se completó la consulta.</p>}
       {!prueba.isPending && r && <div className="grid gap-2" aria-live="polite">
+        {r.revisarLimpieza && <p role="alert">Revisa los documentos temporales de SiliconBaile QA en ElevenLabs. No se pudo confirmar la eliminación.</p>}
         {!r.ok && <p>{r.mensaje}</p>}
         {r.fuentes && <FuentesLya fuentes={r.fuentes} />}
         {r.fuentes && <p className="sb-note">{r.alcance}</p>}

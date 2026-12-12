@@ -151,6 +151,12 @@ test('Lya · texto largo, archivos y video en la misma llamada simulada', { time
   }
   await pagina.getByRole('button', { name: 'Colgar' }).click();
   assert.equal(await editor.count(), 0);
+  await pagina.getByRole('checkbox', { name: /Acepto transmitir mi voz/ }).check();
+  await pagina.getByRole('button', { name: 'Llamar de nuevo' }).click();
+  await campo.waitFor();
+  await socket.close({ code: 1011, reason: 'Fallo simulado' });
+  await pagina.getByText(/Se interrumpió la llamada .*1011/).waitFor();
+  assert.equal(await editor.count(), 0);
 });
 
 test('Lya · la voz habitual apagada permite elegir una prueba con consentimiento propio', { timeout: 60_000 }, async t => {
@@ -189,7 +195,7 @@ test('Lya · la voz habitual apagada permite elegir una prueba con consentimient
   assert.ok(await llamar.isDisabled());
   await permiso.uncheck();
   await modo.check();
-  await pagina.getByText(/Autorizo a Lya a buscar temas públicos con Parallel/).waitFor();
+  await pagina.getByText(/Autorizo a Lya a buscar temas públicos en Wikimedia/).waitFor();
   assert.ok(await llamar.isDisabled());
   assert.equal(intentos.length, 0);
   await permiso.check();
@@ -229,7 +235,8 @@ test('Lya · investiga fuera de la llamada y conserva solo el aprendizaje confir
     if (url.pathname === rpc.listarInvestigacionesLya) return responder({ investigaciones: investigacion ? [investigacion] : [] });
     if (url.pathname === rpc.iniciarInvestigacionLya) {
       const { data } = fromJSON(req.postDataJSON());
-      assert.deepEqual(Object.keys(data).sort(), ['aceptado', 'consulta', 'solicitud_id']);
+      assert.deepEqual(Object.keys(data).sort(), ['aceptado', 'consulta', 'solicitud_id', 'version']);
+      assert.equal(data.version, 'investigacion-publica-lya-v2');
       assert.equal(data.consulta, consulta);
       assert.equal(data.aceptado, true);
       assert.match(data.solicitud_id, /^[0-9a-f-]{36}$/);
@@ -261,7 +268,7 @@ test('Lya · investiga fuera de la llamada y conserva solo el aprendizaje confir
   await dialogo.getByRole('textbox', { name: 'Tema público' }).fill(consulta);
   const empezar = dialogo.getByRole('button', { name: 'Iniciar investigación' });
   assert.ok(await empezar.isDisabled());
-  await dialogo.getByRole('checkbox', { name: 'Autorizo enviar este tema a Parallel para investigar fuentes públicas.' }).check();
+  await dialogo.getByRole('checkbox', { name: 'Autorizo buscar el tema en Wikimedia y Google News y leer una página pública con ElevenLabs.' }).check();
   await empezar.click();
   await dialogo.getByRole('heading', { name: consulta }).waitFor();
   await pagina.waitForFunction(() => [...document.querySelectorAll('[role=dialog] button')].some(el => el.textContent.trim() === 'Actualizar estado' && !el.disabled));

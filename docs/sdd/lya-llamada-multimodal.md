@@ -1,5 +1,7 @@
 # Lya en llamada · Texto y adjuntos
 
+AGT-03 / QA-40 · Una señal de cierre o error de una conversación anterior no debe interrumpir la nueva. Una caída de la llamada activa debe distinguirse de colgar por decisión del usuario. Se expone el código numérico de cierre cuando está disponible, sin conservar la URL, los mensajes ni el motivo textual del proveedor. Una herramienta lenta debe devolver el control antes del límite del agente.
+
 | Requisito | Contrato | Aceptación |
 | --- | --- | --- |
 | AGT-03 / QA-40 | Sesión privada existente de ElevenAgents. | Un mensaje con 20.000 caracteres, incluidos saltos y caracteres Unicode, viaja completo en un solo turno. El carácter siguiente es rechazado. Se puede escribir con el micrófono silenciado. |

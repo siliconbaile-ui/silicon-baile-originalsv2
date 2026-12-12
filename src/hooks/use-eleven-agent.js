@@ -39,7 +39,7 @@ export function useElevenAgent() {
       s.ocupada = true;
       setHerramienta(nombre);
       try {
-        resultado = await ejecutar({ data: { nombre, parametros } });
+        resultado = await ejecutar({ data: { nombre, parametros }, signal: AbortSignal.any([s.abort.signal, AbortSignal.timeout(13_000)]) });
         if (sesion.current === s && resultado.ok && nombre === LYA_TOOL.web) setFuentes(resultado.fuentes);
       } catch {
         resultado = { ok: false, mensaje: 'La consulta falló. Verifica los parámetros e inténtalo de nuevo.' };
@@ -93,8 +93,17 @@ export function useElevenAgent() {
         }
         else if (m.type === 'client_tool_call') responderHerramienta(s, m.client_tool_call);
       };
-      s.ws.onerror = () => { setError('No se pudo conectar con el agente. Intenta de nuevo.'); terminar('error'); };
-      s.ws.onclose = () => terminar('terminada');
+      s.ws.onerror = () => {
+        if (sesion.current !== s) return;
+        setError(s.listo ? 'Se interrumpió la conexión con Lya.' : 'No se pudo conectar con Lya.');
+      };
+      s.ws.onclose = evento => {
+        if (sesion.current !== s) return;
+        if (s.listo && evento.code === 1000 && evento.wasClean) return terminar();
+        const mensaje = s.listo ? 'Se interrumpió la llamada' : 'La conexión no llegó a iniciarse';
+        setError(mensaje + ' (código ' + evento.code + '). Puedes volver a llamar.');
+        terminar('error');
+      };
     } catch (e) {
       if (sesion.current !== s) return;
       setError(e?.name === 'NotAllowedError' ? 'Necesitas permitir el micrófono para hablar con el agente.' : 'No se pudo iniciar la llamada. Intenta de nuevo.');
