@@ -6,6 +6,49 @@ this.port.postMessage(out.buffer,[out.buffer]);this.buf=[]}}return true}}registe
 
 export const aBase64 = buffer => { let s = ''; const b = new Uint8Array(buffer); for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); };
 
+const conectada = s => s?.listo && !s.abort.signal.aborted && s.ws.readyState === 1;
+
+export function avisarActividadVoz(s, ahora = Date.now()) {
+  if (!conectada(s) || (s.actividad != null && ahora - s.actividad < 5000)) return;
+  s.actividad = ahora;
+  s.ws.send(JSON.stringify({ type: 'user_activity' }));
+}
+
+// La sesión de ElevenLabs sigue abierta. Un segundo play no cambia el silencio
+// anterior, y un control de otra sesión nunca puede volver a abrir el micrófono.
+export function aislarAudio(s) {
+  if (!conectada(s)) return null;
+  if (s.escucha) return s.escucha.id;
+  const pistas = s.mic.stream.getAudioTracks();
+  s.escucha = { id: Symbol(), activas: pistas.filter(p => p.enabled) };
+  for (const pista of pistas) pista.enabled = false;
+  s.altavoz.callar();
+  avisarActividadVoz(s);
+  return s.escucha.id;
+}
+
+export function volverAlMicrofono(s, id) {
+  if (!conectada(s) || !id || s.escucha?.id !== id) return false;
+  for (const pista of s.mic.stream.getAudioTracks()) {
+    pista.enabled = pista.readyState !== 'ended' && s.escucha.activas.includes(pista);
+  }
+  s.escucha = null;
+  return true;
+}
+
+export function enviarMuestraVoz(s, chunk) {
+  if (!conectada(s)) return;
+  // El worklet puede entregar una muestra previa después de deshabilitar la pista.
+  const micro = s.mic.stream.getAudioTracks()[0];
+  const silencio = s.escucha || !micro?.enabled || micro.readyState === 'ended';
+  const pcm = silencio ? new ArrayBuffer(chunk.byteLength) : chunk;
+  s.ws.send(JSON.stringify({ user_audio_chunk: aBase64(pcm) }));
+}
+
+export function reproducirVoz(s, audio) {
+  if (conectada(s) && !s.escucha) s.altavoz.reproducir(audio);
+}
+
 export async function abrirMicrofono(onChunk) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
   const ctx = new AudioContext();

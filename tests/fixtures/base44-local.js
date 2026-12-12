@@ -61,7 +61,7 @@ export async function abrirFixture() {
     ProgramaRadio: [
       { id: 'programatest', nombre: 'Bloque de prueba', estado: 'publicado', dias: ['lun','mar','mie','jue','vie','sab','dom'], hora_inicio: '00:00', hora_fin: '24:00', archivos: [] },
       { id: 'programaprivado', nombre: 'Parrilla privada', estado: 'borrador', dias: ['lun'], hora_inicio: '00:00', hora_fin: '24:00' },
-    ], LocutorConfig: [],
+    ], LocutorConfig: [], ConsentimientoMemoriaLya: [],
   };
   const ahora = Math.floor(Date.now() / 2000) * 2000;
   const tonos = await Promise.all([0,1,2,3,4,5].map(async i => {

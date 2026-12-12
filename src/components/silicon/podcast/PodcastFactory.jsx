@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { LogIn } from 'lucide-react';
+import { AudioLines, LogIn } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { listMisCapitulos } from '@/lib/podcast.functions';
 import BriefForm from '@/components/silicon/podcast/BriefForm';
@@ -26,8 +26,11 @@ export default function PodcastFactory() {
   return <div className="mx-auto grid max-w-6xl gap-6 pb-12">
     <header className="grid gap-2"><p className="sb-eyebrow">Podcast Factory</p><h1 className="sb-h1">La historia de tu empresa</h1>
       <p className="sb-lead max-w-3xl">Envía un brief. Producción prepara el guion y una versión con un original autorizado. Tú la apruebas antes de que se publique en el directorio.</p>
-      <p className="sb-note max-w-3xl">Cada versión usa una voz de ElevenLabs generada desde el guion o una grabación original, siempre con derechos verificados.</p>
-      <div><ElevenLabsCredit label="Producción de voz" /></div>
+      <p className="sb-note max-w-3xl">El equipo puede producir el guion con voces de ElevenLabs o usar una grabación original con derechos verificados.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <ElevenLabsCredit label="Producción de voz" />
+        {user?.role === 'admin' && <Link className="sb-btn" to="/control/podcasts"><AudioLines />Producción de capítulos</Link>}
+      </div>
     </header>{body}
   </div>;
 }

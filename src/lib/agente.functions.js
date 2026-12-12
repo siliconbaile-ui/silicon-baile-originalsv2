@@ -22,12 +22,13 @@ const alcanceAdjuntos = request => esRamaConDatosDePrueba(request) ? 'datos-prue
 
 export const estadoVozPruebaLya = createServerFn({ method: 'GET' }).middleware([requireUser])
   .handler(async ({ context }) => {
-    assertAdmin(context);
-    if (!esRamaConDatosDePrueba(getRequest())) return { enPruebas: false };
     const habitual = await config(context.getBase44().asServiceRole);
+    const vozHabitual = Boolean(habitual?.activo && habitual.agent_id && claveElevenLabs());
+    if (context.user.role !== 'admin') return { enPruebas: false, vozHabitual };
+    if (!esRamaConDatosDePrueba(getRequest())) return { enPruebas: false, vozHabitual, configurada: Boolean(claveElevenLabs()) };
     return {
       enPruebas: true,
-      vozHabitual: Boolean(habitual?.activo && habitual.agent_id),
+      vozHabitual,
       configurada: Boolean(claveElevenLabs()),
       perfil: claveElevenLabs() ? await comprobarEnsayoLya().then(r => r.perfil).catch(() => ({ listo: false })) : null,
     };
@@ -143,6 +144,9 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
     url: signed_url, usuario: context.user.id, alcance: alcanceAdjuntos(getRequest()),
     clave: claveElevenLabs(), duracion: MAX_LLAMADA_SEG,
   });
+  if (pruebaEnRama) {
+    contexto += '\nEstudio de prueba durante la llamada. Si el oyente pide investigar un tema para un podcast, utiliza la herramienta web con el tema público. Al terminar la lectura, guíalo a Podcast y Fuentes de la llamada, donde puede revisar el guion, elegir dos voces y confirmar el uso de caracteres. Para oír el montaje sin colgar, puede pulsar Escuchar en privado y después Volver a conversar. No afirmes que has generado o guardado un capítulo. La persona realiza esas acciones en el estudio.';
+  }
   return { disponible: true, signed_url, adjuntos, herramientas: data.probar_herramientas, lecturaDiferida: pruebaEnRama, variables: { nombre: (context.user.full_name || 'oyente').split(' ')[0], hora, contexto } };
 });
 

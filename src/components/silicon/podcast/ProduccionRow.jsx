@@ -6,19 +6,22 @@ import { Loader2 } from 'lucide-react';
 import { guardarProduccion, publicarCapitulo } from '@/lib/podcast.functions';
 import { estadoCapitulo } from '@/lib/podcast-estados';
 import VozGenerator from '@/components/silicon/elevenlabs/VozGenerator';
+import EstudioBloques from './EstudioBloques';
 
-export default function ProduccionRow({ capitulo: c, archivos, voces }) {
+export default function ProduccionRow({ capitulo: c, archivos, voces, estudio }) {
   const router = useRouter();
   const guardar = useServerFn(guardarProduccion);
   const publicar = useServerFn(publicarCapitulo);
   const [form, setForm] = useState({ guion: c.guion, archivo_id: c.archivo_id, notas_produccion: c.notas_produccion });
   const { editable } = c;
+  const sinGuardar = Object.entries(form).some(([campo, valor]) => valor !== c[campo]);
   const mutation = useMutation({ mutationFn: accion => (accion === 'publicar' || accion === 'retirar' ? publicar({ data: { id: c.id, revision: c.updated_date, publicar: accion === 'publicar' } }) : guardar({ data: { id: c.id, revision: c.updated_date, ...form, enviar: accion === 'enviar' } })), onSuccess: () => router.invalidate() });
   const btn = (accion, label, primary) => <button type="button" className={primary ? 'sb-primary' : 'sb-small-btn'} disabled={mutation.isPending} onClick={() => mutation.mutate(accion)}>{mutation.isPending && mutation.variables === accion && <Loader2 className="animate-spin" />}{label}</button>;
   const field = key => ({ value: form[key], disabled: !editable, onChange: e => setForm({ ...form, [key]: e.target.value }) });
   return <article className="sb-surface grid gap-3 p-4">
     <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="sb-h3">{c.titulo} · {c.startup_nombre}</h2><span className="sb-chip">{estadoCapitulo(c.estado)}{c.version ? ` · v${c.version}` : ''}</span></div>
     <dl className="grid gap-1 text-sm">{[['Objetivo', c.objetivo], ['Audiencia', c.audiencia], ['Mensajes', c.mensajes], ['Fuentes', c.fuentes], ['Comentario del titular', c.comentario_titular]].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="inline text-muted-foreground">{k}: </dt><dd className="inline whitespace-pre-line">{v}</dd></div>)}</dl>
+    {editable && estudio && <EstudioBloques capitulo={c} catalogo={estudio.voces} sinGuardar={sinGuardar || mutation.isPending} />}
     <label className="sb-field">Guion<textarea rows={6} maxLength={20000} {...field('guion')} /></label>
     {editable && <VozGenerator capitulo={c} voces={voces} guionGuardado={!!c.guion && form.guion === c.guion} />}
     <div className="grid gap-3 md:grid-cols-2">

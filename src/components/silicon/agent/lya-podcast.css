@@ -1,0 +1,88 @@
+.lp-shell[role=dialog] {
+  --warm: #ffc294; --faint: #c7c2d3; --line: #ece2ff20;
+  width: min(640px,96vw); max-width: none; max-height: 94dvh; color: #faf5f1;
+  background: radial-gradient(ellipse at 85% -10%, #493549, transparent 54%), #191923;
+  border: 1px solid #d9c5f941; border-radius: 23px; padding: clamp(15px,2vw,26px);
+  font: 14px/1.45 var(--font-sans, system-ui), sans-serif;
+  display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; grid-template-columns: minmax(0,1fr);
+  gap: 15px; overflow: hidden;
+}
+.lp-shell[aria-busy=true] > button:last-child { visibility: hidden; }
+.lp-shell :is(button,input,textarea,a,summary):focus-visible { outline: 2px solid var(--warm); outline-offset: 1px; }
+.lp-shell button:disabled { opacity: .54; cursor: not-allowed; }
+.lp-shell svg { width: 17px; height: 17px; flex: none; }
+.lp-header { text-align: left; padding-right: 25px; }
+.lp-shell h2 { font: 680 clamp(21px,3vw,27px)/1.12 var(--font-sans,system-ui); letter-spacing: -.04em; }
+.lp-shell .lp-header p, .lp-shell p, .lp-shell small { color: var(--faint); font-size: 13px; }
+.lp-shell small { display: block; font-weight: 400; }
+.lp-steps, .lp-formats, .lp-footer > div, .lp-unsaved { display: flex; align-items: center; gap: 8px; }
+.lp-steps li { flex: 1; display: flex; align-items: center; gap: 5px; border-top: 2px solid var(--line); padding-top: 8px; color: var(--faint); font-size: 12px; }
+.lp-steps li[aria-current] { border-color: currentColor; color: var(--warm); }
+.lp-steps li[data-ready=true] { border-color: currentColor; color: #8fe5c9; }
+.lp-body { overflow: auto; overscroll-behavior: contain; min-height: 0; padding: 3px 5px 4px 2px; scrollbar-width: thin; }
+.lp-body, .lp-footer, .lp-sources, .lp-script, .lp-body section { display: grid; gap: 12px; align-content: start; overflow-wrap: anywhere; }
+.lp-body > *, .lp-body section > * { min-width: 0; }
+.lp-body h3 { font-size: clamp(18px,2vw,23px); line-height: 1.2; letter-spacing: -.03em; font-weight: 620; }
+.lp-body h4, .lp-body label { color: var(--warm); font-size: 13px; font-weight: 550; }
+.lp-body textarea { display: block; width: 100%; min-height: 65px; margin-top: 6px; padding: 12px; border: 1px solid #c69be158; border-radius: 13px; color: #fff; background: #11111b99; resize: none; font-size: 16px; font-weight: 400; }
+.lp-body textarea::placeholder { color: #b5afc4; }
+.lp-body .lp-item,.lp-sources li,.lp-script li { display: flex; gap: 12px; padding: 12px; align-items: center; border-radius: 13px; border: 1px solid var(--line); background: #ffffff05; text-align: left; }
+.lp-sources li, .lp-script li { align-items: start; }
+.lp-item > span, .lp-script li span, .lp-sources li > div { flex: 1; min-width: 0; }
+.lp-item svg, .lp-sources a, .lp-link, .lp-script sup { color: var(--warm); }
+.lp-script sup { top: 5px; font-size: 12px; }
+.lp-sources li > span, .lp-script strong { width: 27px; height: 27px; display: grid; place-content: center; border-radius: 50%; color: var(--warm); background: #fea9781c; }
+.lp-script li:nth-child(even) strong { background: #b998fe1c; color: #cdbaff; }
+.lp-sources a:hover { text-decoration: underline; }
+.lp-sources summary { color: #d8c5f8; font-size: 12px; cursor: pointer; }
+.lp-formats button { flex: 1; text-align: left; border-radius: 12px; padding: 10px 14px; border: 1px solid var(--line); }
+.lp-formats button[aria-pressed=true], .lp-body .lp-item:hover { border-color: #ffb98da6; color: var(--warm); background: #e8846417; }
+.lp-footer { border-top: 1px solid var(--line); padding-top: 13px; }
+.lp-footer label { display: flex; align-items: start; gap: 9px; font-size: 13px; }
+.lp-footer input { flex: none; width: 18px; height: 18px; margin-top: 1px; accent-color: var(--warm); }
+.lp-footer .sb-primary { margin-left: auto; background: linear-gradient(110deg,#ffc99d,#f19c78); color: #23151b; border-radius: 12px; min-height: 43px; font-size: 14px; }
+.lp-shell p[role=alert], .lp-unsaved button:last-child { color: #ffb2ac; }
+.lp-shell[role=dialog], .lya-podcast-studio[role=dialog] {
+  --warm: #e8a87c;
+  --pf-gold: var(--warm);
+  background: radial-gradient(ellipse at 94% -25%,#231e41,transparent 60%),#13151c;
+  font-family: 'Plus Jakarta Sans',Inter,system-ui,sans-serif; color: #f4f5f7;
+}
+.lp-header h2 > svg { display: inline-block; vertical-align: -.1em; width: 1em; height: 1em; margin-right: .3em; }
+.lp-live { font-size: 13px; margin-right: -25px; text-align: left; line-height: 1.35; }
+.lp-live > div, .lp-live span, .lp-live button {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+}
+.lp-live > div { background: #0b0c10; padding: 5px 6px 5px 10px; border-radius: 12px; border: 1px solid #ffffff18; }
+.lp-live span { margin-right: auto; color: #f4f5f7; font-size: 12px; }
+.lp-live button { min-height: 34px; min-width: 34px; border-radius: 8px; padding: 5px; justify-content: center; background: #1c1f2a; }
+.lp-live button:last-child { color: #ffb3ab; background: #471e24; }
+.lp-live .lp-monitor { padding: 6px 12px; font-weight: 600; color: var(--warm); border: 1px solid #e8a87c59; }
+.lp-live[data-private=true] .lp-monitor { color: #0b0c10; background: var(--warm); }
+.lp-live button:hover { filter: brightness(1.16); }
+.lp-live small { display: block; font-size: 12px; color: #c8c2d4; margin: 4px 0 0; }
+@media (max-width:540px) {
+  .lp-live > div { gap: 4px; padding: 4px; }
+  .lp-live .lp-monitor { padding-inline: 5px; font-size: 12px; }
+  .lp-live span { font-size: 11px; }
+  .lp-live span svg, .lp-live .lp-monitor svg { display: none; }
+  .lp-live small { font-size: 11px; }
+  .lp-header:has(.lp-live) > p { display: none; }
+}
+.lp-unsaved { font-size: 12px; flex-wrap: wrap; }
+.lp-unsaved button { color: #ffca99; text-decoration: underline; }
+.lya-podcast-studio .lp-header h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media(max-width:540px) {
+  .lp-shell[role=dialog] { gap: 10px; border-radius: 18px; padding: 14px; }
+  .lp-steps { gap: 4px; }
+  .lp-steps li { font-size: 11px; gap: 3px; }
+  .lp-footer .sb-primary, .lp-footer .sb-small-btn { padding: 7px 10px; font-size: 13px; line-height: 1.2; }
+  .lp-footer > div { gap: 5px; }
+  .lp-footer label, .lp-shell p, .lp-shell .lp-header p { font-size: 12px; }
+  .lp-body, .lp-footer, .lp-script { gap: 9px; }
+  .lp-script li { padding: 9px; gap: 8px; }
+}
+@media(max-width:355px) {
+  .lp-steps li { flex-direction: column; font-size: 10px; }
+  .lp-footer .sb-primary svg { display: none; }
+}

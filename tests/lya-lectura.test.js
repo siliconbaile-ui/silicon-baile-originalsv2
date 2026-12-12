@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { articuloPermitido, buscarFuentesLya, consultaPublicaValida, informeFuentesLya, leerPaginaEleven } from '../src/lib/lya-lectura.server.js';
+import { responderHerramientaLya } from '../src/lib/lya-turno-herramienta.js';
+import { LYA_TOOL } from '../src/lib/lya-tools.js';
 
 const url = 'https://es.wikipedia.org/wiki/Astronom%C3%ADa';
 const clave = 'prueba';
@@ -8,6 +10,34 @@ const consulta = 'Observatorios de Chile';
 const articulo = { url, titulo: 'Astronomía', lector: 'MediaWiki', extracto: 'Introducción pública.' };
 const fuentes = { noticias: async () => [], referencias: async () => [{ ...articulo }], clave };
 const alta = (args, id = 'documento_qa') => Response.json({ name: JSON.parse(args.body).name, id });
+
+test('AGT-03 / POD-05 · el recibo de investigación llega al estudio, nunca al modelo de voz', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const lecturaPodcast = 'recibo-privado-de-prueba';
+  for (const modo of ['directa', 'rápida', 'diferida', 'fallida', 'sin firma']) {
+    const tramas = [], lecturas = [];
+    const sesion = {
+      abort: new AbortController(), herramientas: true, lecturaDiferida: modo !== 'directa', usos: 0,
+      ws: { readyState: 1, send: raw => tramas.push(raw) },
+    };
+    const consultaWeb = Promise.withResolvers();
+    const listo = responderHerramientaLya(sesion, {
+      tool_call_id: 'ensayo', tool_name: LYA_TOOL.web, parameters: { consulta },
+    }, {
+      vigente: () => true, ejecutar: () => consultaWeb.promise, actividad: () => {},
+      mostrarFuentes: (...datos) => lecturas.push(datos),
+    });
+    if (modo === 'diferida') t.mock.timers.tick(1000);
+    const fallo = modo === 'fallida';
+    consultaWeb.resolve({ ok: !fallo, fuentes: fallo ? [] : [articulo], ...(modo !== 'sin firma' && { lecturaPodcast }) });
+    await listo;
+    assert.deepEqual(lecturas, [[fallo ? [] : [articulo], fallo || modo === 'sin firma' ? null : lecturaPodcast]], modo);
+    assert.deepEqual(tramas.map(raw => JSON.parse(raw).type), modo === 'diferida'
+      ? ['client_tool_result', 'contextual_update'] : ['client_tool_result']);
+    assert.doesNotMatch(tramas.join(''), /lecturaPodcast|recibo-privado-de-prueba/);
+    if (!fallo) assert.match(tramas.at(-1), /Introducción pública/);
+  }
+});
 
 test('el permiso solo abarca un tema público y un artículo sin parámetros', async () => {
   for (const valor of ['alguien@example.org', 'https://example.org', 'teléfono +56 9 1234 5678', '11.111.111-1']) {

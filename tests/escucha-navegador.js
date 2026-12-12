@@ -1,3 +1,6 @@
+import { resolverRpc } from './fixtures/rpc-local.js';
+import { fromJSON } from 'seroval';
+import { prepararPlanPodcast, estadoPlanPodcast } from '../src/lib/podcast-bloques.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
@@ -261,8 +264,16 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
     });
     return sesion.newPage();
   }));
-  await Promise.all([emisor, receptor].map(p => p.goto(worker + '/agent-connect')));
+  const antesDeMesa = fixture.lecturas.length;
+  await Promise.all([emisor, receptor].map(p => p.goto(worker + '/agent-connect?espacio=mesa')));
+  await emisor.getByRole('link', { name: 'Permisos', exact: true }).click();
+  await emisor.getByRole('heading', { name: 'Acceso y permisos' }).waitFor();
+  await emisor.getByRole('heading', { name: /Memoria personal de Lya/ }).waitFor();
+  assert.ok(fixture.lecturas.slice(antesDeMesa).includes('ConsentimientoMemoriaLya'));
+  await emisor.getByRole('link', { name: 'Conversación', exact: true }).click();
   await Promise.all([emisor, receptor].map(p => p.getByText('Revisa tu Startup Passport', { exact: true }).waitFor()));
+  assert.equal(new URL(emisor.url()).searchParams.get('espacio'), 'mesa');
+  assert.ok(!fixture.lecturas.slice(antesDeMesa).includes('AgenteConfig'), 'La mesa de texto no consulta la configuración de voz');
   assert.equal(await receptor.getByText(aporteRetirableFixture, { exact: true }).count(), 0);
   await emisor.getByText('Gestionar mis aportes anteriores', { exact: true }).click();
   await emisor.getByText(aporteRetirableFixture, { exact: true }).waitFor();
@@ -315,4 +326,114 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
     }, entrega.master.duracionMs);
   }
   assert.deepEqual(fixture.inesperadas, []);
+});
+
+test('P4 · dos voces, una corrección, consentimiento y recuperación sin otra síntesis', { timeout: 55_000 }, async t => {
+  const fixture = await abrirFixture();
+  t.after(fixture.close);
+  const navegador = await chromium.launch(process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
+  t.after(() => navegador.close());
+  const contexto = await navegador.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const rpc = await resolverRpc('estadoElevenLabs', 'estadoEstudioPodcast', 'listProduccion', 'planPodcastBloques',
+    'generarBloquePodcast', 'montarPodcastBloques', 'guardarProduccion', 'conciliarBloquePodcast', 'escucharBloquePodcast');
+  const headers = { 'Base44-App-Id': 'fixture-sdd-local', 'Base44-Service-Authorization': 'Bearer fixture-local', 'Base44-Api-Url': fixture.origin };
+  const voces = [{ id: 'voz-b', nombre: 'Vicente Valdés - Warm, Deep' }, { id: 'voz-a', nombre: 'Catalina - Chilean Spanish' }];
+  const c = { id: 'qa-cap', titulo: 'Una noche en Atacama', startup_nombre: 'Estudio', estado: 'cambios_pedidos', editable: true,
+    updated_date: '2026-12-12T04:00:00.000000', archivo_id: '', notas_produccion: '',
+    guion: 'A: Hola, estás en SiliconBaile Originals. Hoy viajamos al norte de Chile.\nB: Nuestra primera parada es el desierto de Atacama.\nA: Escuchemos cómo suena una noche bajo las estrellas.' };
+  const vocesIds = ['voz-a', 'voz-b'];
+  const inicial = await prepararPlanPodcast(c, vocesIds);
+  const estados = new Map(inicial.bloques.map(b => [b.huella, { estado: 'listo' }]));
+  const generadas = [], recuperadas = [], montajes = [];
+  const escuchadas = [];
+  const wav = Buffer.alloc(160044);
+  wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28);
+  wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40);
+  const correccion = 'Nuestra primera parada es el valle de la Luna, en San Pedro de Atacama.';
+  await contexto.addInitScript(() => localStorage.setItem('base44_access_token', 'qa-local-emisor'));
+  await contexto.route('**/*', async route => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.origin !== worker) return route.abort();
+    const responder = result => route.fulfill({ json: { result } });
+    if (url.pathname.endsWith('/entities/User/me')) return route.fulfill({ json: { ...cuentasStartupFixture.emisor, role: 'admin' } });
+    if (url.pathname === rpc.listProduccion) return responder({ forbidden: false, capitulos: [c], archivos: [] });
+    if (url.pathname === '/prueba-frase.wav') return route.fulfill({ contentType: 'audio/wav', body: wav });
+    if (url.pathname === rpc.estadoElevenLabs) return responder({ voces });
+    if (url.pathname === rpc.estadoEstudioPodcast) return responder({ habilitado: true, voces, capitulos: [{ ...c, revision: c.updated_date }], restantes: 1000 });
+    if (!Object.values(rpc).includes(url.pathname)) return route.continue({ headers: { ...req.headers(), ...headers } });
+    const { data } = fromJSON(req.postDataJSON());
+    assert.equal(data.id, c.id);
+    assert.equal(data.revision, c.updated_date);
+    if (url.pathname === rpc.guardarProduccion) {
+      assert.equal(data.enviar, false);
+      assert.equal(data.guion, c.guion.replace('el desierto de Atacama', 'el valle de la Luna, en San Pedro de Atacama'));
+      c.guion = data.guion;
+      c.updated_date = '2026-12-12T04:00:01.000000';
+      return responder({ ok: true });
+    }
+    assert.deepEqual(data.voces, vocesIds);
+    const plan = await prepararPlanPodcast(c, vocesIds);
+    if (url.pathname === rpc.planPodcastBloques) return responder(estadoPlanPodcast(plan, estados, 1000));
+    assert.equal(data.plan, plan.plan);
+    if (url.pathname === rpc.escucharBloquePodcast) {
+      escuchadas.push(data.indice);
+      return responder({ url: worker + '/prueba-frase.wav', duracion_seg: 10, sha256: 'c'.repeat(64) });
+    }
+    if (url.pathname === rpc.montarPodcastBloques) {
+      montajes.push(data.plan);
+      return responder({ url: 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=', duracion_seg: 11, sha256: 'b'.repeat(64) });
+    }
+    assert.equal(data.indice, 1);
+    const { huella } = plan.bloques[data.indice];
+    if (url.pathname === rpc.generarBloquePodcast) {
+      assert.equal(data.aceptado, true);
+      generadas.push(data.indice);
+      estados.set(huella, { estado: 'revisar' });
+      return responder({ huella, estado: 'revisar' });
+    }
+    assert.equal(url.pathname, rpc.conciliarBloquePodcast);
+    recuperadas.push(data.indice);
+    estados.set(huella, { estado: 'listo' });
+    return responder({ huella, estado: 'listo', reutilizado: true });
+  });
+  const pagina = await contexto.newPage();
+  pagina.setDefaultTimeout(11000);
+  await pagina.goto(worker + '/control/podcasts');
+  const boton = name => pagina.getByRole('button', { name, exact: true });
+  await pagina.getByRole('button', { name: /Estudio de dos voces/ }).first().click();
+  const estudio = pagina.getByRole('dialog');
+  await boton('Calcular uso').click();
+  await boton('Montar sin generar').waitFor();
+  await estudio.getByRole('textbox', { name: 'Frase 2' }).fill(correccion);
+  await boton('Guardar y calcular').click();
+  const generar = boton('Generar 1 frase');
+  await generar.waitFor();
+  assert.ok(await generar.isDisabled());
+  await estudio.getByText('71 caracteres nuevos').waitFor();
+  for (const [width, height] of [[1440, 900], [320, 568], [390, 844]]) {
+    await pagina.setViewportSize({ width, height });
+    if (process.env.SDD_CAPTURAS) await pagina.screenshot({ path: join(process.env.SDD_CAPTURAS, 'Podcast-' + width + '.png'), animations: 'disabled' });
+    const exceso = await estudio.evaluate(el => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight]);
+    assert.ok(exceso.every(n => n <= 1), width + ' · ' + exceso);
+  }
+  await boton('Escuchar frase 1').click();
+  await boton('Pausar frase 1').click();
+  await boton('Escuchar frase 1').click();
+  await boton('Pausar frase 1').waitFor();
+  await boton('Escuchar frase 3').click();
+  await boton('Pausar frase 3').waitFor();
+  assert.equal(await boton('Escuchar frase 2').count(), 0);
+  assert.deepEqual(escuchadas, [0, 2]);
+  assert.ok(await generar.isDisabled());
+  await estudio.getByRole('checkbox', { name: /Autorizo el uso de 71 caracteres/ }).check();
+  await generar.click();
+  await boton('Recuperar frase 2').click();
+  await estudio.getByText(/recuperada del historial/).waitFor();
+  assert.equal(montajes.length, 0);
+  await boton('Montar sin generar').click();
+  await boton('Renovar acceso al audio').waitFor();
+  assert.deepEqual(generadas, [1]);
+  assert.deepEqual(recuperadas, [1]);
+  assert.equal(montajes.length, 1);
 });

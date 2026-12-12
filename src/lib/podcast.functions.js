@@ -10,7 +10,7 @@ import { aplicarRevisionPodcast, editaPodcast, estadoPodcastPublicado, revisaPod
 import { esMasterPodcast } from '@/lib/podcast-master';
 
 const Id = z.string().min(1).max(64);
-const Revision = z.iso.datetime({ offset: true });
+const Revision = z.iso.datetime({ offset: true, local: true });
 const MAX_ABIERTOS = 3;
 const no404 = error => { if (error.status === 404) return null; throw error; };
 const CAMPOS = ['id', 'titulo', 'startup_nombre', 'objetivo', 'audiencia', 'mensajes', 'fuentes', 'guion', 'estado', 'version', 'notas_produccion', 'comentario_titular', 'publicado_en', 'updated_date'];

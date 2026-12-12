@@ -24,7 +24,7 @@ export default function RoomPanel({ tab, club }) {
   return <section className="sb-room-panel sb-surface" aria-labelledby="room-panel-title">
     <nav className="sb-room-tabs" aria-label="Secciones de la mesa">
       {sections.filter(section => !club || section.tab !== 'Sesiones próximas').map(({ tab: id, label, icon: Icon, to, seccion }) => (
-        <Link key={id} to={club ? '/the-club' : to} search={club ? (seccion ? { seccion } : {}) : undefined}
+        <Link key={id} to={club ? '/the-club' : to} search={club ? (seccion ? { seccion } : {}) : id === 'Conversación' ? { espacio: 'mesa' } : {}}
           activeOptions={{ exact: true }} activeProps={{ 'aria-current': tab === id ? 'page' : undefined }}
           inactiveProps={{ 'aria-current': tab === id ? 'page' : undefined }}>
           <Icon aria-hidden="true" />{label}
