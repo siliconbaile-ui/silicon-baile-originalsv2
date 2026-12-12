@@ -68,6 +68,7 @@ export default function LyaPodcast({ usuario, entrada, call, cerrar, alEpisodio 
   const [tema, setTema] = useState(entrada.tema || '');
   const [lectura, setLectura] = useState(entrada.investigacion || null);
   const [extension, setExtension] = useState('breve');
+  const [destino, setDestino] = useState(null);
   const [indicaciones, setIndicaciones] = useState('');
   const [acepto, setAcepto] = useState(false);
   const [propuesta, setPropuesta] = useState(null);
@@ -114,11 +115,14 @@ export default function LyaPodcast({ usuario, entrada, call, cerrar, alEpisodio 
     if (cambios) return setSalir(true);
     cerrar();
   };
+  const disponibles = panel.data?.disponibles;
+  const borradores = panel.data?.capitulos || [];
   const permiso = panel.isPending ? 'Revisando tu biblioteca…' : panel.isError ? 'No pude abrir el estudio. Revisa Datos de prueba y la conexión.'
     : !panel.data.passport ? 'Crea tu Startup Passport para guardar un capítulo.'
-      : !panel.data.disponibles ? 'Ya tienes tres capítulos abiertos. Retoma un borrador.' : '';
+      : !disponibles && !borradores.length ? 'Ya tienes tres capítulos abiertos. Ninguno se puede ampliar desde Lya.'
+      : !disponibles && paso === 1 && !destino ? 'Selecciona un borrador para añadir la sección.' : '';
   async function proceder() {
-    if (bloqueo.current || ocupado || permiso || (!acepto && !propuesta)) return;
+    if (bloqueo.current || ocupado || permiso || (!acepto && (!propuesta || propuesta.ampliar))) return;
     bloqueo.current = true;
     setOcupado(true); setError('');
     try {
@@ -129,10 +133,12 @@ export default function LyaPodcast({ usuario, entrada, call, cerrar, alEpisodio 
         elegir({ consulta: tema.trim(), ...resultado });
       } else if (!propuesta) {
         const origen = lectura.id ? { investigacion_id: lectura.id } : { lectura: lectura.lecturaPodcast };
-        const resultado = await redactar({ data: { ...origen, extension, indicaciones: indicaciones.trim(), aceptado: true } });
+        const resultado = await redactar({ data: { ...origen, extension, indicaciones: indicaciones.trim(), aceptado: true,
+          ...(destino && { ampliar: { id: destino.id, revision: destino.updated_date } }) } });
         pasar(); setPropuesta(resultado);
       } else {
-        const respuesta = await persistir({ data: { propuesta: propuesta.propuesta, aceptado: true } });
+        const respuesta = await persistir({ data: { propuesta: propuesta.propuesta, aceptado: true,
+          ...(propuesta.ampliar && { confirmarAmpliacion: true }) } });
         abrir(respuesta.capitulo);
         for (const nombre of ['mis-capitulos', 'podcast-estudio', 'lya-produccion']) void cache.invalidateQueries({ queryKey: [nombre, usuario] });
       }
@@ -188,6 +194,15 @@ export default function LyaPodcast({ usuario, entrada, call, cerrar, alEpisodio 
           </>}
           {paso === 1 && <>
             <h3>{lectura.consulta}</h3>
+            {borradores.length > 0 && <label>Destino del guion
+              <select aria-label="Destino del guion" disabled={ocupado} value={destino?.id || ''}
+                onChange={e => { setDestino(borradores.find(c => c.id === e.target.value) || null); setAcepto(false); }}>
+                <option value="" disabled={!disponibles}>{disponibles ? 'Crear un capítulo nuevo' : 'Elige un borrador para ampliar'}</option>
+                {borradores.map(c => <option key={c.id} value={c.id}>Ampliar · {c.titulo}</option>)}
+              </select>
+              {destino ? <small>La nueva sección irá al final. No enviaremos el guion anterior a la IA.</small>
+                : !disponibles && <small>Ya tienes tres capítulos abiertos. Puedes añadir una sección a uno existente.</small>}
+            </label>}
             <div className="lp-formats" role="group" aria-label="Extensión del guion">
               {[['breve','Breve','3 a 4 frases'],['normal','Normal','6 a 10 frases']].map(([valor, titulo, texto]) =>
                 <button key={valor} disabled={ocupado} aria-pressed={extension === valor} onClick={() => { setExtension(valor); setAcepto(false); }}>
@@ -202,6 +217,7 @@ export default function LyaPodcast({ usuario, entrada, call, cerrar, alEpisodio 
           </>}
           {paso === 2 && <>
             <h3>{propuesta.titulo}</h3>
+            {propuesta.ampliar && <p>Nueva sección para <strong>{propuesta.ampliar.titulo}</strong>. Se conservan las {propuesta.ampliar.anteriores} frases anteriores.</p>}
             <ol className="lp-script">{propuesta.guion.split('\n').map((linea, i) => <li key={i}><strong>{linea[0]}</strong>
               <span>{linea.slice(3)}</span><sup aria-label={'Fuente ' + propuesta.referencias[i].fuente}>[{propuesta.referencias[i].fuente}]</sup></li>)}</ol>
             <h4>Referencias del guion inicial</h4><Fuentes lista={propuesta.fuentes} />
@@ -214,12 +230,15 @@ export default function LyaPodcast({ usuario, entrada, call, cerrar, alEpisodio 
           {paso < 2 && <label><input type="checkbox" disabled={ocupado} checked={acepto} onChange={e => setAcepto(e.target.checked)} />
             {paso === 0 ? 'Autorizo buscar este tema en Wikimedia y Google News y leer una página pública con ElevenLabs.'
               : 'Autorizo a Lya a usar los pasajes y el enfoque para redactar con IA de Base44. Puede consumir créditos.'}</label>}
-          {paso === 2 && <p>Revisa las fuentes. El guion se guardará en Podcast Factory para producción, sin publicar ni generar audio.</p>}
+          {paso === 2 && (propuesta.ampliar
+            ? <label><input type="checkbox" disabled={ocupado} checked={acepto} onChange={e => setAcepto(e.target.checked)} />
+              Confirmo que quiero añadir esta sección a «{propuesta.ampliar.titulo}» y conservar el guion anterior.</label>
+            : <p>Revisa las fuentes. El guion se guardará en Podcast Factory para producción, sin publicar ni generar audio.</p>)}
           <div>
             {paso > 0 && <button type="button" className="sb-small-btn" onClick={volver} disabled={ocupado}><ArrowLeft />Volver</button>}
-            <button type="button" className="sb-primary" disabled={!!permiso || ocupado || (paso < 2 && !acepto) || temaInvalido} onClick={proceder}>
+            <button type="button" className="sb-primary" disabled={!!permiso || ocupado || ((paso < 2 || !!propuesta?.ampliar) && !acepto) || temaInvalido} onClick={proceder}>
               {ocupado ? <Loader2 className="animate-spin" /> : paso === 0 ? <Search /> : paso === 1 ? <FilePenLine /> : <ArrowRight />}
-              {ocupado ? ocupadoTexto : ['Investigar tema', 'Crear guion', 'Guardar y elegir voces'][paso]}
+              {ocupado ? ocupadoTexto : ['Investigar tema', 'Crear guion', propuesta?.ampliar ? 'Añadir al guion' : 'Guardar y elegir voces'][paso]}
             </button>
           </div>
         </footer>

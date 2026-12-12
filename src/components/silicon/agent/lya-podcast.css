@@ -8,7 +8,9 @@
   gap: 15px; overflow: hidden;
 }
 .lp-shell[aria-busy=true] > button:last-child { visibility: hidden; }
-.lp-shell :is(button,input,textarea,a,summary):focus-visible { outline: 2px solid var(--warm); outline-offset: 1px; }
+.lp-shell :is(button,input,textarea,select,a,summary):focus-visible { outline: 2px solid var(--warm); outline-offset: 1px; }
+.lp-body label:has(select) { min-width: 0; }
+.lp-body select { display: block; width: 100%; min-width: 0; font-size: 14px; color: #f4f5f7; margin: 6px 0; background: #1c1f2a; border: 1px solid #e8a87c59; border-radius: 8px; padding: 10px; text-overflow: ellipsis; }
 .lp-shell button:disabled { opacity: .54; cursor: not-allowed; }
 .lp-shell svg { width: 17px; height: 17px; flex: none; }
 .lp-header { text-align: left; padding-right: 25px; }
@@ -72,6 +74,27 @@
 .lp-unsaved { font-size: 12px; flex-wrap: wrap; }
 .lp-unsaved button { color: #ffca99; text-decoration: underline; }
 .lya-podcast-studio .lp-header h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lya-podcast-studio .pf-script {
+  grid-auto-rows: min(136px,calc((100% + 7px) / var(--pf-cupo) - 7px));
+  min-height: 0; overflow: hidden;
+}
+.lya-podcast-studio .pf-script li[hidden] { display: none; }
+.lya-podcast-studio .pf-script li { min-height: 0; grid-template-rows: minmax(0,1fr); }
+.lya-podcast-studio .pf-script li textarea {
+  min-height: 0; height: 100%; max-height: none; resize: none; field-sizing: fixed; scrollbar-width: thin;
+}
+.pf-pages { display: flex; gap: 7px; align-items: center; font-variant-numeric: tabular-nums; }
+.pf-pages span { white-space: nowrap; }
+.pf-pages button { width: 34px; justify-content: center; background: #ffffff0a; }
+@media (max-width:640px) {
+  .lya-podcast-studio .pf-script li { grid-template-rows: 1fr 1fr; }
+  .lya-podcast-studio .pf-script li:has(small:not([data-status=listo])) { grid-template-rows: 1fr 1fr 17px; }
+  .lya-podcast-studio .pf-script li:has(small:not([data-status=listo])) small { grid-row: 3; }
+  .pf-toolbar[data-paginas=true] > button { min-width: 34px; justify-content: center; }
+}
+@media (max-width:410px) {
+  .pf-toolbar[data-paginas=true] > button span { display: none; }
+}
 @media(max-width:540px) {
   .lp-shell[role=dialog] { gap: 10px; border-radius: 18px; padding: 14px; }
   .lp-steps { gap: 4px; }

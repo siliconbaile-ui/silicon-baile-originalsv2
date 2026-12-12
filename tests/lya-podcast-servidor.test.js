@@ -33,9 +33,15 @@ function taller() {
       filter: filtrar(capitulos),
       count: async filtro => (await filtrar(capitulos)(filtro)).length,
       create: async datos => {
-        const fila = { ...datos, id: 'cap-' + capitulos.length, updated_date: '2026-12-12T10:00:00.000000' };
+        const fila = { ...datos, id: 'cap-' + capitulos.length, updated_date: '2026-12-12T10:00:00.123000' };
         capitulos.push(fila);
-        return structuredClone(fila);
+        // La fecha de creación puede tener más precisión que la versión persistida en Base44.
+        return structuredClone({ ...fila, updated_date: '2026-12-12T10:00:00.123456' });
+      },
+      updateMany: async (filtro, { $set }) => {
+        const filas = await filtrar(capitulos)(filtro);
+        for (const c of filas) Object.assign(capitulos.find(f => f.id === c.id), $set, { updated_date: '2026-12-12T10:00:01.234000' });
+        return { updated: filas.length };
       },
     },
   };
@@ -237,4 +243,105 @@ test('QA-56 · el panel solo retoma borradores propios de Lya sin original, vers
   const final = await panelLya(ctx);
   assert.equal(final.disponibles, 0);
   assert.deepEqual(final.capitulos, [capitulo]);
+});
+
+async function conCapitulo() {
+  const datos = taller();
+  const { ctx, capitulos, llamadas } = datos;
+  const { propuesta } = await generarGuionLya(ctx, entrada);
+  const { capitulo } = await guardarGuionLya(ctx, { aceptado: true, propuesta });
+  const [fila] = capitulos;
+  assert.equal(capitulo.updated_date, fila.updated_date, 'La fecha canónica permite calcular el plan al crear');
+  fila.titulo = 'Título editorial privado';
+  fila.notas_produccion = 'Nota interna del editor';
+  fila.guion = 'A: Apertura privada.\nB: Corrección privada.\nA: Transición privada.';
+  llamadas.length = 0;
+  ctx.invocar = async datos => {
+    llamadas.push(datos);
+    const texto = structuredClone(respuesta);
+    texto.frases[1] = { voz: 'B', texto: 'Las montañas rodean el paisaje.', fuente: 1 };
+    return texto;
+  };
+  const ampliar = { id: fila.id, revision: fila.updated_date };
+  return { ...datos, fila, peticion: { ...entrada, ampliar } };
+}
+
+test('QA-56/57 · con cupo completo amplía el borrador sin revelar su texto y enlaza las voces entre secciones', async () => {
+  const { ctx, fila, capitulos, llamadas, peticion } = await conCapitulo();
+  capitulos.push({ owner_id: usuario, estado: 'brief' }, { owner_id: usuario, estado: 'en_revision' });
+  const previo = structuredClone(fila);
+  await assert.rejects(generarGuionLya(ctx, entrada), /tres capítulos/);
+  const seccion = await generarGuionLya(ctx, peticion);
+  assert.equal(llamadas.length, 1);
+  assert.doesNotMatch(llamadas[0].prompt, /Apertura privada|Corrección privada|Transición privada|Nota interna|Título editorial privado/);
+  assert.deepEqual(seccion.ampliar, { ...peticion.ampliar, titulo: fila.titulo, anteriores: 3 });
+  assert.deepEqual(seccion.guion.split('\n').map(f => f[0]), ['B', 'A', 'B']);
+  assert.deepEqual(seccion.referencias.map(f => f.fuente), [1, 2, 1]);
+  const firmado = await abrirFichaLya('guion', seccion.propuesta, usuario, clave);
+  assert.deepEqual(firmado.ampliar, seccion.ampliar);
+  assert.equal(firmado.guion, seccion.guion);
+  const permiso = { propuesta: seccion.propuesta, aceptado: true };
+  await assert.rejects(guardarGuionLya(ctx, permiso));
+  await assert.rejects(guardarGuionLya(ctx, { ...permiso, aceptado: false, confirmarAmpliacion: true }));
+  assert.deepEqual(fila, previo);
+  const guardar = { ...permiso, confirmarAmpliacion: true };
+  const { capitulo, ampliado } = await guardarGuionLya(ctx, guardar);
+  assert.equal(ampliado, true);
+  assert.equal(capitulos.length, 3);
+  assert.equal(capitulo.guion, previo.guion + '\n' + seccion.guion);
+  assert.equal(capitulo.guion, fila.guion);
+  assert.equal(capitulo.updated_date, fila.updated_date);
+  assert.notEqual(capitulo.updated_date, previo.updated_date);
+  for (const campo of ['id', 'titulo', 'notas_produccion', 'mensajes', 'estado', 'version', 'archivo_id']) assert.equal(fila[campo], previo[campo]);
+  for (const f of fuentes) assert.equal(fila.fuentes.split(f.url).length, 2, 'Una sola mención de cada fuente');
+  await assert.rejects(guardarGuionLya(ctx, guardar));
+  assert.equal(fila.guion, capitulo.guion);
+});
+
+test('QA-56 · comprueba permisos, tipo de capítulo y revisión antes de redactar una sección y al guardarla', async () => {
+  for (const cambio of [{ owner_id: 'otra' }, { passport_id: 'viejo' }, { mensajes: 'Brief manual' }, { estado: 'en_revision' },
+    { version: 1 }, { archivo_id: 'original' }, { updated_date: '2026-12-12T10:02:00.000000' }]) {
+    const { ctx, fila, llamadas, peticion } = await conCapitulo();
+    const { propuesta } = await generarGuionLya(ctx, peticion);
+    Object.assign(fila, cambio);
+    const protegido = structuredClone(fila);
+    await assert.rejects(generarGuionLya(ctx, peticion));
+    await assert.rejects(guardarGuionLya(ctx, { propuesta, aceptado: true, confirmarAmpliacion: true }));
+    assert.equal(llamadas.length, 1);
+    assert.deepEqual(fila, protegido);
+  }
+});
+
+test('QA-56 · la escritura condicional conserva una edición concurrente y solo modifica guion y fuentes', async () => {
+  const { ctx, fila, peticion } = await conCapitulo();
+  const { propuesta } = await generarGuionLya(ctx, peticion);
+  const actualizar = ctx.e.CapituloPodcast.updateMany;
+  let condiciones, campos;
+  ctx.e.CapituloPodcast.updateMany = async (filtro, cambio) => {
+    condiciones = filtro;
+    campos = Object.keys(cambio.$set).sort();
+    fila.guion = 'A: Otra edición.\nB: Sigue aquí.';
+    fila.updated_date = '2026-12-12T10:03:00.000000';
+    return actualizar(filtro, cambio);
+  };
+  await assert.rejects(guardarGuionLya(ctx, { propuesta, aceptado: true, confirmarAmpliacion: true }));
+  assert.deepEqual(campos, ['fuentes', 'guion']);
+  for (const campo of ['id', 'owner_id', 'passport_id', 'estado', 'version', 'archivo_id']) assert.equal(condiciones[campo], fila[campo]);
+  assert.equal(condiciones.updated_date, peticion.ampliar.revision);
+  assert.equal(fila.guion, 'A: Otra edición.\nB: Sigue aquí.');
+});
+
+test('QA-56 · rechaza secciones que superen 200 frases, 20.000 caracteres o 1.500 caracteres de fuentes sin truncar', async () => {
+  const lineas = (n, texto) => Array.from({ length: n }, (_, i) => (i % 2 ? 'B: ' : 'A: ') + texto).join('\n');
+  for (const limite of [{ guion: lineas(198, 'Atacama.') }, { guion: lineas(20, 'a'.repeat(995)) },
+    { fuentes: '[1] Paisaje · https://example.org/' + 'x'.repeat(1450) }]) {
+    const { ctx, fila, peticion } = await conCapitulo();
+    Object.assign(fila, limite);
+    const original = structuredClone(fila);
+    await assert.rejects(async () => {
+      const { propuesta } = await generarGuionLya(ctx, peticion);
+      await guardarGuionLya(ctx, { propuesta, aceptado: true, confirmarAmpliacion: true });
+    });
+    assert.deepEqual(fila, original);
+  }
 });

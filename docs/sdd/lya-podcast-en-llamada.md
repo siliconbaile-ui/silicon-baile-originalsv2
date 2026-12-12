@@ -1,0 +1,35 @@
+# AGT-03 · POD-05 · Estudio durante la llamada
+
+Base inicial `0e94858`. Tras el cambio de la rama principal a `70ec379`, la entrega continúa en `codex/sdd-lya-estudio-en-vivo`, administración con Datos de prueba. El recorrido extiende QA-56 y QA-57. Mantiene revisión humana, cupos y presupuesto de voz. No modifica la configuración compartida de ElevenLabs, los permisos de catálogo ni el esquema de datos.
+
+| Historia | Contrato | Aceptación | Caso negativo |
+| --- | --- | --- | --- |
+| Investigación en directo | Consulta pública autorizada, herramienta web de Lya y comprobante firmado para el titular | Reutilizar el pasaje de la llamada al redactar, mostrando el origen y el enfoque | No reenviar el historial privado, las credenciales del proveedor ni los adjuntos a la redacción |
+| Producir mientras se conversa | Estudio de Podcast Factory en el diálogo de Lya con la misma conexión | Revisar el guion, elegir dos voces y generar las frases aprobadas. Mantener disponibles el estado, el silencio y el cierre de la llamada | No colgar al guardar ni al salir del editor. Sin síntesis al editar o al reconectar |
+| Escuchar en conversación | Aislamiento local explícito de micrófono y voz de Lya para preescuchar o reproducir. Mantener el transporte y señalar actividad real | Oír el capítulo completo sin enviarlo al agente, volver a conversar y respetar el silencio manual | Evitar solapamientos. No reactivar el micrófono por sorpresa, al perder conexión o al cambiar de cuenta |
+| Corregir y reanudar | Se conservan las huellas del plan. El borrador y el audio previo no se publican | Modificar una frase, sintetizar solo esa, comprobar las demás y recuperar la nueva versión en el chat | Impedir la reproducción del montaje desactualizado. Una caída de voz no debe destruir el trabajo editorial |
+| Leer el guion en una ventana | Paginación adaptable por altura disponible en el editor de Lya | Mostrar grupos completos de filas, mantener el foco en la frase activa y permitir recorrer el guion con los controles del reproductor visibles | Cambiar de grupo no borra ediciones ni genera nuevas solicitudes de síntesis |
+| Ampliar un capítulo | Agregar una sección de investigación a un borrador propio, con identificación y revisión firmadas. Solicitar aceptación expresa adicional | Con cupo de altas agotado se pueden continuar borradores propios. Conservar texto previo, voces alternas, notas y fuentes. El modelo recibe solo los pasajes nuevos y el enfoque. Leer la versión persistida antes de calcular las frases después de crear o ampliar | Rechazar cambio concurrente, otros titulares, capítulos en revisión, material con original, permiso ausente o exceso de límites. No sustituir el capítulo ni crear uno por error |
+
+## Prueba de aceptación reproducible
+
+1. Con Datos de prueba y la cuenta administradora, entra en Agent Connect. Selecciona la prueba con Catalina. Lee y acepta el permiso de voz. La prueba solo usa una consulta pública, con la memoria personal y los mensajes de la mesa desactivados.
+2. Inicia una llamada. Pide a Lya que investigue en la web el observatorio ALMA en Chile. Abre **Podcast → Fuentes de la llamada** al llegar los pasajes. No repitas la petición si el agente informa que está leyendo.
+3. Autoriza la redacción, comprueba las referencias y guarda un guion breve. Revisa las voces A y B. El editor conserva los controles de la llamada. Usa **Calcular uso** y revisa el coste antes de autorizar la generación.
+4. Pulsa **Escuchar en privado**. Comprueba que la pista de entrada se desactiva y que solo se emite silencio hacia el proveedor. El transporte sigue abierto y el reloj de la llamada sigue corriendo. Comprueba la escucha de una frase o del montaje.
+5. Usa **Volver a conversar**. Cambia únicamente la segunda frase y pulsa **Guardar y calcular**. Verifica que el contador indica una frase pendiente y que se solicita otra autorización. Escucha la nueva versión completa y vuelve a la misma llamada.
+6. Confirma que Lya responde antes de colgar. Reabre el capítulo y comprueba que no requiere sintetizar de nuevo. Las mismas voces y el mismo texto conservan las pistas.
+
+### Diseño y consentimiento
+
+El encabezado incorpora los trazados de Agent Connect y Podcast Factory y los tonos del kit de marca v4. Los controles de silencio y cierre permanecen accesibles cuando el editor está procesando. Salir del estudio en escucha privada deja el micrófono silenciado. Se requiere una acción explícita para volver a la voz. El guion y las correcciones no se envían automáticamente a la conversación.
+
+## Validación del 12 de diciembre de 2026
+
+- Al ensayar sobre el primer cambio de interfaz se obtuvo un guion con tres frases. El cálculo rechazó la revisión que se acababa de crear. Reabrir el mismo texto desde la base de datos sí funcionó. Se incorporó la relectura al crear o ampliar y una prueba de regresión con precisión temporal distinta.
+- Con la rama activa en `6c3ae29`, la interfaz de Base44 abrió una sesión real de ElevenLabs. El navegador usó como micrófono una pregunta sintética en español, con una cuenta administradora en Datos de prueba. La herramienta de la llamada obtuvo fuentes públicas una sola vez. Se revisó y añadió una sección de tres frases al mismo borrador de prueba. El estudio montó seis turnos alternados con Catalina y Vicente Valdés.
+- La llamada completa duró 118,7 s. Se observó una única conexión de voz, 69 respuestas de control y un cierre explícito con HTTP 200. Se probó una frase individual y el primer montaje. El montaje corregido llegó al final de sus 22,78 s, tras lo cual Lya respondió a un mensaje en la misma llamada. En modo privado, las 295 muestras agrupadas de audio enviadas al agente contenían únicamente silencio.
+- El primer montaje usó 396 caracteres. Se cambió la segunda frase y solo se sintetizaron sus 99 caracteres. Tras reabrir se calcularon cero caracteres pendientes. La suma de las seis pistas coincidió byte a byte con el montaje corregido y las otras cinco pistas también estaban idénticas en el inicial. FFmpeg decodificó los dos MP3.
+- Se comprobó reproducción técnica con salida silenciada, sin evaluar por oído pronunciación ni mezcla. Esta prueba no certifica el uso con micrófonos físicos, otras cuentas o redes. Las capturas y el audio se conservan en el espacio local de trabajo.
+- El ajuste posterior de paginación se probó sobre `a9e56aa` con el montaje existente. El editor mostró las seis frases sin recortes de fila ni desbordamiento de la lista a 320 × 568, 390 × 844 y 1440 × 900. El reproductor del chat llegó al final por HTTPS sin nuevas solicitudes de síntesis. La ruta auxiliar de la vista previa `/base44-preview-session` devolvió 404 durante la automatización autenticada. No impidió el acceso a la aplicación ni la reproducción.
+- La compilación y ESLint pasaron. Se superaron 96 casos de lógica y 7 recorridos de navegador locales. El último recorrido usa una llamada simulada para reproducir la navegación y los estados de micrófono sin consumo de proveedor.
