@@ -177,7 +177,7 @@ test('Lya · la voz habitual apagada permite elegir una prueba con consentimient
       return route.fulfill({ json: { ...cuentasStartupFixture.emisor, role: 'admin' } });
     }
     if (url.pathname === rpc.estadoVozPruebaLya) {
-      return route.fulfill({ json: { result: { enPruebas: true, vozHabitual: false, configurada: true } } });
+      return route.fulfill({ json: { result: { enPruebas: true, vozHabitual: false, configurada: true, perfil: { listo: true } } } });
     }
     if (url.pathname === rpc.iniciarAgente) {
       intentos.push(fromJSON(req.postDataJSON()).data);
@@ -188,6 +188,8 @@ test('Lya · la voz habitual apagada permite elegir una prueba con consentimient
   const pagina = await contexto.newPage();
   await pagina.goto(worker + '/agent-connect');
   await pagina.getByText('Voz habitual apagada').waitFor();
+  await pagina.getByText(/Catalina \(Chile\)/).waitFor();
+  assert.equal(await pagina.getByText(/Probar voz chilena · Marcela/).count(), 0);
   const modo = pagina.getByRole('checkbox', { name: 'Usar Lya de prueba con herramientas' });
   const permiso = pagina.getByRole('checkbox', { name: /Acepto transmitir mi voz/ });
   const llamar = pagina.getByRole('button', { name: 'Llamar a Lya de prueba' });

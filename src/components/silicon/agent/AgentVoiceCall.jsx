@@ -18,6 +18,11 @@ import LyaResearchDialog from '@/components/silicon/agent/LyaResearchDialog';
 const ESTADO = { idle: 'Listo para llamar', conectando: 'Conectando con Lya…', en_llamada: 'En llamada', terminada: 'Llamada terminada', error: 'Sin conexión' };
 
 export default function AgentVoiceCall() {
+  const { user } = useAuth();
+  return <PanelVoz key={user?.id ?? 'visitante'} />;
+}
+
+function PanelVoz() {
   const { user, isLoadingAuth, navigateToLogin } = useAuth();
   const call = useAgentCall();
   const leerMemoria = useServerFn(estadoMemoriaParaLlamada);
@@ -69,7 +74,7 @@ export default function AgentVoiceCall() {
         <label className="sb-room-accept">
           <input type="checkbox" checked={usarPrueba} onChange={e => setProbarHerramientas(e.target.checked)}
             aria-describedby="alcance-prueba-lya" />
-          <span>Usar Lya de prueba con herramientas</span>
+          <span>Usar Lya de prueba con herramientas{enPruebas && voz.data.perfil?.listo ? ' · Catalina (Chile)' : ''}</span>
         </label>
         <p className="sb-note" id="alcance-prueba-lya">{usarPrueba ? TEXTO_PRUEBA_LYA
           : faltaElegir ? 'Selecciona esta opción para llamar con Datos de prueba.' : 'Incluye búsqueda web, comunicaciones y cálculos.'}</p>
@@ -91,7 +96,7 @@ export default function AgentVoiceCall() {
     {prepararContexto && (agentConnect.isError || (agentConnect.data?.elegible && agentConnect.data?.grafoDisponible === false)) && <p className="sb-note" role="status">La conversación compartida no está disponible para esta llamada.</p>}
     {admin && !activa && <>
       <LyaToolsPreview />
-      <MarcelaPreview />
+      {voz.data?.enPruebas === false && <MarcelaPreview />}
     </>}
     {call.herramienta && <p className="sb-note" role="status">Lya está consultando una herramienta…</p>}
     {call.fuentes.length > 0 && <details className="sb-room-voice-notice">

@@ -11,7 +11,7 @@ import { buscarWebLya, calcularLya, comunicacionesLya } from '@/lib/lya-tools.se
 
 const numero = z.number().finite().min(-1e15).max(1e15);
 const peticion = z.discriminatedUnion('nombre', [
-  z.object({ nombre: z.literal(LYA_TOOL.web), panel: z.boolean().default(false), parametros: z.object({ consulta: z.string().trim().min(3).max(140) }) }),
+  z.object({ nombre: z.literal(LYA_TOOL.web), panel: z.boolean().default(false), lecturaDiferida: z.boolean().default(false), parametros: z.object({ consulta: z.string().trim().min(3).max(140) }) }),
   z.object({ nombre: z.literal(LYA_TOOL.datos), parametros: z.object({ dias: z.number().int().min(1).max(365) }) }),
   z.object({ nombre: z.literal(LYA_TOOL.numeros), parametros: z.object({ operacion: z.enum(LYA_OPERACIONES), a: numero, b: numero }) }),
 ]);
@@ -23,6 +23,14 @@ export const ejecutarHerramientaLya = createServerFn({ method: 'POST' }).middlew
     try {
       if (data.nombre === LYA_TOOL.web) {
         const clave = esRamaConDatosDePrueba(getRequest()) ? secrets.get('ELEVENLABS_API_KEY') : null;
+        if (data.lecturaDiferida && clave) {
+          // Mantener la limpieza de la copia temporal aunque se cierre la llamada.
+          const lectura = buscarWebLya(data.parametros.consulta, clave);
+          waitUntil(lectura.then(r => {
+            if (r.revisarLimpieza) console.warn('Lya QA · revisión de copia pública pendiente');
+          }).catch(() => {}));
+          return await lectura;
+        }
         return await buscarWebLya(data.parametros.consulta, clave, data.panel ? undefined : waitUntil);
       }
       if (data.nombre === LYA_TOOL.numeros) return calcularLya(data.parametros);

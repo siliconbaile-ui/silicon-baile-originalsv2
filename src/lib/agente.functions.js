@@ -7,7 +7,7 @@ import { ahoraIso, assertAdmin, firma } from '@/lib/admin.server';
 import { diaSantiago } from '@/lib/fechas';
 import { MAX_LLAMADA_SEG, TOPE_AGENTE_SEG_MES } from '@/lib/elevenlabs-constantes';
 import { claveElevenLabs, muestrasMarcelaElevenLabs, usadoMes } from '@/lib/elevenlabs.server';
-import { agenteLyaPrueba, cargarArchivoConversacionLya, contextoAgente, conversacion, prepararAgenteLyaPrueba, sincronizarAgente, urlFirmada } from '@/lib/agente.server';
+import { agenteLyaPrueba, cargarArchivoConversacionLya, contextoAgente, conversacion, comprobarEnsayoLya, prepararAgenteLyaPrueba, sincronizarAgente, urlFirmada } from '@/lib/agente.server';
 import { TEXTO_CONSENTIMIENTO_LLAMADA, TEXTO_PRUEBA_LYA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
 import { VERSION_CONSENTIMIENTO_MEMORIA } from '@/lib/memoria-lya-consentimiento';
 import { leerMemoriasPersonalesAura } from '@/lib/neo4j-aura.server';
@@ -29,6 +29,7 @@ export const estadoVozPruebaLya = createServerFn({ method: 'GET' }).middleware([
       enPruebas: true,
       vozHabitual: Boolean(habitual?.activo && habitual.agent_id),
       configurada: Boolean(claveElevenLabs()),
+      perfil: claveElevenLabs() ? await comprobarEnsayoLya().then(r => r.perfil).catch(() => ({ listo: false })) : null,
     };
   });
 
@@ -42,10 +43,11 @@ export const buscarMuestraMarcela = createServerFn({ method: 'GET' }).middleware
 export const prepararPruebaLya = createServerFn({ method: 'POST' }).middleware([requireUser])
   .handler(async ({ context }) => {
     assertAdmin(context);
-    const c = await config(context.getBase44().asServiceRole);
-    if (!c?.voice_id || !claveElevenLabs()) return { ok: false, mensaje: 'Configura la voz de Lya y la clave de ElevenLabs.' };
+    const ensayo = esRamaConDatosDePrueba(getRequest());
+    const c = ensayo ? null : await config(context.getBase44().asServiceRole);
+    if ((!ensayo && !c?.voice_id) || !claveElevenLabs()) return { ok: false, mensaje: 'Configura la voz de Lya y la clave de ElevenLabs.' };
     try {
-      const id = await prepararAgenteLyaPrueba(c.voice_id);
+      const id = await prepararAgenteLyaPrueba(c?.voice_id, ensayo);
       if (!id) return { ok: false, mensaje: 'ElevenLabs no devolvió el identificador del agente de prueba.' };
       return { ok: true };
     } catch (error) {
@@ -81,7 +83,9 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
     return { disponible: false, motivo: 'El agente de voz está apagado por ahora.' };
   }
   if (await usadoMes(sr.entities, 'agente') >= TOPE_AGENTE_SEG_MES) return { disponible: false, motivo: 'Se usaron todos los minutos del agente de este mes.' };
-  const agente = data.probar_herramientas ? await agenteLyaPrueba().catch(() => null) : c?.agent_id;
+  const agente = pruebaEnRama ? await comprobarEnsayoLya().then(r => r.id).catch(() => null)
+    : data.probar_herramientas ? await agenteLyaPrueba().catch(() => null) : c?.agent_id;
+  if (pruebaEnRama && !agente) return { disponible: false, motivo: 'No se pudo verificar la voz de Catalina y sus herramientas. Revisa el agente de prueba antes de llamar.' };
   if (!agente) return { disponible: false, motivo: 'Prepara la versión de prueba de Lya antes de llamar.' };
   const neo4jCredentials = {
     uri: secrets.get('NEO4J_URI'),
@@ -139,7 +143,7 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
     url: signed_url, usuario: context.user.id, alcance: alcanceAdjuntos(getRequest()),
     clave: claveElevenLabs(), duracion: MAX_LLAMADA_SEG,
   });
-  return { disponible: true, signed_url, adjuntos, herramientas: data.probar_herramientas, variables: { nombre: (context.user.full_name || 'oyente').split(' ')[0], hora, contexto } };
+  return { disponible: true, signed_url, adjuntos, herramientas: data.probar_herramientas, lecturaDiferida: pruebaEnRama, variables: { nombre: (context.user.full_name || 'oyente').split(' ')[0], hora, contexto } };
 });
 
 export const cargarAdjuntoPrivadoLya = createServerFn({ method: 'POST' }).middleware([requireUser])
@@ -187,7 +191,7 @@ export const cerrarAgente = createServerFn({ method: 'POST' }).middleware([requi
     }
     if (!conv) return { segundos: 0 };
     if (conv.agent_id !== c?.agent_id) {
-      if (context.user.role !== 'admin' || conv.agent_id !== await agenteLyaPrueba().catch(() => null)) return { segundos: 0 };
+      if (context.user.role !== 'admin' || conv.agent_id !== await agenteLyaPrueba(esRamaConDatosDePrueba(getRequest())).catch(() => null)) return { segundos: 0 };
     }
     const segundos = Math.ceil(conv.metadata?.call_duration_secs || 0);
     await sr.entities.ConsumoProveedor.create({ proveedor: 'elevenlabs', producto: 'agente', modelo: 'elevenagents', unidades: segundos, mes: diaSantiago().slice(0, 7), referencia: data.conversation_id, detalle: 'Llamada con Orbital · Agent Connect', actor: firma(context.user), momento: ahoraIso() });
