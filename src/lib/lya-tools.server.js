@@ -87,8 +87,8 @@ async function referencias(consulta) {
   });
 }
 
-export function buscarWebLya(consulta, clave) {
-  return buscarFuentesLya(consulta, { clave, noticias, referencias });
+export function buscarWebLya(consulta, clave, diferir) {
+  return buscarFuentesLya(consulta, { clave, noticias, referencias, diferir });
 }
 
 export async function comunicacionesLya(entities, userId, dias) {
