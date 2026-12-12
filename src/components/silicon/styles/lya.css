@@ -76,6 +76,14 @@
 .lya-episode span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .lya-episode small { color: var(--peach); }
 .lya-console:has(.lya-episode) .lya-prompts { display: none; }
+.lya-console:has(.lya-episode) .lya-scene { container: escena-podcast / size; overflow: hidden; }
+@container escena-podcast (max-height: 134px) {
+  .lya-greeting { display: none; }
+  .lya-river { inset: 0; }
+}
+@container escena-podcast (max-height: 52px) {
+  .lya-scene > header, .lya-river { display: none; }
+}
 @media (max-width:1100px) {
   .lya-flow .sb-lya-toolbar:has(.lya-podcast-launch) button { padding-inline: 8px; min-width: 34px; }
   .lya-input-config:has(+ .lya-podcast-launch) span { display: none; }
