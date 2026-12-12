@@ -1,5 +1,5 @@
-import { LYA_OPERACIONES, LYA_TOOL } from '@/lib/lya-tools';
-import { investigarParallelLya } from './lya-parallel.server.js';
+import { LYA_OPERACIONES, LYA_TOOL } from './lya-tools.js';
+import { buscarFuentesLya } from './lya-lectura.server.js';
 
 const numero = description => ({ type: 'number', description });
 const entero = description => ({ type: 'integer', description });
@@ -52,7 +52,7 @@ const enlaceSeguro = (valor, host) => {
 async function noticias(consulta) {
   const endpoint = new URL('https://news.google.com/rss/search');
   endpoint.search = new URLSearchParams({ q: consulta, hl: 'es-419', gl: 'CL', ceid: 'CL:es-419' }).toString();
-  const response = await fetch(endpoint.href, { signal: AbortSignal.timeout(4500) });
+  const response = await fetch(endpoint.href, { signal: AbortSignal.timeout(3200) });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const xml = await response.text();
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 5).flatMap(([, item]) => {
@@ -70,40 +70,25 @@ async function noticias(consulta) {
 async function referencias(consulta) {
   const endpoint = new URL('https://es.wikipedia.org/w/api.php');
   endpoint.search = new URLSearchParams({
-    action: 'query', generator: 'search', gsrsearch: consulta, gsrlimit: '3', prop: 'info',
+    action: 'query', generator: 'search', gsrsearch: consulta, gsrlimit: '3', prop: 'info|extracts', exintro: '1', explaintext: '1', exchars: '680', exlimit: '3', gsrnamespace: '0',
     inprop: 'url', format: 'json', formatversion: '2',
   }).toString();
   const response = await fetch(endpoint.href, {
     headers: { 'User-Agent': 'SiliconBaileOriginals/1.0 (https://siliconbaileoriginals.base44.app/)' },
-    signal: AbortSignal.timeout(4500),
+    signal: AbortSignal.timeout(3200),
   });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const body = await response.json();
   return (body.query?.pages || []).sort((a, b) => a.index - b.index).flatMap(page => {
     const url = enlaceSeguro(page.fullurl, 'es.wikipedia.org');
-    return url && page.title ? [{ titulo: page.title.slice(0, 220), url, fuente: 'Wikipedia en español', tipo: 'referencia' }] : [];
+    return url && page.title ? [{ titulo: page.title.slice(0, 220), url, fuente: 'Wikipedia en español', tipo: 'referencia',
+      ...(typeof page.extract === 'string' && page.extract.trim() && { extracto: page.extract.trim().slice(0, 680), lector: 'MediaWiki' }),
+    }] : [];
   });
 }
 
-export async function buscarWebLya(consulta, parallel) {
-  if (/@|https?:|\b\d{7,}\b/i.test(consulta)) {
-    return { ok: false, mensaje: 'Escribe un tema público sin enlaces, correos ni identificadores personales.' };
-  }
-  const paralela = parallel ? await investigarParallelLya(consulta, parallel.clave) : null;
-  if (paralela?.ok) return paralela;
-  const diagnostico = paralela ? { estado_parallel: paralela.estado } : {};
-  const resultados = await Promise.allSettled([noticias(consulta), referencias(consulta)]);
-  const fuentes = resultados.flatMap(result => result.status === 'fulfilled' ? result.value : []);
-  if (!fuentes.length) {
-    const estados = resultados.map((result, index) => {
-      const proveedor = index === 0 ? 'Google News' : 'Wikimedia';
-      const estado = result.status === 'fulfilled' ? 'sin resultados'
-        : /^HTTP \d{3}$/.test(result.reason?.message) ? result.reason.message : 'sin conexión';
-      return `${proveedor}: ${estado}`;
-    });
-    return { ok: false, ...diagnostico, mensaje: `No obtuve fuentes para esta búsqueda. ${estados.join('. ')}.` };
-  }
-  return { ok: true, ...diagnostico, consulta, consultado_en: new Date().toISOString(), fuentes, alcance: 'Titulares y referencias. No se ha leído el contenido completo de los enlaces.' };
+export function buscarWebLya(consulta, clave) {
+  return buscarFuentesLya(consulta, { clave, noticias, referencias });
 }
 
 export async function comunicacionesLya(entities, userId, dias) {

@@ -21,10 +21,8 @@ export const ejecutarHerramientaLya = createServerFn({ method: 'POST' }).middlew
     assertAdmin(context);
     try {
       if (data.nombre === LYA_TOOL.web) {
-        const parallel = esRamaConDatosDePrueba(getRequest())
-          ? { clave: secrets.get('PARALLEL_API_KEY') || secrets.get('ARALLEL_API_KEY') }
-          : null;
-        return await buscarWebLya(data.parametros.consulta, parallel);
+        const clave = esRamaConDatosDePrueba(getRequest()) ? secrets.get('ELEVENLABS_API_KEY') : null;
+        return await buscarWebLya(data.parametros.consulta, clave);
       }
       if (data.nombre === LYA_TOOL.numeros) return calcularLya(data.parametros);
       return await comunicacionesLya(context.getBase44().asServiceRole.entities, context.user.id, data.parametros.dias);

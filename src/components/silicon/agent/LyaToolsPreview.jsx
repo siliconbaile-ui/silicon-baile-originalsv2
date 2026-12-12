@@ -5,19 +5,19 @@ import { Loader2 } from 'lucide-react';
 import { prepararPruebaLya } from '@/lib/agente.functions';
 import { ejecutarHerramientaLya } from '@/lib/lya-tools.functions';
 import { LYA_TOOL } from '@/lib/lya-tools';
-import { TEXTO_PRUEBA_LYA } from '@/lib/agente-consentimiento';
 
 const numero = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 });
 
 export function FuentesLya({ fuentes }) {
-  return <ul className="grid gap-2 text-sm">{fuentes.map(({ url, titulo, fuente, fecha }) => (
+  return <ul className="grid gap-2 text-sm">{fuentes.map(({ url, titulo, fuente, fecha, lector, extracto }) => (
     <li key={url}><a className="text-primary underline underline-offset-4" href={url} target="_blank" rel="noreferrer">{titulo}</a>
-      <small className="mt-0.5 block text-muted-foreground">{fuente}{fecha ? ` · ${fecha.slice(0, 10)}` : ''}</small>
+      <small className="mt-0.5 block text-muted-foreground">{fuente}{lector && ' · Lectura con ' + lector}{fecha ? ` · ${fecha.slice(0, 10)}` : ''}</small>
+      {extracto && <p className="sb-note line-clamp-3">{extracto}</p>}
     </li>
   ))}</ul>;
 }
 
-export default function LyaToolsPreview({ usar, onUsar }) {
+export default function LyaToolsPreview() {
   const preparar = useServerFn(prepararPruebaLya);
   const ejecutar = useServerFn(ejecutarHerramientaLya);
   const [consulta, setConsulta] = useState('');
@@ -26,18 +26,14 @@ export default function LyaToolsPreview({ usar, onUsar }) {
   const r = prueba.data;
 
   return <details className="sb-room-voice-notice">
-    <summary>Probar herramientas de Lya</summary>
+    <summary>Comprobar herramientas y preparar agente</summary>
     <div className="grid gap-3 pb-4">
-      <p className="sb-note">Prueba las tres herramientas en pantalla o activa la versión de prueba para hablar con Lya.</p>
+      <p className="sb-note">Puedes probar las herramientas aquí sin iniciar una llamada.</p>
       <button className="sb-small-btn justify-self-start" type="button" disabled={prep.isPending} onClick={() => prep.mutate()}>
         {prep.isPending && <Loader2 className="animate-spin" />}Preparar agente de prueba
       </button>
       {prep.data && <p className="sb-note" role="status">{prep.data.ok ? 'Versión de prueba lista para llamar.' : prep.data.mensaje}</p>}
       {prep.isError && <p className="sb-note" role="alert">No se pudo preparar el agente.</p>}
-      <label className="sb-room-accept">
-        <input type="checkbox" checked={usar} onChange={e => onUsar(e.target.checked)} />
-        <span>{TEXTO_PRUEBA_LYA}</span>
-      </label>
       <form className="grid gap-2" onSubmit={event => {
         event.preventDefault();
         if (consulta.trim().length >= 3) prueba.mutate({ nombre: LYA_TOOL.web, parametros: { consulta } });
@@ -54,6 +50,7 @@ export default function LyaToolsPreview({ usar, onUsar }) {
       {prueba.isPending && <p className="sb-note" role="status">Consultando…</p>}
       {prueba.isError && <p className="sb-note" role="alert">No se completó la consulta.</p>}
       {!prueba.isPending && r && <div className="grid gap-2" aria-live="polite">
+        {r.revisarLimpieza && <p role="alert">Revisa los documentos temporales de SiliconBaile QA en ElevenLabs. No se pudo confirmar la eliminación.</p>}
         {!r.ok && <p>{r.mensaje}</p>}
         {r.fuentes && <FuentesLya fuentes={r.fuentes} />}
         {r.fuentes && <p className="sb-note">{r.alcance}</p>}

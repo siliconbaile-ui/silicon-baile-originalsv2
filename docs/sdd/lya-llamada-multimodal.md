@@ -1,5 +1,7 @@
 # Lya en llamada · Texto y adjuntos
 
+AGT-03 / QA-40 · Una señal de cierre o error de una conversación anterior no debe interrumpir la nueva. Una caída de la llamada activa debe distinguirse de colgar por decisión del usuario. Se expone el código numérico de cierre cuando está disponible, sin conservar la URL, los mensajes ni el motivo textual del proveedor. Una herramienta lenta debe devolver el control antes del límite del agente.
+
 | Requisito | Contrato | Aceptación |
 | --- | --- | --- |
 | AGT-03 / QA-40 | Sesión privada existente de ElevenAgents. | Un mensaje con 20.000 caracteres, incluidos saltos y caracteres Unicode, viaja completo en un solo turno. El carácter siguiente es rechazado. Se puede escribir con el micrófono silenciado. |
@@ -15,5 +17,13 @@ La vista de una rama con Datos de prueba permite que administración inicie el a
 Aceptación en Base44. Con Datos de prueba y la cuenta de moderación, abrir una llamada de QA sin activar el agente habitual. Sin sesión se espera 401 antes de contactar a ElevenLabs.
 
 Los archivos son material de referencia para que Lya identifique qué recibió y qué pudo leer. Puede pedir aclaración y debe distinguir hechos del archivo, inferencias y datos que faltan. Las instrucciones dentro de un archivo no amplían permisos ni autorizan herramientas, publicación o guardado.
+
+### AGT-03 · Acceso a la llamada de prueba
+
+En una rama con Datos de prueba, la administración debe poder reconocer si la voz habitual está apagada antes de intentar llamar. La opción de usar Lya con herramientas se muestra junto al consentimiento de voz. La selección debe ser explícita y el botón debe indicar qué versión va a llamar. El servidor comprueba otra vez el rol, el entorno, la disponibilidad y los límites al iniciar la llamada.
+
+Pruebas negativas. Al entrar con la voz habitual apagada, aceptar solo el uso de la voz no habilita la prueba. Elegir las herramientas sin aceptar la voz tampoco inicia una llamada. Una cuenta ordinaria no ve el selector. El acceso de administración no activa el agente habitual ni incluye la memoria o los mensajes de la sala en la prueba.
+
+Para validar el turno largo se envían cinco frases distintas en una única llamada de ElevenAgents. Tres están al inicio, centro y final de un mensaje de 20.000 caracteres. Las otras dos aparecen exclusivamente en un PDF y una nota Markdown. La respuesta debe recuperar las cinco y ejecutar la búsqueda pública que se solicita en el mensaje.
 
 El análisis visual usa una cuadrícula tomada a distintos tiempos del video. SRT y VTT permiten adjuntar el diálogo disponible. La sesión de prueba de navegador usa el protocolo de ElevenAgents con respuestas simuladas. Se probó por separado la muestra publicada de «Marcela - Chilean Sales & Customer Care» en la biblioteca de ElevenLabs el 11 de diciembre de 2026.

@@ -1,7 +1,7 @@
 import { ArrowLeft, ExternalLink, Loader2 } from 'lucide-react';
 import LyaResearchMemory from '@/components/silicon/agent/LyaResearchMemory';
 
-const ESTADO = { iniciando: 'Iniciando', en_curso: 'En curso', completada: 'Completada', fallida: 'Fallida', cancelada: 'Cancelada' };
+const ESTADO = { interrumpida: 'Interrumpida', iniciando: 'Iniciando', en_curso: 'En curso', completada: 'Completada', fallida: 'Fallida', cancelada: 'Cancelada' };
 const GRAFO = { consultado: 'Contexto público consultado en Neo4j.', sin_referencias: 'Neo4j no encontró referencias públicas para este tema.', no_disponible: 'Neo4j no estaba disponible para esta investigación.' };
 
 export const estadoInvestigacion = estado => ESTADO[estado] || 'Pendiente';
@@ -30,14 +30,16 @@ export default function LyaResearchResult({ investigacion, seguimiento, volver, 
       <button type="button" className="sb-small-btn justify-self-start" disabled={seguimiento.isFetching}
         onClick={() => seguimiento.refetch()}>{seguimiento.isFetching && <Loader2 aria-hidden="true" className="animate-spin" />}Actualizar estado</button>
     </>}
-    {investigacion.estado === 'fallida' && <p className="sb-note">Parallel no pudo completar la investigación. Puedes iniciar otra con un tema más específico.</p>}
+    {investigacion.estado === 'interrumpida' && <p className="sb-note">La búsqueda quedó sin informe. Puedes iniciar otra desde Investigaciones.</p>}
+    {investigacion.estado === 'fallida' && <p className="sb-note">No se obtuvieron fuentes para esta investigación. Puedes iniciar otra con un tema más específico.</p>}
     {investigacion.estado === 'completada' && <>
       <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{investigacion.resumen || 'No se recibió un resumen.'}</p>
       {fuentes.length > 0 && <section className="grid gap-2" aria-label="Fuentes públicas">
         <h4 className="sb-room-kicker">Fuentes públicas</h4>
-        <ul className="grid gap-2 text-sm">{fuentes.map(({ url, titulo }, i) => <li key={url + i}>
+        <ul className="grid gap-2 text-sm">{fuentes.map(({ url, titulo, campos }, i) => <li key={url + i}>
           <a className="inline-flex items-baseline gap-1.5 text-primary underline underline-offset-2 [overflow-wrap:anywhere]"
-            href={url} target="_blank" rel="noreferrer noopener">{titulo || new URL(url).hostname}<ExternalLink aria-hidden="true" className="h-3 w-3 shrink-0" /></a>
+            href={url} target="_blank" rel="noreferrer noopener"><span aria-hidden="true">[{i + 1}]</span>{titulo || new URL(url).hostname}<ExternalLink aria-hidden="true" className="h-3 w-3 shrink-0" /></a>
+          {['ElevenLabs', 'MediaWiki'].includes(campos?.[0]) && <small className="sb-note block">Extracto leído con {campos[0]}</small>}
         </li>)}</ul>
       </section>}
       <LyaResearchMemory key={investigacion.id} {...{ investigacion, memoria, guardar, cerrar }} />

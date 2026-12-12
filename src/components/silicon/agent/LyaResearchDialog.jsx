@@ -83,9 +83,11 @@ export default function LyaResearchDialog({ usuarioId }) {
     <DialogContent className="sb-dialog !grid-rows-[auto_minmax(0,1fr)] !overflow-hidden sm:max-w-xl">
       <DialogHeader className="pr-4">
         <DialogTitle ref={titulo} tabIndex={-1}>{actual ? 'Resultado de investigación' : 'Investigar con Lya'}</DialogTitle>
-        <DialogDescription>Investiga con Parallel y vuelve a consultar el resultado desde tu cuenta.</DialogDescription>
+        <DialogDescription>Consulta fuentes públicas y revisa los pasajes disponibles en tu historial privado.</DialogDescription>
       </DialogHeader>
       <div className="grid min-h-0 gap-4 overflow-y-auto overscroll-contain pr-1">
+        {actual && iniciar.data?.investigacion?.id === actual.id && iniciar.data.revisarLimpieza &&
+          <p role="alert" className="sb-note">No se pudo confirmar la eliminación de la copia pública temporal en ElevenLabs. Avisa a administración.</p>}
         {actual ? <LyaResearchResult investigacion={actual} {...{ seguimiento, memoria, guardar }}
           volver={() => setSeleccion(null)} cerrar={() => abrir(false)} /> : <>
           <LyaResearchForm iniciar={iniciar} />

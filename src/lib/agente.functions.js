@@ -20,6 +20,18 @@ const config = async sr => (await sr.entities.AgenteConfig.list('-updated_date',
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const alcanceAdjuntos = request => esRamaConDatosDePrueba(request) ? 'datos-prueba' : 'app';
 
+export const estadoVozPruebaLya = createServerFn({ method: 'GET' }).middleware([requireUser])
+  .handler(async ({ context }) => {
+    assertAdmin(context);
+    if (!esRamaConDatosDePrueba(getRequest())) return { enPruebas: false };
+    const habitual = await config(context.getBase44().asServiceRole);
+    return {
+      enPruebas: true,
+      vozHabitual: Boolean(habitual?.activo && habitual.agent_id),
+      configurada: Boolean(claveElevenLabs()),
+    };
+  });
+
 export const buscarMuestraMarcela = createServerFn({ method: 'GET' }).middleware([requireUser])
   .handler(async ({ context }) => {
     assertAdmin(context);
@@ -64,7 +76,8 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
   const sr = context.getBase44().asServiceRole;
   const pruebaEnRama = data.probar_herramientas && esRamaConDatosDePrueba(getRequest());
   const c = pruebaEnRama ? null : await config(sr);
-  if (!claveElevenLabs() || (!pruebaEnRama && (!c?.activo || !c.agent_id))) {
+  if (!claveElevenLabs()) return { disponible: false, motivo: 'La conexión de voz con ElevenLabs está sin configurar.' };
+  if (!pruebaEnRama && (!c?.activo || !c.agent_id)) {
     return { disponible: false, motivo: 'El agente de voz está apagado por ahora.' };
   }
   if (await usadoMes(sr.entities, 'agente') >= TOPE_AGENTE_SEG_MES) return { disponible: false, motivo: 'Se usaron todos los minutos del agente de este mes.' };
