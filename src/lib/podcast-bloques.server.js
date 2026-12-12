@@ -137,7 +137,8 @@ export async function generarFrase(sr, datos, actor) {
     return { estado: 'listo', huella, sha256: archivo.sha256, reutilizado: false };
   } catch (error) {
     // El proveedor pudo cobrar aunque la respuesta no llegara. No liberar ni repetir automáticamente.
-    await tabla.update(reserva.id, { detalle: [detalle, 'revisar', fase, error.statusProveedor, requestId || error.requestId].filter(Boolean).join(' · ') }).catch(() => {});
+    const solicitud = requestId || error.requestId;
+    await tabla.update(reserva.id, { detalle: [detalle, 'revisar', fase, error.statusProveedor, solicitud && 'solicitud=' + solicitud].filter(Boolean).join(' · ') }).catch(() => {});
     return { ...revisar, fase, codigo: error.statusProveedor || null };
   }
 }
@@ -146,6 +147,16 @@ async function firmar(sr, archivo) {
   const { signed_url } = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: archivo.file_uri, expires_in: 300 });
   if (!signed_url?.startsWith('https://')) throw new Error('No se pudo crear un enlace de escucha privado.');
   return signed_url;
+}
+
+export async function escucharFrase(sr, datos) {
+  const { plan } = await resolverPlan(sr, datos, false);
+  const b = plan.bloques[datos.indice];
+  if (!b) throw sinRevision();
+  const archivo = (await buscarEstados(sr.entities, [b])).get(b.huella)?.audio;
+  if (!archivo) throw revisionPendiente();
+  await verificarCapitulo(sr.entities, datos);
+  return { url: await firmar(sr, archivo), sha256: archivo.sha256, duracion_seg: archivo.duracion_seg };
 }
 
 async function descargar(sr, archivo) {
@@ -193,6 +204,8 @@ export async function recuperarFrase(sr, datos, actor) {
   const filas = await tabla.filter({ producto: 'voz', referencia: ref }, '-created_date', 2);
   const [r] = filas;
   if (filas.length !== 1 || !r.detalle?.includes(' · revisar') || r.archivo_id) throw revisionPendiente();
+  if (r.detalle.includes(' · revisar · cupo')) throw revisionPendiente();
+  const solicitud = r.detalle.split(' · solicitud=')[1];
   const fecha = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(r.momento) ? r.momento : r.momento + 'Z');
   if (!Number.isFinite(fecha) || r.unidades !== b.texto.length || r.modelo !== MODELO_BLOQUE) throw revisionPendiente();
   const voz = datos.voces[b.voz === 'A' ? 0 : 1];
@@ -203,6 +216,7 @@ export async function recuperarFrase(sr, datos, actor) {
   if (!res.ok) return { estado: 'revisar', fase: 'historial', codigo: res.status };
   const lista = (await res.json()).history || [];
   const coincidencias = lista.filter(h => h.voice_id === voz && h.model_id === MODELO_BLOQUE && h.text === b.texto
+    && (!solicitud || h.request_id === solicitud)
     && /^[a-zA-Z0-9_-]+$/.test(h.history_item_id || '') && Math.abs(h.date_unix * 1000 - fecha) < 120000);
   if (coincidencias.length !== 1) return { estado: 'revisar', fase: coincidencias.length ? 'ambiguo' : 'sin_coincidencia' };
   const [item] = coincidencias;

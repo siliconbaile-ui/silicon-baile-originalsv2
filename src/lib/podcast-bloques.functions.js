@@ -5,7 +5,7 @@ import { requireUser } from '@/lib/auth-middleware';
 import { assertAdmin, firma } from '@/lib/admin.server';
 import { esRamaConDatosDePrueba } from '@/lib/silicon-entorno.server';
 import { claveElevenLabs, usadoMes, vocesElevenLabs } from '@/lib/elevenlabs.server';
-import { cotizarPodcast, estudioPodcast, generarFrase, montarFrases, recuperarFrase } from '@/lib/podcast-bloques.server';
+import { cotizarPodcast, escucharFrase, estudioPodcast, generarFrase, montarFrases, recuperarFrase } from '@/lib/podcast-bloques.server';
 
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
 const seleccion = z.object({ id, revision: z.iso.datetime({ offset: true, local: true }), voces: z.tuple([id, id]) });
@@ -38,6 +38,10 @@ export const generarBloquePodcast = createServerFn({ method: 'POST' }).middlewar
 export const montarPodcastBloques = createServerFn({ method: 'POST' }).middleware([requireUser])
   .inputValidator(version)
   .handler(({ context, data }) => montarFrases(estudio(context), data, firma(context.user)));
+
+export const escucharBloquePodcast = createServerFn({ method: 'POST' }).middleware([requireUser])
+  .inputValidator(version.extend({ indice: z.number().int().min(0).max(199) }))
+  .handler(({ context, data }) => escucharFrase(estudio(context), data));
 
 export const conciliarBloquePodcast = createServerFn({ method: 'POST' }).middleware([requireUser])
   .inputValidator(version.extend({ indice: z.number().int().min(0).max(199) }))
