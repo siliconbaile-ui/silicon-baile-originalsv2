@@ -87,7 +87,7 @@ async function almacenar(sr, c, huella, bytes, actor, detalle) {
 
 async function sintetizar(texto, voz, clave) {
   const res = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voz) + '?output_format=' + FORMATO_BLOQUE, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(30000),
     headers: { 'xi-api-key': clave, 'content-type': 'application/json', accept: 'audio/mpeg' },
     body: JSON.stringify({ text: texto, model_id: MODELO_BLOQUE, language_code: 'es' }),
   });
@@ -199,14 +199,14 @@ export async function recuperarFrase(sr, datos, actor) {
   const headers = { 'xi-api-key': sr.clave() };
   const base = 'https://api.elevenlabs.io/v1/history';
   const res = await fetch(base + '?' + new URLSearchParams({ voice_id: voz, model_id: MODELO_BLOQUE, page_size: '100' }),
-    { headers, signal: AbortSignal.timeout(10000), redirect: 'error' });
+    { headers, signal: AbortSignal.timeout(10000), redirect: 'manual' });
   if (!res.ok) return { estado: 'revisar', fase: 'historial', codigo: res.status };
   const lista = (await res.json()).history || [];
   const coincidencias = lista.filter(h => h.voice_id === voz && h.model_id === MODELO_BLOQUE && h.text === b.texto
     && /^[a-zA-Z0-9_-]+$/.test(h.history_item_id || '') && Math.abs(h.date_unix * 1000 - fecha) < 120000);
   if (coincidencias.length !== 1) return { estado: 'revisar', fase: coincidencias.length ? 'ambiguo' : 'sin_coincidencia' };
   const [item] = coincidencias;
-  const descarga = await fetch(base + '/' + item.history_item_id + '/audio', { headers, signal: AbortSignal.timeout(12000), redirect: 'error' });
+  const descarga = await fetch(base + '/' + item.history_item_id + '/audio', { headers, signal: AbortSignal.timeout(12000), redirect: 'manual' });
   if (!descarga.ok) return { estado: 'revisar', fase: 'descarga', codigo: descarga.status };
   const bytes = new Uint8Array(await descarga.arrayBuffer());
   const { audio } = analizarMp3(bytes, true);
