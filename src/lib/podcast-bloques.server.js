@@ -1,0 +1,179 @@
+import { TOPE_CARACTERES_MES } from './elevenlabs-constantes.js';
+import { editaPodcast } from './podcast-editorial.js';
+import { analizarMp3, medirMp3 } from './podcast-master.js';
+import { diaSantiago } from './fechas.js';
+import { ensamblarPodcast, estadoPlanPodcast, FORMATO_BLOQUE, huellaPodcast, MAX_MP3, MODELO_BLOQUE, prepararPlanPodcast } from './podcast-bloques.js';
+
+const coleccion = 'Podcast Factory · Ensayo privado P4';
+const referencia = huella => 'podcast-p4-' + huella;
+const nombre = huella => referencia(huella) + '.mp3';
+const restantes = async sr => Math.max(0, TOPE_CARACTERES_MES - await sr.uso());
+const sinRevision = () => new Error('El guion cambió o entró en revisión. Vuelve a calcular las frases.');
+const revisionPendiente = () => new Error('Hay audio pendiente de conciliación. Verifica el historial antes de continuar.');
+
+async function verificarCapitulo(e, datos) {
+  const c = await e.CapituloPodcast.get(datos.id);
+  if (!editaPodcast(c) || c.updated_date !== datos.revision) throw sinRevision();
+  return c;
+}
+
+export async function estudioPodcast(sr) {
+  const e = sr.entities;
+  const [voces, saldo, lista] = await Promise.all([
+    sr.voces(), restantes(sr), e.CapituloPodcast.list('-updated_date', 200),
+  ]);
+  return {
+    habilitado: true, voces, restantes: saldo,
+    capitulos: lista.filter(editaPodcast).map(c => ({ id: c.id, titulo: c.titulo, guion: c.guion || '', revision: c.updated_date })),
+  };
+}
+
+function valido(a, huella) {
+  return a?.coleccion === coleccion && a.nombre_original === nombre(huella)
+    && a.derechos === 'sin_verificar' && a.en_catalogo === false && a.mime === 'audio/mpeg'
+    && a.file_uri && /^[a-f0-9]{64}$/.test(a.sha256) && a.duracion_seg > 0
+    && Number.isSafeInteger(a.tamano_bytes) && a.tamano_bytes > 0 && a.tamano_bytes <= MAX_MP3;
+}
+
+async function buscarEstados(e, bloques) {
+  const huellas = [...new Set(bloques.map(b => b.huella))];
+  const estados = new Map();
+  for (let i = 0; i < huellas.length; i += 40) {
+    const lote = huellas.slice(i, i + 40);
+    const registros = await e.ConsumoProveedor.filter({ producto: 'voz', referencia: { $in: lote.map(referencia) } }, '-created_date', lote.length + 1);
+    if (registros.length > lote.length) throw revisionPendiente();
+    const ids = registros.map(r => r.archivo_id).filter(Boolean);
+    const audios = ids.length ? await e.ArchivoAudio.filter({ id: { $in: ids } }, '-created_date', ids.length) : [];
+    for (const r of registros) {
+      const huella = r.referencia.slice('podcast-p4-'.length);
+      const audio = audios.find(a => a.id === r.archivo_id);
+      estados.set(huella, !estados.has(huella) && valido(audio, huella)
+        ? { estado: 'listo', audio } : { estado: 'revisar' });
+    }
+  }
+  return estados;
+}
+
+async function resolverPlan(sr, datos, comprobarVoces = true) {
+  const c = await verificarCapitulo(sr.entities, datos);
+  const plan = await prepararPlanPodcast(c, datos.voces);
+  if (datos.plan && datos.plan !== plan.plan) throw sinRevision();
+  if (comprobarVoces) {
+    const catalogo = await sr.voces();
+    if (!datos.voces.every(id => catalogo.some(v => v.id === id))) throw new Error('Selecciona dos voces disponibles en ElevenLabs.');
+  }
+  return { c, plan };
+}
+
+export async function cotizarPodcast(sr, datos) {
+  const e = sr.entities;
+  const { plan } = await resolverPlan(sr, datos);
+  const [estados, saldo] = await Promise.all([buscarEstados(e, plan.bloques), restantes(sr)]);
+  return estadoPlanPodcast(plan, estados, saldo);
+}
+
+async function almacenar(sr, c, huella, bytes, actor, detalle) {
+  const duracion_seg = medirMp3(bytes);
+  const sha256 = await huellaPodcast(bytes);
+  const file = new File([bytes], nombre(huella), { type: 'audio/mpeg' });
+  const { file_uri } = await sr.integrations.Core.UploadPrivateFile({ file });
+  if (!file_uri) throw new Error('No se pudo guardar el audio privado.');
+  return sr.entities.ArchivoAudio.create({
+    titulo: c.titulo + ' · ' + detalle, autoria: c.startup_nombre + ' · ElevenLabs', coleccion,
+    descripcion: 'Ensayo privado. Requiere revisión de audio y derechos.', file_uri, nombre_original: file.name,
+    sha256, duracion_seg, mime: file.type, tamano_bytes: file.size, derechos: 'sin_verificar', en_catalogo: false, importado_por: actor,
+  });
+}
+
+async function sintetizar(texto, voz, clave) {
+  const res = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voz) + '?output_format=' + FORMATO_BLOQUE, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
+    headers: { 'xi-api-key': clave, 'content-type': 'application/json', accept: 'audio/mpeg' },
+    body: JSON.stringify({ text: texto, model_id: MODELO_BLOQUE, language_code: 'es' }),
+  });
+  const requestId = res.headers.get('request-id') || res.headers.get('x-request-id') || '';
+  if (!res.ok) throw Object.assign(new Error('ElevenLabs rechazó la solicitud.'), { statusProveedor: res.status, requestId });
+  return { bytes: new Uint8Array(await res.arrayBuffer()), requestId };
+}
+
+export async function generarFrase(sr, datos, actor) {
+  const e = sr.entities;
+  const { c, plan } = await resolverPlan(sr, datos);
+  const b = plan.bloques[datos.indice];
+  if (!b || datos.aceptado !== true) throw new Error('Confirma la generación de la frase seleccionada.');
+  const { huella } = b;
+  const revisar = { estado: 'revisar', huella, sha256: null, reutilizado: false };
+  const previo = (await buscarEstados(e, [b])).get(huella);
+  if (previo) return previo.audio ? { estado: 'listo', huella, sha256: previo.audio.sha256, reutilizado: true } : revisar;
+  if (await restantes(sr) < b.texto.length) throw new Error('La frase supera el saldo mensual de caracteres.');
+
+  const tabla = e.ConsumoProveedor;
+  const ref = referencia(huella);
+  const momento = new Date().toISOString();
+  // La reserva incluye el coste máximo. Upsert nunca escribe detalle ni archivo_id.
+  await tabla.upsert([{ producto: 'voz', proveedor: 'elevenlabs', modelo: MODELO_BLOQUE,
+    unidades: b.texto.length, mes: diaSantiago().slice(0, 7), referencia: ref, momento }], { key: 'referencia' });
+  const registros = await tabla.filter({ referencia: ref }, '-created_date', 2);
+  // Upsert no garantiza exclusión entre dos altas concurrentes. Exigir un registro único y reclamarlo condicionalmente.
+  const [reserva] = registros;
+  if (registros.length !== 1 || !reserva.updated_date || reserva.detalle || reserva.archivo_id) return revisar;
+  const detalle = 'P4 · ' + c.id + ' · ' + b.voz + ' · ' + (b.indice + 1);
+  const lock = await tabla.updateMany({ id: reserva.id, updated_date: reserva.updated_date, referencia: ref },
+    { $set: { detalle: detalle + ' · reservado', actor } });
+  if (lock.updated !== 1) return revisar;
+  let requestId = '';
+  try {
+    if (await sr.uso() > TOPE_CARACTERES_MES) throw new Error('Cupo agotado.');
+    await verificarCapitulo(e, datos);
+    const respuesta = await sintetizar(b.texto, datos.voces[b.voz === 'A' ? 0 : 1], sr.clave());
+    requestId = respuesta.requestId;
+    const { audio } = analizarMp3(respuesta.bytes, true);
+    const archivo = await almacenar(sr, c, huella, audio, actor, 'Frase ' + (b.indice + 1) + ' · ' + b.voz);
+    await tabla.update(reserva.id, { archivo_id: archivo.id, detalle: detalle + ' · listo · ' + requestId });
+    return { estado: 'listo', huella, sha256: archivo.sha256, reutilizado: false };
+  } catch (error) {
+    // El proveedor pudo cobrar aunque la respuesta no llegara. No liberar ni repetir automáticamente.
+    await tabla.update(reserva.id, { detalle: [detalle, 'revisar', error.statusProveedor, requestId || error.requestId].filter(Boolean).join(' · ') }).catch(() => {});
+    return revisar;
+  }
+}
+
+async function firmar(sr, archivo) {
+  const { signed_url } = await sr.integrations.Core.CreateFileSignedUrl({ file_uri: archivo.file_uri, expires_in: 300 });
+  if (!signed_url?.startsWith('https://')) throw new Error('No se pudo crear un enlace de escucha privado.');
+  return signed_url;
+}
+
+async function descargar(sr, archivo) {
+  const res = await fetch(await firmar(sr, archivo), { signal: AbortSignal.timeout(12000) });
+  if (!res.ok) throw revisionPendiente();
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length !== archivo.tamano_bytes || await huellaPodcast(bytes) !== archivo.sha256) throw revisionPendiente();
+  return bytes;
+}
+
+export async function montarFrases(sr, datos, actor) {
+  const e = sr.entities;
+  const { c, plan } = await resolverPlan(sr, datos, false);
+  const estados = await buscarEstados(e, plan.bloques);
+  const archivos = plan.bloques.map(b => estados.get(b.huella)?.audio);
+  if (archivos.some(a => !a)) throw revisionPendiente();
+  if (archivos.reduce((n, a) => n + a.tamano_bytes, 0) > MAX_MP3) throw new Error('El montaje supera 40 MiB.');
+  const huella = await huellaPodcast(['montaje-p4', c.id, archivos.map(a => [a.id, a.sha256])]);
+  const previos = await e.ArchivoAudio.filter({ nombre_original: nombre(huella), coleccion }, '-created_date', 2);
+  let [master] = previos;
+  if (master && (previos.length !== 1 || !valido(master, huella))) throw revisionPendiente();
+  if (!master) {
+    const cache = new Map();
+    const partes = [];
+    for (const archivo of archivos) {
+      if (!cache.has(archivo.id)) cache.set(archivo.id, await descargar(sr, archivo));
+      partes.push(cache.get(archivo.id));
+    }
+    const bytes = ensamblarPodcast(partes);
+    await verificarCapitulo(e, datos);
+    master = await almacenar(sr, c, huella, bytes, actor, 'Montaje privado');
+  }
+  await verificarCapitulo(e, datos);
+  return { archivo_id: master.id, duracion_seg: master.duracion_seg, sha256: master.sha256, url: await firmar(sr, master) };
+}
