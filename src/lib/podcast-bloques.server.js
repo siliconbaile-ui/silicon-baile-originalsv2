@@ -121,20 +121,24 @@ export async function generarFrase(sr, datos, actor) {
   const lock = await tabla.updateMany({ id: reserva.id, updated_date: reserva.updated_date, referencia: ref },
     { $set: { detalle: detalle + ' · reservado', actor } });
   if (lock.updated !== 1) return revisar;
-  let requestId = '';
+  let requestId = '', fase = 'cupo';
   try {
     if (await sr.uso() > TOPE_CARACTERES_MES) throw new Error('Cupo agotado.');
     await verificarCapitulo(e, datos);
+    fase = 'síntesis';
     const respuesta = await sintetizar(b.texto, datos.voces[b.voz === 'A' ? 0 : 1], sr.clave());
     requestId = respuesta.requestId;
+    fase = 'formato';
     const { audio } = analizarMp3(respuesta.bytes, true);
+    fase = 'almacenamiento';
     const archivo = await almacenar(sr, c, huella, audio, actor, 'Frase ' + (b.indice + 1) + ' · ' + b.voz);
+    fase = 'confirmación';
     await tabla.update(reserva.id, { archivo_id: archivo.id, detalle: detalle + ' · listo · ' + requestId });
     return { estado: 'listo', huella, sha256: archivo.sha256, reutilizado: false };
   } catch (error) {
     // El proveedor pudo cobrar aunque la respuesta no llegara. No liberar ni repetir automáticamente.
-    await tabla.update(reserva.id, { detalle: [detalle, 'revisar', error.statusProveedor, requestId || error.requestId].filter(Boolean).join(' · ') }).catch(() => {});
-    return revisar;
+    await tabla.update(reserva.id, { detalle: [detalle, 'revisar', fase, error.statusProveedor, requestId || error.requestId].filter(Boolean).join(' · ') }).catch(() => {});
+    return { ...revisar, fase, codigo: error.statusProveedor || null };
   }
 }
 
@@ -176,4 +180,42 @@ export async function montarFrases(sr, datos, actor) {
   }
   await verificarCapitulo(e, datos);
   return { archivo_id: master.id, duracion_seg: master.duracion_seg, sha256: master.sha256, url: await firmar(sr, master) };
+}
+
+// Reconcilia una reserva de este capítulo sin realizar otra síntesis. Nunca devuelve el historial.
+export async function recuperarFrase(sr, datos, actor) {
+  const e = sr.entities;
+  const { c, plan } = await resolverPlan(sr, datos);
+  const b = plan.bloques[datos.indice];
+  if (!b) throw sinRevision();
+  const tabla = e.ConsumoProveedor;
+  const ref = referencia(b.huella);
+  const filas = await tabla.filter({ producto: 'voz', referencia: ref }, '-created_date', 2);
+  const [r] = filas;
+  if (filas.length !== 1 || !r.detalle?.includes(' · revisar') || r.archivo_id) throw revisionPendiente();
+  const fecha = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(r.momento) ? r.momento : r.momento + 'Z');
+  if (!Number.isFinite(fecha) || r.unidades !== b.texto.length || r.modelo !== MODELO_BLOQUE) throw revisionPendiente();
+  const voz = datos.voces[b.voz === 'A' ? 0 : 1];
+  const headers = { 'xi-api-key': sr.clave() };
+  const base = 'https://api.elevenlabs.io/v1/history';
+  const res = await fetch(base + '?' + new URLSearchParams({ voice_id: voz, model_id: MODELO_BLOQUE, page_size: '100' }),
+    { headers, signal: AbortSignal.timeout(10000), redirect: 'error' });
+  if (!res.ok) return { estado: 'revisar', fase: 'historial', codigo: res.status };
+  const lista = (await res.json()).history || [];
+  const coincidencias = lista.filter(h => h.voice_id === voz && h.model_id === MODELO_BLOQUE && h.text === b.texto
+    && /^[a-zA-Z0-9_-]+$/.test(h.history_item_id || '') && Math.abs(h.date_unix * 1000 - fecha) < 120000);
+  if (coincidencias.length !== 1) return { estado: 'revisar', fase: coincidencias.length ? 'ambiguo' : 'sin_coincidencia' };
+  const [item] = coincidencias;
+  const descarga = await fetch(base + '/' + item.history_item_id + '/audio', { headers, signal: AbortSignal.timeout(12000), redirect: 'error' });
+  if (!descarga.ok) return { estado: 'revisar', fase: 'descarga', codigo: descarga.status };
+  const bytes = new Uint8Array(await descarga.arrayBuffer());
+  const { audio } = analizarMp3(bytes, true);
+  await verificarCapitulo(e, datos);
+  const existentes = await e.ArchivoAudio.filter({ nombre_original: nombre(b.huella), coleccion }, '-created_date', 2);
+  if (existentes.length && (existentes.length !== 1 || !valido(existentes[0], b.huella) || existentes[0].sha256 !== await huellaPodcast(audio))) throw revisionPendiente();
+  const archivo = existentes[0] || await almacenar(sr, c, b.huella, audio, actor, 'Frase recuperada ' + (b.indice + 1));
+  const cambio = await tabla.updateMany({ id: r.id, updated_date: r.updated_date, referencia: ref, detalle: r.detalle },
+    { $set: { archivo_id: archivo.id, detalle: 'P4 · ' + c.id + ' · ' + b.voz + ' · ' + (b.indice + 1) + ' · recuperado · ' + (item.request_id || '') } });
+  if (cambio.updated !== 1) throw revisionPendiente();
+  return { estado: 'listo', huella: b.huella, sha256: archivo.sha256, reutilizado: true };
 }
