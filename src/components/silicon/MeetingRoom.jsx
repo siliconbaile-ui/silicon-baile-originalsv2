@@ -25,6 +25,6 @@ export default function MeetingRoom({ tab = 'Conversación', club = false, acces
       <small><LockKeyhole />{mostrarMesa ? 'Mesa moderada' : 'Conversación privada'}</small>
     </header>
     {mostrarMesa && <RoomPanel tab={tab} />}
-    <div className="lya-private" hidden={mostrarMesa}><AgentVoiceCall /></div>
+    <div className="lya-private" hidden={mostrarMesa}><AgentVoiceCall visible={!mostrarMesa} /></div>
   </div>;
 }

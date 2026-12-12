@@ -38,13 +38,13 @@ const actividad = {
   [LYA_TOOL.numeros]: 'Calculando…',
 };
 
-export default function AgentVoiceCall() {
+export default function AgentVoiceCall({ visible = true }) {
   const { user, isLoadingAuth } = useAuth();
   if (isLoadingAuth) return <div className="lya-loading" role="status"><LyaRiver /><span>Preparando tu espacio privado…</span></div>;
-  return <PanelVoz key={user?.id ?? 'visitante'} />;
+  return <PanelVoz key={user?.id ?? 'visitante'} visible={visible} />;
 }
 
-function PanelVoz() {
+function PanelVoz({ visible }) {
   const { user, isLoadingAuth, navigateToLogin } = useAuth();
   const call = useAgentCall();
   const leerMemoria = useServerFn(estadoMemoriaParaLlamada);
@@ -61,7 +61,7 @@ function PanelVoz() {
   const admin = user?.role === 'admin';
   const voz = useQuery({
     queryKey: ['lya-voz-prueba', user?.id], queryFn: () => leerVoz(),
-    enabled: !!user && !activa, retry: false, staleTime: 30_000,
+    enabled: visible && !!user && !activa, retry: false, staleTime: 30_000,
   });
   const [panel, setPanel] = useState('');
   const [guiar, setGuiar] = useState(false);
@@ -77,7 +77,7 @@ function PanelVoz() {
   const faltaElegir = admin && enPruebas && apagada && !usarPrueba;
   const bloqueada = sinClave || (usarPrueba ? sinPerfil || !enPruebas && apagada : apagada && !faltaElegir);
   const verificando = user && !activa && voz.isPending;
-  const prepararContexto = !!user && aceptado && !activa && !usarPrueba && !apagada && !sinClave;
+  const prepararContexto = visible && !!user && aceptado && !activa && !usarPrueba && !apagada && !sinClave;
   const estadoVoz = activa ? call.hablando ? 'Lya está hablando' : call.muted ? 'Micrófono silenciado' : ESTADO[call.estado]
     : !user ? 'Acceso con cuenta' : verificando ? 'Verificando voz…' : voz.isError ? 'Revisar conexión' : sinClave ? 'Voz sin configurar'
     : faltaElegir ? enPruebas && voz.data.perfil?.listo ? 'Catalina disponible' : 'Voz habitual apagada' : bloqueada ? 'Voz no disponible' : usarPrueba ? 'Lya de prueba'
