@@ -36,7 +36,7 @@ export default function LyaToolsPreview() {
       {prep.isError && <p className="sb-note" role="alert">No se pudo preparar el agente.</p>}
       <form className="grid gap-2" onSubmit={event => {
         event.preventDefault();
-        if (consulta.trim().length >= 3) prueba.mutate({ nombre: LYA_TOOL.web, parametros: { consulta } });
+        if (consulta.trim().length >= 3) prueba.mutate({ nombre: LYA_TOOL.web, panel: true, parametros: { consulta } });
       }}>
         <label className="sb-field">Tema público<input value={consulta} onChange={event => setConsulta(event.target.value)} maxLength={140} placeholder="IPC de Chile" /></label>
         <button type="submit" className="sb-small-btn justify-self-start" disabled={prueba.isPending || consulta.trim().length < 3}>Buscar fuentes</button>
@@ -47,7 +47,7 @@ export default function LyaToolsPreview() {
         <button type="button" className="sb-small-btn" disabled={prueba.isPending}
           onClick={() => prueba.mutate({ nombre: LYA_TOOL.numeros, parametros: { operacion: 'division', a: 12000000, b: 12 } })}>Calcular ejemplo</button>
       </div>
-      {prueba.isPending && <p className="sb-note" role="status">Consultando…</p>}
+      {prueba.isPending && <p className="sb-note" role="status">{prueba.variables?.panel ? 'Buscando fuentes y leyendo una página pública…' : 'Consultando…'}</p>}
       {prueba.isError && <p className="sb-note" role="alert">No se completó la consulta.</p>}
       {!prueba.isPending && r && <div className="grid gap-2" aria-live="polite">
         {r.revisarLimpieza && <p role="alert">Revisa los documentos temporales de SiliconBaile QA en ElevenLabs. No se pudo confirmar la eliminación.</p>}
