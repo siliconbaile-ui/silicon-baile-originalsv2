@@ -1,5 +1,6 @@
 import { TOPE_CARACTERES_MES } from './elevenlabs-constantes.js';
 import { editaPodcast } from './podcast-editorial.js';
+import { capitulosVisibles, verificarEdicionPiloto } from './bitacora-piloto.server.js';
 import { analizarMp3, medirMp3 } from './podcast-master.js';
 import { diaSantiago } from './fechas.js';
 import { ensamblarPodcast, estadoPlanPodcast, FORMATO_BLOQUE, huellaPodcast, MAX_MP3, MODELO_BLOQUE, prepararPlanPodcast } from './podcast-bloques.js';
@@ -11,9 +12,10 @@ const restantes = async sr => Math.max(0, TOPE_CARACTERES_MES - await sr.uso());
 const sinRevision = () => new Error('El guion cambió o entró en revisión. Vuelve a calcular las frases.');
 const revisionPendiente = () => new Error('Hay audio pendiente de conciliación. Verifica el historial antes de continuar.');
 
-async function verificarCapitulo(e, datos) {
+async function verificarCapitulo({ entities: e, usuario }, datos) {
   const c = await e.CapituloPodcast.get(datos.id);
   if (!editaPodcast(c) || c.updated_date !== datos.revision) throw sinRevision();
+  await verificarEdicionPiloto(e, usuario, c);
   return c;
 }
 
@@ -22,9 +24,10 @@ export async function estudioPodcast(sr) {
   const [voces, saldo, lista] = await Promise.all([
     sr.voces(), restantes(sr), e.CapituloPodcast.list('-updated_date', 200),
   ]);
+  const visibles = await capitulosVisibles(e, sr.usuario, lista);
   return {
     habilitado: true, voces, restantes: saldo,
-    capitulos: lista.filter(editaPodcast).map(c => ({ id: c.id, titulo: c.titulo, guion: c.guion || '', revision: c.updated_date })),
+    capitulos: visibles.filter(editaPodcast).map(c => ({ id: c.id, titulo: c.titulo, guion: c.guion || '', revision: c.updated_date })),
   };
 }
 
@@ -55,7 +58,7 @@ async function buscarEstados(e, bloques) {
 }
 
 async function resolverPlan(sr, datos, comprobarVoces = true) {
-  const c = await verificarCapitulo(sr.entities, datos);
+  const c = await verificarCapitulo(sr, datos);
   const plan = await prepararPlanPodcast(c, datos.voces);
   if (datos.plan && datos.plan !== plan.plan) throw sinRevision();
   if (comprobarVoces) {
@@ -124,7 +127,7 @@ export async function generarFrase(sr, datos, actor) {
   let requestId = '', fase = 'cupo';
   try {
     if (await sr.uso() > TOPE_CARACTERES_MES) throw new Error('Cupo agotado.');
-    await verificarCapitulo(e, datos);
+    await verificarCapitulo(sr, datos);
     fase = 'síntesis';
     const respuesta = await sintetizar(b.texto, datos.voces[b.voz === 'A' ? 0 : 1], sr.clave());
     requestId = respuesta.requestId;
@@ -155,7 +158,7 @@ export async function escucharFrase(sr, datos) {
   if (!b) throw sinRevision();
   const archivo = (await buscarEstados(sr.entities, [b])).get(b.huella)?.audio;
   if (!archivo) throw revisionPendiente();
-  await verificarCapitulo(sr.entities, datos);
+  await verificarCapitulo(sr, datos);
   return { url: await firmar(sr, archivo), sha256: archivo.sha256, duracion_seg: archivo.duracion_seg };
 }
 
@@ -186,10 +189,10 @@ export async function montarFrases(sr, datos, actor) {
       partes.push(cache.get(archivo.id));
     }
     const bytes = ensamblarPodcast(partes);
-    await verificarCapitulo(e, datos);
+    await verificarCapitulo(sr, datos);
     master = await almacenar(sr, c, huella, bytes, actor, 'Montaje privado');
   }
-  await verificarCapitulo(e, datos);
+  await verificarCapitulo(sr, datos);
   return { archivo_id: master.id, duracion_seg: master.duracion_seg, sha256: master.sha256, url: await firmar(sr, master) };
 }
 
@@ -224,7 +227,7 @@ export async function recuperarFrase(sr, datos, actor) {
   if (!descarga.ok) return { estado: 'revisar', fase: 'descarga', codigo: descarga.status };
   const bytes = new Uint8Array(await descarga.arrayBuffer());
   const { audio } = analizarMp3(bytes, true);
-  await verificarCapitulo(e, datos);
+  await verificarCapitulo(sr, datos);
   const existentes = await e.ArchivoAudio.filter({ nombre_original: nombre(b.huella), coleccion }, '-created_date', 2);
   if (existentes.length && (existentes.length !== 1 || !valido(existentes[0], b.huella) || existentes[0].sha256 !== await huellaPodcast(audio))) throw revisionPendiente();
   const archivo = existentes[0] || await almacenar(sr, c, b.huella, audio, actor, 'Frase recuperada ' + (b.indice + 1));

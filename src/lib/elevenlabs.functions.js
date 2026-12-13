@@ -8,6 +8,7 @@ import { claveElevenLabs, cuentaElevenLabs, guardarGenerado, musicaElevenLabs, u
 
 import { aplicarRevisionPodcast, editaPodcast } from '@/lib/podcast-editorial';
 import { medirMp3 } from '@/lib/podcast-master';
+import { esPiloto } from '@/lib/bitacora';
 
 const mesActual = () => diaSantiago().slice(0, 7);
 const textoHablado = md => md.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[#*_>`~|]/g, '').replace(/\n{3,}/g, '\n\n').trim();
@@ -34,6 +35,7 @@ export const generarVozCapitulo = createServerFn({ method: 'POST' }).middleware(
     if (!claveElevenLabs()) throw new Error('Falta la clave de ElevenLabs.');
     const sr = context.getBase44().asServiceRole;
     const c = await sr.entities.CapituloPodcast.get(data.id);
+    if (esPiloto(c)) throw new Error('Usa el estudio privado de dos voces para este piloto.');
     if (!editaPodcast(c) || c.updated_date !== data.revision) throw new Error('La versión cambió o está en revisión. Recarga antes de generar.');
     const texto = textoHablado(c.guion || '');
     const modelo = MODELOS_VOZ.find(m => m.id === data.model_id);

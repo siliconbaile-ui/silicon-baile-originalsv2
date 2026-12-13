@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { AudioLines, CalendarDays, Disc3, LibraryBig, Pause, Play, Radio, TvMinimal } from 'lucide-react';
 import { useAudio } from '@/lib/audio-engine';
@@ -11,6 +11,9 @@ import TrackQueue from '@/components/silicon/TrackQueue';
 import EnsayoOrbital from '@/components/silicon/radio/EnsayoOrbital';
 import DjBooth from '@/components/silicon/DjBooth';
 import { ahoraChile, programaEn } from '@/lib/radio-constantes';
+import { Orbit } from 'lucide-react';
+
+const VistaOrbital = lazy(() => import('./radio/nave/VistaOrbital'));
 
 const modos = [
   { id: 'radio', label: 'Radio', Icon: Radio },
@@ -22,6 +25,7 @@ const ensayo = { id: 'ensayo', label: 'Ensayo', Icon: AudioLines };
 
 export default function RadioStation({ data }) {
   const [panel, setPanel] = useState('radio');
+  const [viaje, setViaje] = useState(false);
   const { escucharSenal, current, status, toggle } = useAudio();
   const programaActual = programaEn(data.programas, ahoraChile().minuto);
   const opciones = data.ensayoOrbital ? [...modos, ensayo] : modos;
@@ -34,7 +38,10 @@ export default function RadioStation({ data }) {
   const accion = () => escuchaActiva ? toggle() : escucharSenal(data.senal);
 
   useEffect(() => {
-    const abrirCabina = () => { if (window.location.hash === '#cabina-dj') setPanel('cabina'); };
+    const abrirCabina = () => {
+      setViaje(window.location.hash === '#vista-orbital');
+      if (window.location.hash === '#cabina-dj') setPanel('cabina');
+    };
     abrirCabina();
     window.addEventListener('hashchange', abrirCabina);
     return () => window.removeEventListener('hashchange', abrirCabina);
@@ -55,9 +62,14 @@ export default function RadioStation({ data }) {
     event.currentTarget.querySelectorAll('[role="tab"]')[siguiente]?.focus();
   }
 
+  if (data.ensayoOrbital && viaje) return <Suspense fallback={<p role="status">Abriendo la cabina…</p>}>
+    <VistaOrbital />
+  </Suspense>;
+
   return <section className="sb-orbital" data-panel={activo} aria-labelledby="orbital-titulo">
     <header className="sb-orbital-head">
       <h1 id="orbital-titulo" className="sb-h1">Orbital Radio</h1>
+      {data.ensayoOrbital && <a className="sb-vista-entrada" href="#vista-orbital"><Orbit size={17} />Vista Orbital</a>}
       <div className="sb-orbital-status">
         <span className="sb-orbital-broadcast" data-live={emision}><i className="sb-dot" aria-hidden="true" />{emision ? 'Señal común' : 'Fuera del aire'}</span>
         {!emision && data.catalogo.length > 0 && <span className="sb-orbital-catalog">Catálogo autorizado</span>}

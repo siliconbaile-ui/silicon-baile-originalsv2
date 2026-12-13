@@ -1,9 +1,12 @@
 import { createServerFn } from '@tanstack/react-start';
-import { setResponseStatus } from '@tanstack/react-start/server';
+import { getRequest, setResponseStatus } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
 import { diaSantiago } from '@/lib/fechas';
 import { PROCEDENCIAS_MANUALES, TIPO_KEYS } from '@/lib/bitacora-tipos';
+
+import { entradaBitacora, permisoBitacora } from '@/lib/bitacora-piloto.server';
+import { guardarPilotoLya } from '@/lib/lya-podcast.server';
 
 const adminOnly = context => { if (context.user.role !== 'admin') { setResponseStatus(403); throw Object.assign(new Error('Solo administración.'), { status: 403 }); } };
 
@@ -27,4 +30,11 @@ export const addBitacora = createServerFn({ method: 'POST' }).middleware([requir
       ...data, fecha: diaSantiago(), momento: new Date().toISOString(), origen: 'manual', proyecto: 'siliconbaile-originals', actor: context.user.full_name || context.user.email,
     });
     return { id: entry.id };
+  });
+
+export const guardarBitacora = createServerFn({ method: 'POST' }).middleware([requireUser])
+  .inputValidator(entradaBitacora)
+  .handler(({ context, data }) => {
+    adminOnly(context);
+    return guardarPilotoLya(permisoBitacora(context, getRequest()), data);
   });

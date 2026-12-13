@@ -140,6 +140,26 @@
 .sb-orbital-broadcast[data-live=true] { color: hsl(var(--sb-mint)); border-color: hsl(var(--sb-mint) / .4); }
 .sb-orbital-broadcast[data-live=true] .sb-dot { background: currentColor; }
 .sb-orbital-catalog { color: hsl(var(--muted-foreground)); }
+.sb-vista-entrada {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  border: 1px solid #e8a87c75;
+  color: #ffceaa;
+  background: #e8a87c12;
+  margin-left: auto;
+  border-radius: 40px;
+  padding: .58em 1em;
+  font-size: clamp(12px, 1.02vw, 15px);
+  font-weight: 620;
+  white-space: nowrap;
+}
+.sb-vista-entrada:hover { background: #e8a87c25; }
+@media (max-width: 630px) {
+  .sb-orbital-head:has(.sb-vista-entrada) .sb-orbital-status { display: none; }
+  .sb-orbital-head:has(.sb-vista-entrada) .sb-h1 { font-size: clamp(21px, 6.4vw, 30px); }
+}
 
 .sb-orbital-layout {
   display: grid;
