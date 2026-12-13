@@ -11,6 +11,7 @@ import { ahoraChile, programaEn } from '@/lib/radio-constantes';
 import { MoveUpRight, Orbit } from 'lucide-react';
 
 const Observatorio = lazy(() => import('./radio/nave/Observatorio'));
+const SalonOrbital = lazy(() => import('./radio/nave/SalonOrbital'));
 const VistaOrbital = lazy(() => import('./radio/nave/VistaOrbital'));
 const ProgramSchedule = lazy(() => import('./ProgramSchedule'));
 const EnsayoOrbital = lazy(() => import('./radio/EnsayoOrbital'));
@@ -84,6 +85,7 @@ export default function RadioStation({ data }) {
   }
 
   const piloto = viaje === '#vista-orbital';
+  if (viaje === '#salon-orbital') return <EntradaNave key={viaje}><SalonOrbital /></EntradaNave>;
   if (piloto || viaje === '#observatorio') return <EntradaNave key={viaje}>
     {piloto && data.ensayoOrbital ? <VistaOrbital />
       : <Observatorio ensayo={data.ensayoOrbital} enlaceAnterior={piloto} />}
