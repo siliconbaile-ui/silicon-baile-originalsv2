@@ -86,7 +86,7 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
   if (await usadoMes(sr.entities, 'agente') >= TOPE_AGENTE_SEG_MES) return { disponible: false, motivo: 'Se usaron todos los minutos del agente de este mes.' };
   const agente = pruebaEnRama ? await comprobarEnsayoLya().then(r => r.id).catch(() => null)
     : data.probar_herramientas ? await agenteLyaPrueba().catch(() => null) : c?.agent_id;
-  if (pruebaEnRama && !agente) return { disponible: false, motivo: 'No se pudo verificar la voz de Catalina y sus herramientas. Revisa el agente de prueba antes de llamar.' };
+  if (pruebaEnRama && !agente) return { disponible: false, motivo: 'No se pudo verificar la voz original de Lya y sus herramientas. Revisa el agente de prueba antes de llamar.' };
   if (!agente) return { disponible: false, motivo: 'Prepara la versión de prueba de Lya antes de llamar.' };
   const neo4jCredentials = {
     uri: secrets.get('NEO4J_URI'),
