@@ -15,10 +15,8 @@
   height: 100%;
   object-fit: cover;
   object-position: var(--foco-x, 83%) 34%;
-  opacity: 0;
 }
 
-.sb-panorama img[data-visible="true"] { opacity: 1; }
 .sb-panorama img[data-vista="cabina"] { --foco-x: 77%; }
 .sb-panorama img[data-vista="luna"] { --foco-x: 85%; }
 
@@ -31,7 +29,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .sb-panorama[data-pausa="false"] img {
-    transition: opacity 1.6s ease-in-out;
+    animation: sb-aparecer .55s ease-out;
   }
 
   .sb-panorama::after {
@@ -48,6 +46,11 @@
   }
 
   .sb-panorama[data-pausa="true"]::after { animation-play-state: paused; }
+}
+
+@keyframes sb-aparecer {
+  from { opacity: .4; }
+  to { opacity: 1; }
 }
 
 @keyframes sb-deriva {

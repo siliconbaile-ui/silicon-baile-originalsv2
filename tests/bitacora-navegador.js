@@ -13,9 +13,12 @@ test('Vista Orbital · paseo silencioso, reducción de movimiento y audio ausent
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 360, height: 640 }, reducedMotion: 'no-preference' });
   let peticiones = 0;
+  const imagenes = new Set();
   await page.route('**/*', r => {
     const url = new URL(r.request().url());
     if (url.origin !== origen) return r.abort();
+    const vista = /\/(cabina|luna|saturno|voyager)-[^/]+\.webp$/.exec(url.pathname);
+    if (vista) imagenes.add(vista[1]);
     if (url.pathname.startsWith('/_maqueta/')) {
       peticiones++;
       return r.fulfill({ status: 404 });
@@ -26,9 +29,13 @@ test('Vista Orbital · paseo silencioso, reducción de movimiento y audio ausent
   await page.goto(origen + '/orbital-radio#vista-orbital');
   const nave = page.locator('.nb');
   await nave.waitFor();
+  await page.waitForFunction(() => document.querySelector('.sb-panorama img')?.naturalWidth > 0);
+  assert.deepEqual([...imagenes], ['cabina']);
   const escena = () => nave.getAttribute('data-escena');
   await page.clock.fastForward(26000);
   await page.locator('.nb[data-escena=luna]').waitFor();
+  await page.waitForFunction(() => document.querySelector('.sb-panorama img[data-vista=luna]')?.naturalWidth > 0);
+  assert.deepEqual([...imagenes], ['cabina', 'luna']);
   await page.getByRole('button', { name: 'Pausar vistas' }).click();
   await page.clock.fastForward(30000);
   assert.equal(await escena(), 'luna');

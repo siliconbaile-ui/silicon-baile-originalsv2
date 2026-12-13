@@ -12,10 +12,8 @@ export default function Panorama({ escena, pausado }) {
   const actual = Object.hasOwn(vistas, escena) ? escena : 'cabina';
   return (
     <div className="sb-panorama" data-pausa={pausado} aria-hidden="true">
-      {Object.entries(vistas).map(([clave, src]) => (
-        <img key={clave} src={src} alt="" data-vista={clave} data-visible={actual === clave}
-          fetchPriority={actual === clave ? 'high' : 'low'} decoding="async" />
-      ))}
+      <img key={actual} src={vistas[actual]} alt="" data-vista={actual}
+        fetchPriority="high" decoding="async" />
     </div>
   );
 }
