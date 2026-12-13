@@ -24,6 +24,7 @@ export const aporteRetirableFixture = 'Aporte privado de la cuenta emisora del f
 const coincide = (fila, filtro) => Object.entries(filtro).every(([key, value]) => {
   if (key === '$or') return value.some(f => coincide(fila, f));
   if (value?.$in) return value.$in.includes(fila[key]);
+  if (value?.$ne !== undefined) return fila[key] !== value.$ne;
   if (value?.$lt) return fila[key] < value.$lt;
   return fila[key] === value;
 });
@@ -34,7 +35,7 @@ async function leerJson(req) {
   return JSON.parse(Buffer.concat(partes).toString());
 }
 
-export async function abrirFixture() {
+export async function abrirFixture({ salon = false } = {}) {
   const tablas = {
     CapituloPodcast: [publicado, { ...publicado, id: 'episodio03', titulo: 'Segundo episodio de prueba' },
       { ...publicado, id: 'episodio04', titulo: 'Episodio retirado', archivo_id: 'revocado01' }, borrador],
@@ -83,6 +84,9 @@ export async function abrirFixture() {
     { tipo:'mantenimiento', estado:'registrada', referencia:REFERENCIA_MANIFIESTO, detalle:JSON.stringify(config) },
   ] };
   const inesperadas = [];
+  if (salon) {
+    pruebas.StartupPassport = [{ id: 'passport-qa-salon', created_by_id: cuentasStartupFixture.emisor.id, nombre: 'B2Bytes' }];
+  }
   const lecturas = [];
   let audioEnsayoPodcast;
   let origin;
@@ -93,7 +97,22 @@ export async function abrirFixture() {
     const entorno = req.headers['x-data-env'] === 'dev' ? pruebas : tablas;
     if (req.method === 'GET' && match?.[1] === 'User' && match[2] === 'me') {
       const identidad = /^Bearer qa-local-(emisor|receptor)$/.exec(req.headers.authorization || '');
-      return identidad ? json(200, cuentasStartupFixture[identidad[1]]) : json(401, {});
+      if (!identidad) return json(401, {});
+      const cuenta = cuentasStartupFixture[identidad[1]];
+      return json(200, salon && identidad[1] === 'emisor' ? { ...cuenta, role: 'admin' } : cuenta);
+    }
+    if (salon && entorno === pruebas && match?.[1] === 'CapituloPodcast') {
+      if (req.method === 'POST' && !match[2]) {
+        const fila = { ...await leerJson(req), id: 'piloto-' + pruebas.CapituloPodcast.length, updated_date: new Date().toISOString() };
+        pruebas.CapituloPodcast.push(fila);
+        return json(200, fila);
+      }
+      if (req.method === 'PATCH' && match[2] === 'update-many') {
+        const { query, data } = await leerJson(req);
+        const filas = pruebas.CapituloPodcast.filter(fila => coincide(fila, query));
+        for (const fila of filas) Object.assign(fila, data.$set, { updated_date: new Date().toISOString() });
+        return json(200, { success: true, updated: filas.length, has_more: false });
+      }
     }
     if (match?.[1] === 'ConexionStartup' && req.method === 'POST' && !match[2]) {
       const datos = await leerJson(req);

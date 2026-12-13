@@ -1,5 +1,5 @@
 import { identificarLya, inspeccionarLya, NOMBRE_ENSAYO, VOZ_ENSAYO } from '@/lib/lya-perfil-qa';
-import { estadoDuo, VOZ_ALFI } from './salon-voz.js';
+import { configuracionDuo, estadoDuo, VOZ_ALFI } from './salon-voz.js';
 import { secrets } from 'base44:runtime';
 import { ahoraChile, programaEn, siguientePrograma } from '@/lib/radio-constantes';
 import { horaSantiago } from '@/lib/fechas';
@@ -34,10 +34,11 @@ export function perfilDuo() {
 export async function verificarDuo(segundos, iniciar=false) {
   const { agente,version,esperada,derechos }=perfilDuo();
   if(!secrets.get('ELEVENLABS_API_KEY'))return { estado:'clave' };
+  const falta=configuracionDuo({ esperada,agente,version,derechos });
+  if(falta)return { estado:falta };
   const leer=path=>el(path,{signal:AbortSignal.timeout(7000)});
   const cuenta=await leer('/v1/user');
   if(!esperada || cuenta?.workspace_id!==esperada || !/^(startup[_ -])?grant$/i.test(cuenta?.subscription?.tier||''))return { estado:'workspace' };
-  if(!agente || !version || !derechos)return { estado:'version' };
   const [ficha,...voces]=await Promise.all([
     leer('/v1/convai/agents/'+encodeURIComponent(agente)+'?version_id='+encodeURIComponent(version)),
     ...[VOZ_ENSAYO,VOZ_ALFI].map(id=>leer('/v1/voices/'+id).catch(()=>null)),

@@ -4,6 +4,12 @@ export const VERSION_DUO='privada-lya-duo-v1';
 export const AVISO_DUO='Autorizo enviar mi voz y lo que escriba a ElevenLabs durante una llamada privada con Lya y su invitado Alfi, ambos agentes digitales. Hasta dos minutos. La app registra mi aceptación y el consumo. Sin cámara, adjuntos, memoria personal ni emisión. Puedo silenciar o colgar en cualquier momento.';
 export const VOZ_ALFI='b9zH3RUFagRj96TIbiLc';
 const id=x=>typeof x==='string' && /^[A-Za-z0-9_-]{6,100}$/.test(x);
+export function configuracionDuo({ esperada, agente, version, derechos }) {
+  if (!id(esperada)) return 'vinculo';
+  if (!id(agente) || !id(version)) return 'version';
+  if (!derechos) return 'autorizacion';
+  return null;
+}
 export function estadoDuo({cuenta,esperada,agente,version,ficha,voces,segundos,derechos}) {
   if(!id(esperada) || cuenta?.workspace_id!==esperada || !/^(startup[_ -])?grant$/i.test(cuenta?.subscription?.tier||''))return 'workspace';
   if(!id(agente) || !id(version) || ficha?.agent_id!==agente || ficha?.version_id!==version || ficha.archived)return 'version';

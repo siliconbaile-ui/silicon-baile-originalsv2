@@ -15,6 +15,13 @@
 .sbo dialog label { display:grid; gap:6px; }
 .sbo dialog input[type=checkbox] { width:18px; height:18px; }
 .sbo dialog .sbo-aceptar { grid-template-columns:auto 1fr; }
+.sbo-editorial { display:grid; gap:10px; padding-top:14px; border-top:1px solid #ffbd8936; }
+.sbo-editorial small { color:#dac9c1; }
+.sbo-editorial blockquote { margin:0; padding:8px 12px; background:#ffe3c30a; border-left:2px solid var(--cobre); white-space:pre-wrap; }
+.sbo-editorial details p { white-space:pre-wrap; max-height:16vh; overflow:auto; }
+.sbo-editorial summary { cursor:pointer; color:var(--cobre); }
+.sbo-editorial .sbo-aceptar { align-items:center; }
+.sbo-editorial a { justify-content:center; }
 .sb-voces { display:grid; gap:10px; }
 .sb-subtitulos { max-height:24dvh; overflow:auto; }
 .sb-voces textarea { background:#101018; padding:10px; border-radius:12px; }

@@ -8,6 +8,8 @@ import { AVISO_DUO, VERSION_DUO } from '@/lib/salon-voz';
 const estados={
   entorno:'Activa Datos de prueba en la rama para revisar el dúo.',
   clave:'Falta la conexión de ElevenLabs en el servidor.',
+  vinculo:'Vincula el espacio Grant de Silicon Baile en Base44 antes de probar el dúo.',
+  autorizacion:'La versión elegida aún requiere autorización para usar ambas voces.',
   workspace:'No se ha podido confirmar el espacio Grant de Silicon Baile.',
   version:'Falta la versión autorizada del agente de dos voces.',
   voces:'No se verificaron las dos voces originales.',

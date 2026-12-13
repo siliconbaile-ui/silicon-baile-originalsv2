@@ -4,6 +4,7 @@ import { prepararGuionLya, validarGuionLya } from './lya-podcast-guion.js';
 import { huellaPodcast, separarGuion } from './podcast-bloques.js';
 import { esPiloto, fichaPiloto, MARCA_PILOTO } from './bitacora.js';
 import { entradaBitacora, esPassportPiloto } from './bitacora-piloto.server.js';
+import { aplicarRevisionPodcast } from './podcast-editorial.js';
 
 const ORIGEN = 'Lya · guion de investigación · ';
 const MAX_ABIERTOS = 3;
@@ -156,27 +157,35 @@ async function enTurno(usuario, guardar) {
 export async function guardarPilotoLya({ e, usuario }, entrada) {
   const { notas } = entradaBitacora.parse(entrada);
   return enTurno(usuario, async () => {
-    const acceso = await permisos(e, usuario);
-    const { passport } = acceso;
-    if (!esPassportPiloto(passport, usuario)) throw new Error('Se necesita tu Startup Passport de B2Bytes.');
-    // La marca identifica al episodio incluso si cambian las fuentes, el guion o las notas.
-    const filtro = { owner_id: usuario, objetivo: MARCA_PILOTO };
-    const mensajes = ORIGEN + await huellaPodcast([usuario, MARCA_PILOTO]);
-    const unico = async () => {
-      const filas = await e.CapituloPodcast.filter(filtro, '-created_date', 2);
-      const [c] = filas;
-      if (filas.length > 1 || (c && (!c.id || !c.updated_date || c.passport_id !== passport.id
-        || !esPiloto(c) || !editable(c, usuario) || c.mensajes !== mensajes))) {
-        throw new Error('No se pudo confirmar un único borrador de B2Bytes. Revisa Podcast Factory.');
-      }
-      return c;
-    };
-    const anterior = await unico();
+    const destino = await destinoPiloto(e, usuario);
+    const anterior = await destino.unico();
     if (anterior) {
       const capitulo = presentar(anterior);
       const aviso = capitulo.notas_produccion === notas ? '' : 'Se retomó el borrador sin reemplazar sus notas.';
       return { capitulo, reutilizado: true, aviso };
     }
+    const capitulo = await destino.crear(notas);
+    return { capitulo, reutilizado: false, aviso: '' };
+  });
+}
+
+// Una sola definición de titularidad, plantilla y límites para Vista Orbital y el salón.
+async function destinoPiloto(e, usuario) {
+  const acceso = await permisos(e, usuario);
+  const { passport } = acceso;
+  if (!esPassportPiloto(passport, usuario)) throw new Error('Se necesita tu Startup Passport de B2Bytes.');
+  const filtro = { owner_id: usuario, objetivo: MARCA_PILOTO };
+  const mensajes = ORIGEN + await huellaPodcast([usuario, MARCA_PILOTO]);
+  async function unico() {
+    const filas = await e.CapituloPodcast.filter(filtro, '-created_date', 2);
+    const [c] = filas;
+    if (filas.length > 1 || (c && (!c.id || !c.updated_date || c.passport_id !== passport.id
+      || !esPiloto(c) || !editable(c, usuario) || c.mensajes !== mensajes))) {
+      throw new Error('No se pudo confirmar un único borrador de B2Bytes. Revisa Podcast Factory.');
+    }
+    return c;
+  }
+  async function crear(notas) {
     puedeCrear(acceso);
     const datos = {
       ...filtro, passport_id: passport.id, startup_nombre: passport.nombre, mensajes,
@@ -185,8 +194,42 @@ export async function guardarPilotoLya({ e, usuario }, entrada) {
     };
     const creado = await e.CapituloPodcast.create(datos);
     if (!creado?.id || (await unico())?.id !== creado.id) throw new Error('Reabre Podcast Factory para confirmar el piloto.');
-    const capitulo = await confirmarEscritura(e, usuario, creado.id, datos);
-    return { capitulo, reutilizado: false, aviso: '' };
+    return confirmarEscritura(e, usuario, creado.id, datos);
+  }
+  return { acceso, unico, crear };
+}
+
+export const solicitudSalon = z.discriminatedUnion('accion', [
+  z.strictObject({ accion: z.literal('consultar') }),
+  z.strictObject({ accion: z.literal('guardar'), aceptado: z.literal(true),
+    revision: z.string().regex(/^[a-f0-9]{64}$/), texto: z.string().trim().min(1).max(320) }),
+]);
+
+export async function borradorSalon({ e, usuario }, entrada) {
+  const datos = solicitudSalon.parse(entrada);
+  return enTurno(usuario, async () => {
+    const destino = await destinoPiloto(e, usuario);
+    const c = await destino.unico();
+    const notas = c?.notas_produccion || '';
+    const revision = await huellaPodcast([usuario, destino.acceso.passport.id, c?.id, c?.updated_date, notas]);
+    if (datos.accion === 'consultar') {
+      if (!c && !destino.acceso.disponibles) return { estado: 'limite' };
+      return { estado: c ? 'existente' : 'nuevo', titulo: c?.titulo || fichaPiloto.titulo, notas, revision };
+    }
+    const linea = datos.texto.replace(/\s+/gu, ' ');
+    if (notas.split(/\r?\n/).includes(linea)) return { estado: 'incluida' };
+    if (datos.revision !== revision) return { estado: 'cambio' };
+    const siguientes = notas + (notas && !notas.endsWith('\n') ? '\n' : '') + linea;
+    if (siguientes.length > 1200) return { estado: 'lleno' };
+    if (!c) {
+      await destino.crear(siguientes);
+    } else {
+      const escrito = await aplicarRevisionPodcast(e.CapituloPodcast, c, { notas_produccion: siguientes });
+      if (!escrito) return { estado: 'cambio' };
+      const final = await destino.unico();
+      if (final?.id !== c.id || final.notas_produccion !== siguientes) return { estado: 'cambio' };
+    }
+    return { estado: 'guardado' };
   });
 }
 

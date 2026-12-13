@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { Orbit } from 'lucide-react';
 import { startups, networkTabs } from '@/lib/silicon-data';
 import PageTabs from '@/components/silicon/PageTabs';
 import CompanyRow from '@/components/silicon/CompanyRow';
@@ -26,7 +27,13 @@ export default function NetworkPage({ section = 'Directorio', tab = 'Resumen', s
   return <div className="sb-network">
     <section className={mostrarPassport ? undefined : 'col-span-full'}>
       <header>
-        <h1 className="sb-h1">Startup Connect</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="sb-h1">Startup Connect</h1>
+          {directorio && <Link to="/orbital-radio" hash="salon-orbital" preload={false}
+            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-orange-300/40 bg-orange-300/10 px-4 text-sm font-medium text-orange-200 hover:bg-orange-300/20 focus-visible:outline-2">
+            <Orbit size={18} aria-hidden="true"/>Salón 3D
+          </Link>}
+        </div>
         <p className="sb-lead">Descubre, conecta y colabora con startups de América Latina.</p>
       </header>
       <PageTabs items={networkTabs} active={section} label="Secciones de Startup Connect" className="sb-network-tabs" search={search} />

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, Mic, Square, Trash2 } from 'lucide-react';
 import { ensayoBrie, huella } from '@/lib/brie-toma';
+import { useAuth } from '@/lib/AuthContext';
+import DestinoEditorial from './DestinoEditorial';
 
 function descargar(registro) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(registro,null,2)],{type:'application/json'}));
@@ -12,6 +14,7 @@ function descargar(registro) {
 }
 
 export default function TomaLocal({ ocupado, abierto, cuidar, objetivo, escribir }) {
+  const { user } = useAuth();
   const [estado, poner] = useState('libre');
   const [toma, preparar] = useState(null);
   const [registro, revisar] = useState(null);
@@ -115,7 +118,10 @@ export default function TomaLocal({ ocupado, abierto, cuidar, objetivo, escribir
   return <div className="sb-toma" hidden={!abierto}>
     <p>{toma ? 'Solo en este salón. Descarga antes de salir.' : 'Al grabar autorizas el micrófono hasta 60 s. La toma queda en este dispositivo.'}</p>
     {ocupado && <p role="status">Pausa la radio o termina la llamada para usar la grabadora.</p>}
-    {!toma && objetivo && <p>Objetivo confirmado · {objetivo}</p>}
+    {!toma && objetivo && user?.role !== 'admin' && <p>Objetivo confirmado · {objetivo}</p>}
+    {!toma && user?.role === 'admin' && <label>Objetivo del episodio
+      <input maxLength={320} placeholder="Escribe una nota para el estudio" value={objetivo} onChange={e=>escribir(e.target.value)}/>
+    </label>}
     {!toma ? <button disabled={espera || ocupado} className="sbo-primary" onClick={grabando ? ()=>sesion.current?.cerrar() : grabar}>
       {grabando?<><Square/>Detener toma</>:<><Mic/>{espera?'Preparando…':'Grabar mi voz'}</>}
     </button> : <>
@@ -131,6 +137,8 @@ export default function TomaLocal({ ocupado, abierto, cuidar, objetivo, escribir
       {registro && <><p>Audio identificado · SHA-256 {toma.hash.slice(0,12)}… · Versión {registro.steps.length/6} de 3. Faltan revisión independiente y derechos.</p>
         <button onClick={()=>descargar(registro)}><Download/>Informe de la versión {registro.steps.length/6}</button></>}
     </>}
-    <p role="status">{aviso}</p>
+    {aviso && <p role="status">{aviso}</p>}
+    {abierto && user?.role === 'admin' && user.id && !grabando && !espera &&
+      <DestinoEditorial key={JSON.stringify([user.id,objetivo])} objetivo={objetivo}/>}
   </div>;
 }
