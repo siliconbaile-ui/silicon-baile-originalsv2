@@ -5,7 +5,10 @@ import { headFor } from '@/lib/silicon-data';
 import { estacionPublicaQuery } from '@/lib/radio-publica-query';
 
 export const Route = createFileRoute('/orbital-radio')({
-  loader: async ({ context }) => { await context.queryClient.fetchQuery(estacionPublicaQuery); },
+  loader: ({ context }) => context.queryClient.ensureQueryData({
+    ...estacionPublicaQuery,
+    revalidateIfStale: true,
+  }).then(() => undefined),
   head: headFor('Orbital Radio'),
   component: OrbitalRadioPage,
 });

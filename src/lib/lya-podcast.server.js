@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { abrirFichaLya, firmarFichaLya } from './lya-podcast-firma.server.js';
 import { prepararGuionLya, validarGuionLya } from './lya-podcast-guion.js';
 import { huellaPodcast, separarGuion } from './podcast-bloques.js';
+import { esPiloto, fichaPiloto, MARCA_PILOTO } from './bitacora.js';
+import { entradaBitacora, esPassportPiloto } from './bitacora-piloto.server.js';
 
 const ORIGEN = 'Lya · guion de investigación · ';
 const MAX_ABIERTOS = 3;
@@ -10,7 +12,7 @@ const turnos = new Map();
 
 function presentar(c) {
   return { id: c.id, titulo: c.titulo, guion: c.guion, updated_date: c.updated_date, fuentes: c.fuentes || '',
-    archivo_id: '', notas_produccion: c.notas_produccion || '' };
+    archivo_id: '', notas_produccion: c.notas_produccion || '', ...(esPiloto(c) && { objetivo: c.objetivo }) };
 }
 
 const editable = (c, usuario) => c.owner_id === usuario && c.estado === 'en_produccion' && c.version === 0
@@ -30,7 +32,9 @@ export async function panelLya({ e, usuario, voces }) {
     e.CapituloPodcast.filter({ owner_id: usuario, estado: 'en_produccion' }, '-updated_date', 50),
     permisos(e, usuario), voces(),
   ]);
-  return { capitulos: lista.filter(c => editable(c, usuario)).map(presentar), voces: catalogo,
+  const propios = lista.filter(c => editable(c, usuario) && (!esPiloto(c)
+    || (esPassportPiloto(acceso.passport, usuario) && acceso.passport.id === c.passport_id)));
+  return { capitulos: propios.map(presentar), voces: catalogo,
     passport: Boolean(acceso.passport), disponibles: acceso.disponibles };
 }
 
@@ -47,7 +51,8 @@ async function destinoAmpliacion(e, usuario, { id, revision }) {
     e.CapituloPodcast.filter({ id, owner_id: usuario }, '-updated_date', 1),
     e.StartupPassport.filter({ created_by_id: usuario }, '-created_date', 1),
   ]);
-  if (!passport?.id || passport.created_by_id !== usuario || passport.id !== c?.passport_id) {
+  if (!passport?.id || passport.created_by_id !== usuario || passport.id !== c?.passport_id
+    || (esPiloto(c) && !esPassportPiloto(passport, usuario))) {
     throw new Error('Comprueba tu Startup Passport y la titularidad del capítulo.');
   }
   if (c.id !== id || !editable(c, usuario) || c.updated_date !== revision) throw cambio();
@@ -84,6 +89,7 @@ async function confirmarEscritura(e, usuario, id, esperado) {
   const [c] = id ? await e.CapituloPodcast.filter({ id, owner_id: usuario }, '-updated_date', 1) : [];
   if (!c || c.id !== id || !editable(c, usuario) || !c.updated_date || c.passport_id !== esperado.passport_id
     || c.titulo !== esperado.titulo || c.guion !== esperado.guion || c.mensajes !== esperado.mensajes
+    || c.objetivo !== esperado.objetivo
     || c.fuentes !== esperado.fuentes || (c.notas_produccion || '') !== (esperado.notas_produccion || '')) {
     throw new Error('No se pudo confirmar la versión guardada. Reabre el capítulo antes de continuar.');
   }
@@ -130,17 +136,58 @@ export async function generarGuionLya({ e, usuario, clave, invocar }, data) {
 
 export async function guardarGuionLya(contexto, data) {
   if (data.aceptado !== true) throw new Error('Confirma que quieres guardar el guion.');
-  const { usuario } = contexto;
+  return enTurno(contexto.usuario, () => guardarEnTurno(contexto, data));
+}
+
+async function enTurno(usuario, guardar) {
   const anterior = turnos.get(usuario);
   const turno = Promise.withResolvers();
   turnos.set(usuario, turno.promise);
   try {
     if (anterior) await anterior;
-    return await guardarEnTurno(contexto, data);
+    return await guardar();
   } finally {
     if (turnos.get(usuario) === turno.promise) turnos.delete(usuario);
     turno.resolve();
   }
+}
+
+// La ficha del piloto vive en el servidor. No se aceptan guiones, identidades ni estados del cliente.
+export async function guardarPilotoLya({ e, usuario }, entrada) {
+  const { notas } = entradaBitacora.parse(entrada);
+  return enTurno(usuario, async () => {
+    const acceso = await permisos(e, usuario);
+    const { passport } = acceso;
+    if (!esPassportPiloto(passport, usuario)) throw new Error('Se necesita tu Startup Passport de B2Bytes.');
+    // La marca identifica al episodio incluso si cambian las fuentes, el guion o las notas.
+    const filtro = { owner_id: usuario, objetivo: MARCA_PILOTO };
+    const mensajes = ORIGEN + await huellaPodcast([usuario, MARCA_PILOTO]);
+    const unico = async () => {
+      const filas = await e.CapituloPodcast.filter(filtro, '-created_date', 2);
+      const [c] = filas;
+      if (filas.length > 1 || (c && (!c.id || !c.updated_date || c.passport_id !== passport.id
+        || !esPiloto(c) || !editable(c, usuario) || c.mensajes !== mensajes))) {
+        throw new Error('No se pudo confirmar un único borrador de B2Bytes. Revisa Podcast Factory.');
+      }
+      return c;
+    };
+    const anterior = await unico();
+    if (anterior) {
+      const capitulo = presentar(anterior);
+      const aviso = capitulo.notas_produccion === notas ? '' : 'Se retomó el borrador sin reemplazar sus notas.';
+      return { capitulo, reutilizado: true, aviso };
+    }
+    puedeCrear(acceso);
+    const datos = {
+      ...filtro, passport_id: passport.id, startup_nombre: passport.nombre, mensajes,
+      titulo: fichaPiloto.titulo, guion: fichaPiloto.guion, fuentes: sumarFuentes('', fichaPiloto.fuentes),
+      estado: 'en_produccion', version: 0, archivo_id: '', notas_produccion: notas,
+    };
+    const creado = await e.CapituloPodcast.create(datos);
+    if (!creado?.id || (await unico())?.id !== creado.id) throw new Error('Reabre Podcast Factory para confirmar el piloto.');
+    const capitulo = await confirmarEscritura(e, usuario, creado.id, datos);
+    return { capitulo, reutilizado: false, aviso: '' };
+  });
 }
 
 async function guardarEnTurno({ e, usuario, clave }, { propuesta, confirmarAmpliacion }) {
@@ -153,6 +200,7 @@ async function guardarEnTurno({ e, usuario, clave }, { propuesta, confirmarAmpli
     const resultado = await e.CapituloPodcast.updateMany({
       id: c.id, owner_id: usuario, passport_id: c.passport_id, estado: c.estado, version: c.version,
       updated_date: c.updated_date, archivo_id: c.archivo_id,
+      ...(esPiloto(c) && { objetivo: MARCA_PILOTO }),
     }, { $set: cambios });
     if (resultado.updated !== 1) throw cambio();
     const capitulo = await confirmarEscritura(e, usuario, c.id, { ...c, ...cambios });

@@ -1,4 +1,5 @@
 import { esMasterPodcast } from './podcast-master.js';
+import { esPiloto } from './bitacora.js';
 
 const ID = /^[A-Za-z0-9_-]{6,64}$/;
 const NO_CACHE = { 'cache-control': 'private, no-store' };
@@ -41,7 +42,7 @@ export async function archivoParaRevision(e, usuario, id) {
 const versionDe = (cap, a) => String(cap.version) + '-' + a.sha256;
 
 export function tieneFichaPublica(cap, a) {
-  return cap?.estado === 'publicado' && esMasterPodcast(a)
+  return !esPiloto(cap) && cap?.estado === 'publicado' && esMasterPodcast(a)
     && Number.isSafeInteger(cap.version) && cap.version > 0 && Number.isFinite(Date.parse(cap.publicado_en));
 }
 
@@ -51,7 +52,7 @@ export async function paginaEpisodios(e, { cursor = null, limit = 25 } = {}) {
   for (let batch = 0; batch < 5; batch += 1) {
     const filtro = { estado: 'publicado', ...(cursor && { id: { $lt: cursor } }) };
     const caps = await e.CapituloPodcast.filter(filtro, '-id', 101, 0,
-      ['id', 'titulo', 'estado', 'archivo_id', 'version', 'publicado_en']);
+      ['id', 'titulo', 'estado', 'objetivo', 'archivo_id', 'version', 'publicado_en']);
     const lote = caps.slice(0, 100);
     const ids = [...new Set(lote.map(c => c.archivo_id).filter(Boolean))];
     const archivos = ids.length
@@ -84,7 +85,7 @@ export async function respuestaListaEpisodios(e, params) {
 export async function respuestaEpisodio(e, slug, origen) {
   try {
     const cap = await porId(e.CapituloPodcast, slug);
-    if (cap?.estado !== 'publicado') return errorPublico(404);
+    if (cap?.estado !== 'publicado' || esPiloto(cap)) return errorPublico(404);
     const a = await porId(e.ArchivoAudio, cap.archivo_id);
     if (!tieneFichaPublica(cap, a)) return errorPublico(404);
     const url = new URL('/api/audio/' + a.id, origen);
@@ -102,11 +103,11 @@ export async function respuestaEpisodio(e, slug, origen) {
 async function visible(e, archivo, url) {
   if (url.searchParams.has('episodio') || url.searchParams.has('version')) {
     const cap = await porId(e.CapituloPodcast, url.searchParams.get('episodio') || '');
-    return cap?.estado === 'publicado' && cap.archivo_id === archivo.id && versionDe(cap, archivo) === url.searchParams.get('version');
+    return !esPiloto(cap) && cap?.estado === 'publicado' && cap.archivo_id === archivo.id && versionDe(cap, archivo) === url.searchParams.get('version');
   }
   if (archivo.en_catalogo === true) return true;
   const [cap] = await e.CapituloPodcast.filter({ estado: 'publicado', archivo_id: archivo.id }, '-publicado_en', 1);
-  return Boolean(cap);
+  return Boolean(cap) && !esPiloto(cap);
 }
 
 const MEDIA_HEADERS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified'];

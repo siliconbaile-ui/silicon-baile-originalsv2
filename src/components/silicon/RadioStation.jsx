@@ -1,16 +1,19 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { AudioLines, CalendarDays, Disc3, LibraryBig, Pause, Play, Radio, TvMinimal } from 'lucide-react';
 import { useAudio } from '@/lib/audio-engine';
 import VinylScene from '@/components/silicon/VinylScene';
 import RadioPrograms from '@/components/silicon/RadioPrograms';
 import RadioSidebar from '@/components/silicon/RadioSidebar';
-import ProgramSchedule from '@/components/silicon/ProgramSchedule';
 import StackFooter from '@/components/silicon/StackFooter';
 import TrackQueue from '@/components/silicon/TrackQueue';
-import EnsayoOrbital from '@/components/silicon/radio/EnsayoOrbital';
-import DjBooth from '@/components/silicon/DjBooth';
 import { ahoraChile, programaEn } from '@/lib/radio-constantes';
+import { Orbit } from 'lucide-react';
+
+const VistaOrbital = lazy(() => import('./radio/nave/VistaOrbital'));
+const ProgramSchedule = lazy(() => import('./ProgramSchedule'));
+const EnsayoOrbital = lazy(() => import('./radio/EnsayoOrbital'));
+const DjBooth = lazy(() => import('./DjBooth'));
 
 const modos = [
   { id: 'radio', label: 'Radio', Icon: Radio },
@@ -21,11 +24,12 @@ const modos = [
 const ensayo = { id: 'ensayo', label: 'Ensayo', Icon: AudioLines };
 
 export default function RadioStation({ data }) {
-  const [panel, setPanel] = useState('radio');
+  const [pestanas, setPestanas] = useState({ actual: 'radio', visitadas: ['radio'] });
+  const [viaje, setViaje] = useState(false);
   const { escucharSenal, current, status, toggle } = useAudio();
   const programaActual = programaEn(data.programas, ahoraChile().minuto);
   const opciones = data.ensayoOrbital ? [...modos, ensayo] : modos;
-  const activo = opciones.some(modo => modo.id === panel) ? panel : 'radio';
+  const activo = opciones.some(modo => modo.id === pestanas.actual) ? pestanas.actual : 'radio';
   const ocupado = ['playing', 'loading', 'buffering'].includes(status);
   const escuchaActiva = !!current && (ocupado || status === 'paused');
   const emision = data.senal.state === 'live' && data.senal.disponible;
@@ -33,8 +37,18 @@ export default function RadioStation({ data }) {
     : emision ? 'Escuchar señal' : 'Escuchar originales';
   const accion = () => escuchaActiva ? toggle() : escucharSenal(data.senal);
 
+  function setPanel(id) {
+    setPestanas(anterior => anterior.actual === id ? anterior : {
+      actual: id,
+      visitadas: anterior.visitadas.includes(id) ? anterior.visitadas : [...anterior.visitadas, id],
+    });
+  }
+
   useEffect(() => {
-    const abrirCabina = () => { if (window.location.hash === '#cabina-dj') setPanel('cabina'); };
+    const abrirCabina = () => {
+      setViaje(window.location.hash === '#vista-orbital');
+      if (window.location.hash === '#cabina-dj') setPanel('cabina');
+    };
     abrirCabina();
     window.addEventListener('hashchange', abrirCabina);
     return () => window.removeEventListener('hashchange', abrirCabina);
@@ -55,9 +69,14 @@ export default function RadioStation({ data }) {
     event.currentTarget.querySelectorAll('[role="tab"]')[siguiente]?.focus();
   }
 
+  if (data.ensayoOrbital && viaje) return <Suspense fallback={<p role="status">Abriendo la cabina…</p>}>
+    <VistaOrbital />
+  </Suspense>;
+
   return <section className="sb-orbital" data-panel={activo} aria-labelledby="orbital-titulo">
     <header className="sb-orbital-head">
       <h1 id="orbital-titulo" className="sb-h1">Orbital Radio</h1>
+      {data.ensayoOrbital && <a className="sb-vista-entrada" href="#vista-orbital"><Orbit size={17} />Vista Orbital</a>}
       <div className="sb-orbital-status">
         <span className="sb-orbital-broadcast" data-live={emision}><i className="sb-dot" aria-hidden="true" />{emision ? 'Señal común' : 'Fuera del aire'}</span>
         {!emision && data.catalogo.length > 0 && <span className="sb-orbital-catalog">Catálogo autorizado</span>}
@@ -88,9 +107,10 @@ export default function RadioStation({ data }) {
       </div>
 
       <div className="sb-orbital-panels">
-        {opciones.map(({ id }) => <section key={id} id={'orbital-panel-' + id} role="tabpanel"
+        {opciones.map(({ id, label }) => <section key={id} id={'orbital-panel-' + id} role="tabpanel"
           className="sb-orbital-panel" tabIndex={id === 'radio' ? undefined : 0}
           aria-labelledby={'orbital-tab-' + id} hidden={activo !== id}>
+          {pestanas.visitadas.includes(id) && <Suspense fallback={<p role="status">Abriendo {label.toLowerCase()}…</p>}>
           {id === 'radio' && <RadioSidebar data={data} abrirOriginales={() => { setPanel('originales'); document.getElementById('orbital-tab-originales')?.focus(); }} />}
           {id === 'originales' && <div className="sb-orbital-library">
             <h2 className="sb-h3">Originales autorizados</h2>
@@ -99,6 +119,7 @@ export default function RadioStation({ data }) {
           {id === 'parrilla' && <ProgramSchedule programas={data.programas} slots={data.slots} />}
           {id === 'cabina' && <DjBooth catalogo={data.catalogo} programaActual={programaActual} />}
           {id === 'ensayo' && <EnsayoOrbital />}
+          </Suspense>}
         </section>)}
       </div>
 

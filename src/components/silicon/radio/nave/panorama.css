@@ -1,0 +1,60 @@
+.sb-panorama {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container: sb-ventana / size;
+  background: #060811;
+  border-radius: inherit;
+}
+
+.sb-panorama img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--foco-x, 83%) 34%;
+}
+
+.sb-panorama img[data-vista="cabina"] { --foco-x: 77%; }
+.sb-panorama img[data-vista="luna"] { --foco-x: 85%; }
+
+@container sb-ventana (aspect-ratio < 6 / 5) {
+  .sb-panorama img {
+    height: 80%;
+    mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sb-panorama[data-pausa="false"] img {
+    animation: sb-aparecer .55s ease-out;
+  }
+
+  .sb-panorama::after {
+    content: "";
+    position: absolute;
+    inset: 0 -6%;
+    background:
+      radial-gradient(circle at 27% 19%, #d6e1ff 0.5px, transparent 1.35px),
+      radial-gradient(circle at 32% 35%, #f4c29d 0.4px, transparent 1.2px),
+      radial-gradient(circle at 46% 24%, #fff 0.4px, transparent 1.45px),
+      radial-gradient(circle at 65% 14%, #ffd4b6 0.6px, transparent 1.75px),
+      radial-gradient(circle at 81% 7%, #eef4ff 0.5px, transparent 1.25px);
+    animation: sb-deriva 30s ease-in-out infinite alternate;
+  }
+
+  .sb-panorama[data-pausa="true"]::after { animation-play-state: paused; }
+}
+
+@keyframes sb-aparecer {
+  from { opacity: .4; }
+  to { opacity: 1; }
+}
+
+@keyframes sb-deriva {
+  from { opacity: 0.25; transform: translateX(-3%); }
+  45% { opacity: 0.9; }
+  to { opacity: 0.5; transform: translateX(3%); }
+}

@@ -8,6 +8,13 @@ import { ahoraIso, assertAdmin } from '@/lib/admin.server';
 
 import { aplicarRevisionPodcast, editaPodcast, estadoPodcastPublicado, revisaPodcast } from '@/lib/podcast-editorial';
 import { esMasterPodcast } from '@/lib/podcast-master';
+import { esPiloto } from '@/lib/bitacora';
+import { capitulosVisibles, permisoBitacora, verificarEdicionPiloto } from '@/lib/bitacora-piloto.server';
+import { esRamaConDatosDePrueba } from '@/lib/silicon-entorno.server';
+
+function soloCuentaPiloto(context) {
+  return context.user.role === 'admin' && esRamaConDatosDePrueba(getRequest()) ? context.user.id : null;
+}
 
 const Id = z.string().min(1).max(64);
 const Revision = z.iso.datetime({ offset: true, local: true });
@@ -40,7 +47,7 @@ export const cargarBibliotecaPodcasts = createServerFn({ method: 'GET' })
 
 export const listCapitulosPublicados = createServerFn({ method: 'GET' }).handler(async ({ context }) => {
   const e = context.getBase44().asServiceRole.entities;
-  const publicados = await e.CapituloPodcast.filter({ estado: 'publicado' }, '-publicado_en', 200);
+  const publicados = (await e.CapituloPodcast.filter({ estado: 'publicado' }, '-publicado_en', 200)).filter(c => !esPiloto(c));
   const ids = [...new Set(publicados.map(c => c.archivo_id).filter(Boolean))];
   if (!ids.length) return [];
   const autorizados = await e.ArchivoAudio.filter({ id: { $in: ids }, derechos: 'autorizado' }, '-created_date', ids.length);
@@ -59,7 +66,8 @@ export const listMisCapitulos = createServerFn({ method: 'GET' }).middleware([re
     e.StartupPassport.filter({ created_by_id: context.user.id }, '-created_date', 1),
     e.CapituloPodcast.filter({ owner_id: context.user.id }, '-created_date', 50),
   ]);
-  return { passport: passport ? { nombre: passport.nombre } : null, capitulos: await conArchivos(e, caps) };
+  const visibles = await capitulosVisibles(e, soloCuentaPiloto(context), caps);
+  return { passport: passport ? { nombre: passport.nombre } : null, capitulos: await conArchivos(e, visibles) };
 });
 
 export const crearBrief = createServerFn({ method: 'POST' }).middleware([requireUser]).inputValidator(z.object({
@@ -71,6 +79,7 @@ export const crearBrief = createServerFn({ method: 'POST' }).middleware([require
   if (!passport) throw new Error('Crea primero tu Startup Passport.');
   const abiertos = await e.CapituloPodcast.count({ owner_id: context.user.id, estado: { $ne: 'publicado' } });
   if (abiertos >= MAX_ABIERTOS) throw new Error(`Tienes ${MAX_ABIERTOS} capítulos en curso. Termina uno antes de abrir otro brief.`);
+  if (esPiloto(data)) throw new Error('Este objetivo está reservado a la bitácora de B2Bytes.');
   const saved = await e.CapituloPodcast.create({ ...data, owner_id: context.user.id, passport_id: passport.id, startup_nombre: passport.nombre, estado: 'brief', version: 0 });
   return { id: saved.id };
 });
@@ -99,8 +108,9 @@ export const listProduccion = createServerFn({ method: 'GET' }).middleware([requ
   if (context.user.role !== 'admin') return { forbidden: true, capitulos: [], archivos: [] };
   const e = context.getBase44().entities;
   const [caps, archivos] = await Promise.all([e.CapituloPodcast.list('-updated_date', 200), e.ArchivoAudio.filter({ derechos: 'autorizado' }, '-created_date', 200)]);
-  const porId = new Map(caps.map(c => [c.id, c]));
-  return { forbidden: false, capitulos: (await conArchivos(e, caps)).map(c => ({
+  const visibles = await capitulosVisibles(e, soloCuentaPiloto(context), caps);
+  const porId = new Map(visibles.map(c => [c.id, c]));
+  return { forbidden: false, capitulos: (await conArchivos(e, visibles)).map(c => ({
     ...c, archivo_id: porId.get(c.id).archivo_id || '', editable: editaPodcast(porId.get(c.id)),
     puedePublicar: estadoPodcastPublicado(porId.get(c.id), context.user.id, true) === 'publicado',
   })), archivos: archivos.map(a => ({ id: a.id, titulo: a.titulo })) };
@@ -113,6 +123,14 @@ export const guardarProduccion = createServerFn({ method: 'POST' }).middleware([
   const e = context.getBase44().entities;
   const c = await e.CapituloPodcast.get(data.id);
   if (!editaPodcast(c) || c.updated_date !== data.revision) throw new Error('La versión cambió o está en revisión. Recarga antes de editar.');
+  if (esPiloto(c)) {
+    const { usuario } = permisoBitacora(context, getRequest());
+    await verificarEdicionPiloto(e, usuario, c);
+    if (data.notas_produccion.length > 1200) throw new Error('Las notas del piloto admiten hasta 1.200 caracteres.');
+    if (data.enviar || data.archivo_id || !data.guion.trim()) {
+      throw new Error('El piloto requiere guion y se guarda solo como borrador, sin asignar un original ni enviar a revisión.');
+    }
+  }
   if (data.archivo_id) {
     const a = await e.ArchivoAudio.get(data.archivo_id).catch(no404);
     if (a?.derechos !== 'autorizado') throw new Error('Solo se puede usar un original con derechos autorizados.');

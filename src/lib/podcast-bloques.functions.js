@@ -16,7 +16,7 @@ function estudio(context) {
   if (!esRamaConDatosDePrueba(getRequest())) throw new Error('El estudio por bloques solo está habilitado en la rama con Datos de prueba.');
   if (!claveElevenLabs()) throw new Error('ElevenLabs no está configurado.');
   const { entities, integrations } = context.getBase44().asServiceRole;
-  return { entities, integrations, voces: vocesElevenLabs, clave: claveElevenLabs, uso: () => usadoMes(entities, 'voz') };
+  return { entities, integrations, usuario: context.user.id, voces: vocesElevenLabs, clave: claveElevenLabs, uso: () => usadoMes(entities, 'voz') };
 }
 
 export const estadoEstudioPodcast = createServerFn({ method: 'GET' }).middleware([requireUser])
