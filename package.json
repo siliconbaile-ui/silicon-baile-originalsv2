@@ -18,7 +18,7 @@
     "preview:sdd": "wrangler dev --local --config dist/server/wrangler.json --ip 127.0.0.1 --port 8796 --inspector-port 0"
   },
   "dependencies": {
-    "@base44/sdk": "^0.8.65",
+    "@base44/sdk": "^0.8.66",
     "@base44/vite-plugin": "^1.0.56",
     "@hello-pangea/dnd": "^18.0.1",
     "@hookform/resolvers": "^5.9.1",
