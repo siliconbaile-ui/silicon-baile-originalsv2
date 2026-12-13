@@ -205,7 +205,7 @@ test('Lya · la voz habitual apagada permite elegir una prueba con consentimient
   });
   const pagina = await contexto.newPage();
   await pagina.goto(worker + '/agent-connect');
-  await pagina.getByText('Catalina disponible').waitFor();
+  await pagina.getByText('Voz original de Lya disponible').waitFor();
   for (const [width, height] of [[1440, 900], [1280, 720], [320, 568], [390, 844]]) {
     await pagina.setViewportSize({ width, height });
     if (process.env.SDD_CAPTURAS) await pagina.screenshot({ path: join(process.env.SDD_CAPTURAS, 'Lya-' + width + '.png') });
@@ -228,7 +228,7 @@ test('Lya · la voz habitual apagada permite elegir una prueba con consentimient
   assert.equal(await borrador.count(), 0);
   assert.equal(await pagina.getByText('Borrador privado de prueba').isVisible(), false);
   await pagina.getByRole('button', { name: 'Lya', exact: true }).click();
-  await pagina.getByText(/Catalina \(Chile\)/).waitFor();
+  await pagina.getByText('Voz original de Lya', { exact: true }).first().waitFor();
   assert.equal(await borrador.inputValue(), 'Borrador privado de prueba');
   await borrador.fill('');
   assert.equal(await pagina.getByText(/Probar voz chilena · Marcela/).count(), 0);

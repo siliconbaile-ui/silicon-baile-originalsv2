@@ -164,7 +164,7 @@ async function recorrido(t, enLlamada) {
   const pagina = await contexto.newPage();
   pagina.setDefaultTimeout(12_000);
   await pagina.goto(worker + '/agent-connect');
-  await pagina.getByText('Catalina disponible').waitFor();
+  await pagina.getByText('Voz original de Lya disponible').waitFor();
   const campo = pagina.getByRole('textbox', { name: 'Mensaje para Lya' });
   const dialogo = pagina.getByRole('dialog');
   const boton = name => dialogo.getByRole('button', { name, exact: true });
