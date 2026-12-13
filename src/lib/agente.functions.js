@@ -15,6 +15,28 @@ import { contextoAgentConnectParaLya } from '@/lib/agent-connect.server';
 import { esRamaConDatosDePrueba, titularMemoriaAura } from '@/lib/silicon-entorno.server';
 import { emitirPermisoAdjuntoLya, verificarPermisoAdjuntoLya } from '@/lib/lya-adjunto-permiso.server';
 import { formatoAdjuntoLya } from '@/lib/lya-chat';
+import { AVISO_DUO, VERSION_DUO } from '@/lib/salon-voz';
+import { verificarDuo, perfilDuo } from '@/lib/agente.server';
+
+export const sesionSalon = createServerFn({method:'POST'}).middleware([requireUser])
+  .inputValidator(z.discriminatedUnion('accion',[
+    z.object({accion:z.literal('comprobar')}).strict(),
+    z.object({accion:z.literal('llamar'),aceptado:z.literal(true),version:z.literal(VERSION_DUO)}).strict(),
+  ]))
+  .handler(async({context,data})=>{
+    assertAdmin(context);
+    if(!esRamaConDatosDePrueba(getRequest()))return {estado:'entorno'};
+    const e=context.getBase44().asServiceRole.entities;
+    const llamar=data.accion==='llamar';
+    const saldo=TOPE_AGENTE_SEG_MES-await usadoMes(e,'agente');
+    const info=await verificarDuo(saldo,llamar).catch(()=>({estado:'consulta'}));
+    if(!llamar || !info.signed_url)return {estado:info.estado};
+    await e.ConsentimientoLlamada.create({
+      user_id:context.user.id,finalidad:'llamada_privada_lya',version:VERSION_DUO,texto:AVISO_DUO,
+      aceptado:true,incluyo_memoria_personal:false,incluyo_agent_connect:false,proveedor:'elevenlabs',momento:ahoraIso(),
+    });
+    return {disponible:true,signed_url:info.signed_url,variables:{},voz:'duo'};
+  });
 
 const config = async sr => (await sr.entities.AgenteConfig.list('-updated_date', 1))[0] ?? null;
 const espera = ms => new Promise(r => setTimeout(r, ms));
@@ -192,7 +214,8 @@ export const cerrarAgente = createServerFn({ method: 'POST' }).middleware([requi
       await espera(2500);
     }
     if (!conv?.agent_id) return { segundos: 0 };
-    if (conv.agent_id !== c?.agent_id) {
+    const duo=context.user.role==='admin' && esRamaConDatosDePrueba(getRequest()) && conv.agent_id===perfilDuo().agente;
+    if (!duo && conv.agent_id !== c?.agent_id) {
       if (context.user.role !== 'admin' || conv.agent_id !== await agenteLyaPrueba().catch(() => null)) return { segundos: 0 };
     }
     const segundos = Math.ceil(conv.metadata?.call_duration_secs || 0);

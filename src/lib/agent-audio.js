@@ -51,21 +51,37 @@ export function reproducirVoz(s, audio) {
 
 export async function abrirMicrofono(onChunk) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-  const ctx = new AudioContext();
-  await ctx.resume();
-  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
-  await ctx.audioWorklet.addModule(url);
-  URL.revokeObjectURL(url);
-  const node = new AudioWorkletNode(ctx, 'sb-mic');
-  node.port.onmessage = e => onChunk(e.data);
-  ctx.createMediaStreamSource(stream).connect(node);
-  return { ctx, stream, cerrar: () => { node.disconnect(); stream.getTracks().forEach(t => t.stop()); } };
+  let ctx, url;
+  try {
+    ctx = new AudioContext();
+    await ctx.resume();
+    url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+    await ctx.audioWorklet.addModule(url);
+    const node = new AudioWorkletNode(ctx, 'sb-mic');
+    node.port.onmessage = e => onChunk(e.data);
+    ctx.createMediaStreamSource(stream).connect(node);
+    return { ctx, stream, cerrar: () => { node.disconnect(); stream.getTracks().forEach(t => t.stop()); } };
+  } catch(error) {
+    stream.getTracks().forEach(t=>t.stop());
+    if(ctx)void ctx.close();
+    throw error;
+  } finally { if(url)URL.revokeObjectURL(url); }
 }
 
 export function crearAltavoz(ctx) {
   let siguiente = 0;
   const fuentes = new Set();
+  const salida=ctx.createAnalyser?.();
+  const muestras=new Float32Array(512);
+  if(salida){salida.fftSize=muestras.length;salida.connect(ctx.destination);}
   return {
+    nivel(){
+      if(!salida || !fuentes.size)return 0;
+      salida.getFloatTimeDomainData(muestras);
+      let suma=0;
+      for(const a of muestras)suma+=a*a;
+      return Math.sqrt(suma/muestras.length);
+    },
     reproducir(b64) {
       const bin = atob(b64);
       const pcm = new Int16Array(bin.length >> 1);
@@ -74,7 +90,7 @@ export function crearAltavoz(ctx) {
       const canal = buf.getChannelData(0);
       for (let i = 0; i < pcm.length; i++) canal[i] = pcm[i] / 32768;
       const src = ctx.createBufferSource();
-      src.buffer = buf; src.connect(ctx.destination);
+      src.buffer = buf; src.connect(salida||ctx.destination);
       siguiente = Math.max(siguiente, ctx.currentTime + 0.05);
       src.start(siguiente); siguiente += buf.duration;
       fuentes.add(src); src.onended = () => fuentes.delete(src);

@@ -38,6 +38,11 @@
 }
 .sb-mirador svg { width: 1.24em; height: 1.24em; stroke-width: 1.7; }
 .sb-mirador header > span svg { color: #ffb77e; }
+.sb-mirador header .sb-salon-puerta { color: #ffd4ad; border-color: #f4ae7890; background: #38241fde; padding-inline: .78em; }
+@container observatorio (width < 365px) {
+  .sb-mirador header { font-size: 12px; }
+  .sb-mirador header a { padding-inline: .65em; }
+}
 .sb-mirador :is(a,button) {
   cursor: pointer;
   justify-content: center;

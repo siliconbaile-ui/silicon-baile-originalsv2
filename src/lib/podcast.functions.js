@@ -11,6 +11,7 @@ import { esMasterPodcast } from '@/lib/podcast-master';
 import { esPiloto } from '@/lib/bitacora';
 import { capitulosVisibles, permisoBitacora, verificarEdicionPiloto } from '@/lib/bitacora-piloto.server';
 import { esRamaConDatosDePrueba } from '@/lib/silicon-entorno.server';
+import { inspeccionEditorial } from '@/lib/brie-editorial.server';
 
 function soloCuentaPiloto(context) {
   return context.user.role === 'admin' && esRamaConDatosDePrueba(getRequest()) ? context.user.id : null;
@@ -19,6 +20,15 @@ function soloCuentaPiloto(context) {
 const Id = z.string().min(1).max(64);
 const Revision = z.iso.datetime({ offset: true, local: true });
 const MAX_ABIERTOS = 3;
+export const revisarBrieEditorial = createServerFn({method:'POST'}).middleware([requireUser])
+  .inputValidator(z.object({
+    id:z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/), version:z.number().int().positive(),
+    revision:Revision, conforme:z.literal(true),
+  }).strict())
+  .handler(({context,data})=>inspeccionEditorial({
+    entidades:context.getBase44().entities,usuario:context.user,
+    ensayo:esRamaConDatosDePrueba(getRequest()),solicitud:data,
+  }));
 const no404 = error => { if (error.status === 404) return null; throw error; };
 const CAMPOS = ['id', 'titulo', 'startup_nombre', 'objetivo', 'audiencia', 'mensajes', 'fuentes', 'guion', 'estado', 'version', 'notas_produccion', 'comentario_titular', 'publicado_en', 'updated_date'];
 
@@ -113,6 +123,7 @@ export const listProduccion = createServerFn({ method: 'GET' }).middleware([requ
   return { forbidden: false, capitulos: (await conArchivos(e, visibles)).map(c => ({
     ...c, archivo_id: porId.get(c.id).archivo_id || '', editable: editaPodcast(porId.get(c.id)),
     puedePublicar: estadoPodcastPublicado(porId.get(c.id), context.user.id, true) === 'publicado',
+    ensayoBrie: esRamaConDatosDePrueba(getRequest()) && c.estado==='aprobado' && !esPiloto(c),
   })), archivos: archivos.map(a => ({ id: a.id, titulo: a.titulo })) };
 });
 

@@ -1,4 +1,5 @@
 import { identificarLya, inspeccionarLya, NOMBRE_ENSAYO, VOZ_ENSAYO } from '@/lib/lya-perfil-qa';
+import { configuracionDuo, estadoDuo, VOZ_ALFI } from './salon-voz.js';
 import { secrets } from 'base44:runtime';
 import { ahoraChile, programaEn, siguientePrograma } from '@/lib/radio-constantes';
 import { horaSantiago } from '@/lib/fechas';
@@ -20,6 +21,35 @@ async function el(path, init = {}) {
   const res = await fetch(`${API}${path}`, { ...init, headers: { 'xi-api-key': secrets.get('ELEVENLABS_API_KEY'), ...json, ...init.headers } });
   if (!res.ok) throw Object.assign(new Error(`ElevenLabs respondió ${res.status}.`), { status: 502, proveedorStatus: res.status });
   return res.status === 204 ? null : res.json();
+}
+
+export function perfilDuo() {
+  // Solo la revisión de Silicon Baile. Nunca usar los agentes de recepción de B2Bytes.
+  const agente=secrets.get('SB_DUO_AGENT_ID'), version=secrets.get('SB_DUO_VERSION_ID');
+  const esperada=secrets.get('ELEVENLABS_GRANT_WORKSPACE_ID');
+  const derechos=!!version && secrets.get('SB_DUO_VERSION_AUTORIZADA')===version;
+  return { agente, version, esperada, derechos };
+}
+
+export async function verificarDuo(segundos, iniciar=false) {
+  const { agente,version,esperada,derechos }=perfilDuo();
+  if(!secrets.get('ELEVENLABS_API_KEY'))return { estado:'clave' };
+  const falta=configuracionDuo({ esperada,agente,version,derechos });
+  if(falta)return { estado:falta };
+  const leer=path=>el(path,{signal:AbortSignal.timeout(7000)});
+  const cuenta=await leer('/v1/user');
+  if(!esperada || cuenta?.workspace_id!==esperada || !/^(startup[_ -])?grant$/i.test(cuenta?.subscription?.tier||''))return { estado:'workspace' };
+  const [ficha,...voces]=await Promise.all([
+    leer('/v1/convai/agents/'+encodeURIComponent(agente)+'?version_id='+encodeURIComponent(version)),
+    ...[VOZ_ENSAYO,VOZ_ALFI].map(id=>leer('/v1/voices/'+id).catch(()=>null)),
+  ]);
+  const estado=estadoDuo({cuenta,esperada,agente,version,ficha,voces,segundos,derechos});
+  if(estado!=='listo' || !iniciar)return { estado };
+  const query=new URLSearchParams({agent_id:agente,version_id:version,include_conversation_id:'true'});
+  const {signed_url}=await leer('/v1/convai/conversation/get-signed-url?'+query);
+  const url=new URL(signed_url);
+  if(url.protocol!=='wss:' || url.hostname!=='api.elevenlabs.io' || !url.searchParams.has('conversation_signature'))return {estado:'firma'};
+  return { estado, signed_url };
 }
 
 // Creates the ElevenAgents agent the first time, then keeps its voice and prompt in sync.

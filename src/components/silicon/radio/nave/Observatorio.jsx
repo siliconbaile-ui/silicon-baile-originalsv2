@@ -54,7 +54,7 @@ export default function Observatorio({ ensayo, enlaceAnterior }) {
     <div className="sb-mirador-luz" aria-hidden="true" />
     <header>
       <a ref={regreso} href="#radio" aria-label="Volver a Orbital Radio"><ArrowLeft />Radio</a>
-      <span><Orbit /> Observatorio</span>
+      <a href="#salon-orbital" className="sb-salon-puerta" aria-label="Entrar al salón de Silicon Baile"><Orbit /> Salón 3D</a>
       {fija ? <small>Vista fija</small> : <button onClick={() => pausar(p => !p)}
         aria-label={pausa ? 'Reanudar viaje' : 'Pausar viaje'}>
         {pausa ? <Play /> : <Pause />}<span>{pausa ? 'Reanudar' : 'Pausar'}</span>

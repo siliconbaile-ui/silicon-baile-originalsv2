@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MARCA_PILOTO, fichaPiloto, parlamentos } from '../src/lib/bitacora.js';
 import { capitulosVisibles, esPassportPiloto, permisoBitacora } from '../src/lib/bitacora-piloto.server.js';
-import { guardarPilotoLya, panelLya } from '../src/lib/lya-podcast.server.js';
+import { borradorSalon, guardarPilotoLya, panelLya } from '../src/lib/lya-podcast.server.js';
+import { configuracionDuo } from '../src/lib/salon-voz.js';
 import { prepararPlanPodcast } from '../src/lib/podcast-bloques.js';
 import { cotizarPodcast } from '../src/lib/podcast-bloques.server.js';
 import { aplicarRevisionPodcast, estadoPodcastPublicado, revisaPodcast } from '../src/lib/podcast-editorial.js';
@@ -41,6 +42,74 @@ function fabrica() {
   const guardar = (datos = entrada) => guardarPilotoLya(permisoBitacora(context, solicitud()), datos);
   return { capitulos, passport, e, context, guardar };
 }
+
+test('SB-S3-02 · la consulta del salón nunca escribe ni acepta texto o destinos externos', async () => {
+  const { e, passport, capitulos } = fabrica();
+  const leer = () => borradorSalon({ e, usuario }, { accion: 'consultar' });
+  const previa = await leer();
+  assert.equal(previa.estado, 'nuevo');
+  assert.deepEqual(Object.keys(previa).sort(), ['estado', 'notas', 'revision', 'titulo']);
+  await assert.rejects(borradorSalon({ e, usuario }, { accion: 'consultar', texto: 'Privado' }));
+  const datos = { accion: 'guardar', aceptado: true, revision: previa.revision, texto: 'Prueba' };
+  for (const cambio of [{ aceptado: false }, { texto: ' ' }, { texto: 'x'.repeat(321) },
+    { audio: 'audio' }, { owner_id: 'otro' }, { estado: 'publicado' }, { passport_id: 'otra' }]) {
+    await assert.rejects(borradorSalon({ e, usuario }, { ...datos, ...cambio }));
+  }
+  passport.id = 'nuevo';
+  assert.equal((await borradorSalon({ e, usuario }, datos)).estado, 'cambio');
+  passport.created_by_id = 'otro';
+  await assert.rejects(leer(), /Passport/);
+  assert.deepEqual(capitulos, []);
+});
+
+test('SB-S3-03 · crear, releer y añadir una sola nota sin modificar guion ni publicar', async () => {
+  const { e, capitulos } = fabrica();
+  const leer = () => borradorSalon({ e, usuario }, { accion: 'consultar' });
+  const guardar = (revision, texto) => borradorSalon({ e, usuario }, { accion: 'guardar', revision, texto, aceptado: true });
+  const inicial = await leer();
+  const primero = () => guardar(inicial.revision, 'Deja   una\npausa');
+  assert.deepEqual((await Promise.all([primero(), primero()])).map(x => x.estado), ['guardado', 'incluida']);
+  assert.equal(capitulos.length, 1);
+  const previa = await leer();
+  assert.equal(previa.notas, 'Deja una pausa');
+  const copia = structuredClone(capitulos[0]);
+  assert.equal((await guardar(previa.revision, 'Vuelve a la Tierra')).estado, 'guardado');
+  assert.equal((await guardar(previa.revision, 'Vuelve a la Tierra')).estado, 'incluida');
+  assert.equal((await guardar(previa.revision, 'Otro cambio')).estado, 'cambio');
+  const notas = 'Deja una pausa\nVuelve a la Tierra';
+  assert.equal((await leer()).notas, notas);
+  assert.deepEqual(capitulos[0], { ...copia, notas_produccion: notas, updated_date: capitulos[0].updated_date });
+});
+
+test('SB-S3-03 · conflicto, límite, pérdida de la relectura y copia ambigua', async () => {
+  const { e, guardar, capitulos } = fabrica();
+  await guardar();
+  const leer = () => borradorSalon({ e, usuario }, { accion: 'consultar' });
+  const anexar = async () => borradorSalon({ e, usuario }, { accion: 'guardar', aceptado: true,
+    revision: (await leer()).revision, texto: 'Otro turno' });
+  const c = capitulos[0];
+  c.notas_produccion = 'x'.repeat(1200);
+  assert.equal((await anexar()).estado, 'lleno');
+  c.notas_produccion = 'De otra pestaña';
+  e.CapituloPodcast.updateMany = async () => ({ updated: 0 });
+  assert.equal((await anexar()).estado, 'cambio');
+  e.CapituloPodcast.updateMany = async () => ({ updated: 1 });
+  assert.equal((await anexar()).estado, 'cambio');
+  assert.equal(c.notas_produccion, 'De otra pestaña');
+  capitulos.push({ ...c, id: 'copia' });
+  await assert.rejects(leer(), /único/);
+  capitulos.pop();
+  c.estado = 'publicado';
+  await assert.rejects(leer(), /único/);
+});
+
+test('SB-S3-04 · separar una configuración incompleta de una comprobación con el proveedor', () => {
+  const base = { esperada: 'equipo-qa', agente: 'agente-qa', version: 'version-qa', derechos: true };
+  assert.equal(configuracionDuo({}), 'vinculo');
+  assert.equal(configuracionDuo({ ...base, version: '' }), 'version');
+  assert.equal(configuracionDuo({ ...base, derechos: false }), 'autorizacion');
+  assert.equal(configuracionDuo(base), null);
+});
 
 test('Bitácora · solo administración en la rama de prueba, con consentimiento y Passport de B2Bytes', async () => {
   let accesos = 0;

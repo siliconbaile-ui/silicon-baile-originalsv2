@@ -6,7 +6,8 @@ import { diaSantiago } from '@/lib/fechas';
 import { PROCEDENCIAS_MANUALES, TIPO_KEYS } from '@/lib/bitacora-tipos';
 
 import { entradaBitacora, permisoBitacora } from '@/lib/bitacora-piloto.server';
-import { guardarPilotoLya } from '@/lib/lya-podcast.server';
+import { borradorSalon, guardarPilotoLya, solicitudSalon } from '@/lib/lya-podcast.server';
+import { esRamaConDatosDePrueba } from '@/lib/silicon-entorno.server';
 
 const adminOnly = context => { if (context.user.role !== 'admin') { setResponseStatus(403); throw Object.assign(new Error('Solo administración.'), { status: 403 }); } };
 
@@ -37,4 +38,14 @@ export const guardarBitacora = createServerFn({ method: 'POST' }).middleware([re
   .handler(({ context, data }) => {
     adminOnly(context);
     return guardarPilotoLya(permisoBitacora(context, getRequest()), data);
+  });
+
+// POST también para consultar. Las notas privadas quedan fuera de URLs y páginas prerenderizadas.
+export const revisarDestinoSalon = createServerFn({ method: 'POST' }).middleware([requireUser])
+  .inputValidator(solicitudSalon)
+  .handler(({ context, data }) => {
+    adminOnly(context);
+    const request = getRequest();
+    if (!esRamaConDatosDePrueba(request)) return { estado: 'entorno' };
+    return borradorSalon(permisoBitacora(context, request), data);
   });
