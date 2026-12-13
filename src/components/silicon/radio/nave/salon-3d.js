@@ -1,11 +1,14 @@
 import * as T from 'three';
 import tierra from './cabina.webp';
+import { crearPublico } from './figuracion';
+import { anfitrion } from './anfitriones';
 
 // Metros. La esclusa mira hacia -Z. El puente lateral queda a 3,6 m del salón.
 const paradas = {
-  esclusa: [[0, 2.55, 9.8], [0, 2.64, -3.5]],
+  esclusa: [[0, 3.05, 13.4], [0, 2.35, -3.5]],
   mesa: [[.82, 2.46, 2.62], [0, 2.03, -2.4]],
   puente: [[-6.64, 5.32, -1.51], [-6.68, 5.12, -4.9]],
+  mando: [[0, 5.65, .45], [0, 5.48, -8.15]],
 };
 const pi = Math.PI;
 
@@ -21,10 +24,10 @@ function dibujo(w, h, pintar) {
 }
 
 function veta(ctx, w, h) {
-  ctx.fillStyle = '#924527';
+  ctx.fillStyle = '#743820';
   ctx.fillRect(0, 0, w, h);
   for (let j = -30; j < h + 30; j++) {
-    ctx.strokeStyle = j % 4 ? '#340b0485' : '#fdc07885';
+    ctx.strokeStyle = j % 4 ? '#340b0455' : '#fdc07845';
     ctx.beginPath();
     for (let i = 0; i <= w; i += 4) ctx.lineTo(i, j + 7 * Math.sin(i / 80 + j / 56) + 2 * Math.sin(i / 28 + j / 11));
     ctx.stroke();
@@ -128,7 +131,10 @@ export function montarSalon(canvas, opciones, perder) {
     objeto(cara,new T.MeshBasicMaterial({ map, transparent:true, depthWrite:false }),x,y,z).scale.set(w,w/5,1);
   }
   mundo.background = new T.Color(0x060918);
-  mundo.add(new T.HemisphereLight(0xffefe6,0xabbaff,1.65));
+  mundo.add(new T.HemisphereLight(0xffefe6,0xabbaff,1.22));
+  const contra=new T.DirectionalLight(0x90caff,2.75);
+  contra.position.set(1,4,-8);
+  mundo.add(contra);
   const sol = new T.DirectionalLight(0xffe1c1,1.8);
   sol.position.set(-4,7,4);
   mundo.add(sol);
@@ -142,30 +148,61 @@ export function montarSalon(canvas, opciones, perder) {
   lampara(1.8,2,1,0x5c89ff,11,8);
   const cielo = new T.TextureLoader().load(tierra, () => { if (!fuera) invalidar(); });
   cielo.colorSpace = T.SRGBColorSpace;
-  const vista = objeto(cara, new T.MeshBasicMaterial({ map:cielo }),-4.2,3.55,-13);
+  const vista = objeto(cara, new T.MeshBasicMaterial({ map:cielo }),-9.38,6.9,-13);
   vista.scale.set(36,17.3,1);
-  caja(mate(0xffffff,.18,.4,dibujo(1024,1024,suelo)),0,-.12,0,19,.24,23);
-  caja(negro,0,8.54,0,19,.2,23);
+  caja(mate(0xffffff,.18,.4,dibujo(1024,1024,suelo)),0,-.12,3,19,.24,28);
+  caja(negro,0,10.64,3,19,.2,28);
+  lampara(0,5,6,0xffb26c,32,10);
+  const posar=crearPublico(mundo);
+  // Líneas ópticas de la pista y la galería suspendida.
+  for(const r of [3.68,4.28,4.48,4.72,5.04]) {
+    aro(r===4.48?blanco:cobre,0,.012,5,r,.016);
+    aro(cobre,0,8.38,5,r,.068);
+    aro(r===4.48?blanco:ambar,0,8.31,5,r,.024);
+  }
+  for(let i=0;i<32;i++){
+    const a=i*pi/16, x=4.49*Math.cos(a), z=5+4.49*Math.sin(a);
+    if(i%4===0) cilindro(cobre,x,9.42,z,.018,2.12,.018);
+    cilindro(blanco,x,8.23,z,.055,.12,.055);
+    if(i%2===0) halo(x,.016,z,.83,3.5,0xffb477,.5,true);
+  }
+  for(const lado of [-1,1]){
+    for(const z of [6.36,7.78]){
+      caja(cuero,lado*7.76,.306,z,.866,.286,1.4);
+      caja(cuero,lado*8.12,.74,z,.168,.922,1.4);
+      caja(ambar,lado*7.34,.18,z,.04,.022,1.4);
+    }
+    cilindro(nogal,lado*6.76,.591,7.05,.42,.074,.42);
+    cilindro(cobre,lado*6.76,.29,7.05,.097,.58,.097);
+    caja(cobre,lado*6.86,3.54,6.84,4.14,.19,3.52);
+    caja(cristal,lado*5,4.09,6.84,.03,1,3.42);
+    caja(ambar,lado*5,4.58,6.84,.04,.035,3.42);
+    for(let j=0;j<11;j++) {
+      const z=-6+j*1.91;
+      caja(ambar,lado*8.6,9.2,z,.024,1.9,.12);
+      halo(lado*7.91,.014,z,2.3,4.4,0xffb779,.45,true);
+    }
+  }
   caja(pared,0,.27,-9.9,19,.54,.4);
   caja(ambar,0,.55,-9.66,19,.035,.05);
   for (const x of [-8.6,-4.15,4.15,8.6]) {
     caja(negro,x,4.3,-10,.24,8.6,.42);
     caja(cobre,x+.1,4.3,-9.76,.05,8.6,.05);
   }
-  for (const z of [-9.45,-6.7,-1.35,4.15,8.2]) {
-    caja(pared,0,8.18,z,14,.36,.45);
-    caja(ambar,0,7.97,z,13.2,.042,.12);
+  for (const z of [-9.45,-6.7,-1.35,4.15,8.2,12.6]) {
+    caja(pared,0,10.18,z,14,.36,.45);
+    caja(ambar,0,9.97,z,13.2,.042,.12);
     for (const lado of [-1,1]) {
-      caja(pared,lado*8.83,3,z,.46,6,.48);
-      caja(cobre,lado*7.78,7,z,.41,3.3,.46,0,0,lado*.77);
-      caja(blanco,lado*7.58,6.87,z,.05,3.14,.22,0,0,lado*.77);
-      caja(ambar,lado*8.56,3,z,.045,5.55,.23);
+      caja(pared,lado*8.83,4,z,.46,8,.48);
+      caja(cobre,lado*7.78,9,z,.41,3.3,.46,0,0,lado*.77);
+      caja(blanco,lado*7.58,8.87,z,.05,3.14,.22,0,0,lado*.77);
+      caja(ambar,lado*8.56,4,z,.045,7.55,.23);
       halo(lado*8.5,4,z+.2,2,7);
     }
   }
   for (const s of [-1,1]) {
-    caja(nogal,s*9.28,4,0,.18,9,22);
-    for (let i=0;i<62;i++) caja(pared,s*9.11,4,10-i*.338,.13,8.1,.068);
+    caja(nogal,s*9.28,5,3,.18,11,28);
+    for (let i=0;i<80;i++) caja(pared,s*9.11,5,16-i*.338,.13,10.1,.068);
     // Pasarela alta, vidrio y escalera iluminada.
     caja(nogal,s*6.97,3.43,-5.65,4.34,.34,8.6);
     caja(cobre,s*6.97,3.45,-1.33,4.36,.2,.12);
@@ -214,9 +251,27 @@ export function montarSalon(canvas, opciones, perder) {
   cilindro(cobre,0,.234,-2,2.73,.05,2.73);
   cilindro(pared,0,.271,-2,2.69,.035,2.69);
   halo(0,.034,1.7,5,3.4,0x498fff,.46,true);
-  caja(negro,0,5.48,-6.25,6.3,1.31,.22);
-  for(const h of [4.84,6.12]) caja(cobre,0,h,-6.12,6.32,.045,.06);
-  rotulo(0,5.42,-6.105,5.66,'SILICON BAILE','O   R   I   G   I   N   A   L   S');
+  // Mirador público ante la fachada de mando. La cabina operativa pertenece a B2Bytes.
+  const vidrio=mate(0x102335,.38,.19);
+  const curva=(mat,y,h,r)=>{
+    const frente=objeto(new T.CylinderGeometry(r,r,h,72,1,true,-1.39,2.78),mat,0,y,-9.45);
+    frente.scale.z=.56;
+  };
+  curva(vidrio,5.54,3.58,4.48);
+  for(const y of [3.67,4.86,6.72,7.35]){
+    curva(cobre,y,.15,4.54);
+    curva(y===4.86?azul:ambar,y-.074,.031,4.57);
+  }
+  for(let i=-14;i<=14;i++){
+    const a=i*.096;
+    caja(i%4?cobre:ambar,Math.sin(a)*4.5,5.52,Math.cos(a)*2.52-9.45,.027,3.57,.045);
+  }
+  cilindro(negro,0,3.61,-9.4,4.93,.25,2.87);
+  cilindro(cobre,0,3.5,-9.4,4.91,.065,2.85);
+  caja(negro,0,5.793,-6.86,4.17,1.1,.14);
+  rotulo(0,5.75,-6.78,3.72,'B2BYTES','01    /    MANDO    PRIVADO');
+  caja(negro,0,4.16,-6.85,5.44,1.06,.16);
+  rotulo(0,4.13,-6.75,4.76,'SILICON BAILE','O   R   I   G   I   N   A   L   S');
   // Tabla elíptica en nogal, borde de cobre, tornamesas y mezclador.
   for(const x of [-1.24,1.24]) {
     cilindro(negro,x,.835,-2,.21,1.12,.21);
@@ -242,7 +297,24 @@ export function montarSalon(canvas, opciones, perder) {
   }
   // Estudio de la segunda planta.
   const centro=-6.69;
+  const anfitriones=[anfitrion(mundo,centro-.876,true),anfitrion(mundo,centro+.876,false)];
+  caja(negro,centro,3.91,-9.1,4.06,.63,.26);
+  caja(ambar,centro,4.23,-9.09,4.12,.026,.31);
+  for(const r of [1.2,1.42,1.52]){
+    aro(cobre,centro,7.56,-5.1,r,.048);
+    aro(blanco,centro,7.51,-5.1,r,.011);
+  }
+  for(const s of [-1,1]){
+    const x=centro+s*1.96;
+    caja(negro,x,6.02,-8.61,.11,4.42,.32);
+    caja(ambar,x,6.02,-8.443,.028,4.42,.028);
+    caja(cobre,x-s*.32,8.39,-8.61,.12,1.23,.32,0,0,s*.62);
+    caja(cristal,x,5.66,-5.81,.02,4.12,5.56);
+    for(let j=0;j<13;j++) caja(nogal,x,5.66,-7.95+j*.126,.093,4.12,.038);
+    halo(x,6.3,-7.86,1.75,4,0xffb86c,.42);
+  }
   caja(nogal,centro,4.42,-4.64,3.39,.17,1.23);
+  caja(cobre,centro,4.48,-4.012,3.39,.022,.032);
   caja(ambar,centro,4.404,-4.015,3.39,.022,.024);
   for(const s of [-1,1]) {
     const x=centro+s*.876;
@@ -254,9 +326,12 @@ export function montarSalon(canvas, opciones, perder) {
     caja(negro,mx,4.85,-4.64,.038,.64,.038);
     caja(cobre,mx-s*.255,5.13,-4.64,.6,.04,.04,0,0,s*.23);
     cilindro(negro,mx-s*.5,5,-4.64,.069,.27,.069,0,0,-s*.45);
-    caja(negro,x,5.58,-6.28,1.72,1.47,.09);
-    for(const y of [4.86,6.3]) caja(s<0?ambar:azul,x,y,-6.225,1.72,.024,.026);
-    rotulo(x,5.08,-6.217,1.38,s<0?'LYA':'ALFI',s<0?'A N F I T R I O N A':'T E C N O L O G Í A');
+    cilindro(negro,mx,5.13,-4.64,.057,.085,.057,pi/2);
+    cilindro(cobre,mx,5.13,-4.59,.028,.026,.028,pi/2);
+    caja(negro,mx-s*.26,5.08,-4.64,.57,.018,.028,0,0,s*.23);
+    for(let j=0;j<7;j++) cilindro(j===6?cobre:pared,mx-s*(.47+j*.007),5.071-j*.015,-4.64,.073,.006,.073,0,0,-s*.45);
+    caja(negro,x,4.386,-3.976,.834,.162,.02);
+    rotulo(x,4.383,-3.96,.682,s<0?'LYA':'ALFI',s<0?'A N F I T R I O N A':'T E C N O L O G Í A');
     // Teclas y potenciómetros físicos en cada puesto.
     caja(negro,x,4.53,-4.48,.72,.05,.42);
     for(let i=0;i<5;i++) {
@@ -277,27 +352,21 @@ export function montarSalon(canvas, opciones, perder) {
     }
     senales.push({esfera,aura,lineas});
   }
-  senal(centro-.876,5.78,-6,.218,0xff9255);
-  senal(centro+.876,5.78,-6,.218,0x55aaff);
+  senal(centro-.876,4.61,-4.42,.042,0xff9255);
+  senal(centro+.876,4.61,-4.42,.042,0x55aaff);
   senal(0,2.89,-3.23,.61,0x639cff);
   caja(negro,0,1.86,-3,3.26,.58,.08);
   rotulo(0,1.84,-2.95,2.82,'DJ ASTROTURISTA','C O N S O L A    A / B');
   // Las pantallas utilizan solo fotogramas locales elegidos por la persona.
-  const pantallas = [[centro-.876,5.77,-6.2,1.685],[centro+.876,5.77,-6.2,1.685],[0,3.26,-3.76,3.86]]
+  const pantallas = [[centro-.876,5.55,-6.2,1.685],[centro+.876,5.55,-6.2,1.685],[0,3.26,-3.76,3.86]]
     .map(([x,y,z,w])=>{
-      const m=objeto(cara,new T.MeshBasicMaterial(),x,y,z);
+      const m=objeto(cara,new T.MeshBasicMaterial({transparent:true,alphaTest:.1}),x,y,z);
       m.scale.set(w,w*9/16,1);
       m.visible=false;
       return m;
     });
-  const barras = puntosDeAudio();
-  function puntosDeAudio() {
-    return Array.from({length:55},(_,i)=>{
-      const m=objeto(geometria,i%4===0?blanco:azul,(i-27)*.062,1.124,-1.48);
-      m.scale.set(.026,.08,.026);
-      return m;
-    });
-  }
+  const barras = new T.InstancedMesh(geometria,azul,55);
+  mundo.add(barras);
   for(const {geo,mat,lista} of lotes.values()) {
     const lote=new T.InstancedMesh(geo,mat,lista.length);
     lista.forEach((m,i)=>lote.setMatrixAt(i,m));
@@ -332,11 +401,15 @@ export function montarSalon(canvas, opciones, perder) {
   function pintar(ahora) {
     fotograma=null;
     if (fuera || document.hidden) return;
-    const { lugar, quieto, habla }=opciones.current;
+    const { lugar, quieto, habla, nivel, voz }=opciones.current;
     if (!quieto && ahora-ultimo<32) { invalidar(); return; }
     const dt=Math.min(.067,(ahora-ultimo)/1000);
     ultimo=ahora;
     if (!quieto) segundos+=dt;
+    posar(segundos);
+    const indice=voz==='alfi'?1:voz==='duo'?-1:0;
+    const energia=!quieto && habla?Math.min(1,(nivel?.()||0)*5):0;
+    anfitriones.forEach((a,i)=>a.posar(segundos,indice===i?energia:0));
     if (estacion!==lugar) {
       const [pos,fijar]=paradas[lugar];
       destino.fromArray(pos);
@@ -354,9 +427,16 @@ export function montarSalon(canvas, opciones, perder) {
     foco.x+=paneo*camara.position.distanceTo(rumbo);
     foco.y+=altura*camara.position.distanceTo(rumbo);
     camara.lookAt(foco);
-    barras.forEach((b,i)=>{ b.scale.y=.035+Math.abs(Math.cos(i*.43+segundos*1.8)*Math.sin(i*.103+segundos*.6))*.244; });
+    matriz.rotation.set(0,0,0);
+    for(let i=0;i<55;i++){
+      matriz.position.set((i-27)*.062,1.09,-1.48);
+      matriz.scale.set(.026,.035+Math.abs(Math.cos(i*.43+segundos*1.8)*Math.sin(i*.103+segundos*.6))*.212,.026);
+      matriz.updateMatrix();
+      barras.setMatrixAt(i,matriz.matrix);
+    }
+    barras.instanceMatrix.needsUpdate=true;
     senales.forEach(({aura,lineas,esfera},i)=>{
-      const pulso=i===0 && habla ? .12*Math.sin(segundos*15)+.14 : 0;
+      const pulso=i===indice ? energia*.32 : 0;
       esfera.scale.setScalar(1+pulso);
       aura.material.opacity=.71+pulso;
       lineas.forEach((m,j)=>{
@@ -374,7 +454,7 @@ export function montarSalon(canvas, opciones, perder) {
   ajustar();
   return {
     invalidar,
-    monitores(fotos) {
+    monitores(fotos,atlas=false) {
       pantallas.forEach((m,i)=>{
         m.material.map?.dispose();
         m.material.map=null;
@@ -384,8 +464,14 @@ export function montarSalon(canvas, opciones, perder) {
         }
         m.material.needsUpdate=true;
         m.visible=Boolean(m.material.map);
+        if(i<2) {
+          anfitriones[i].cuerpo.visible=!m.visible;
+          m.scale.set(atlas?1.6:1.685,atlas?1.6:1.685*9/16,1);
+          m.position.y=atlas?5.118:5.72;
+          m.position.z=atlas?-5.45:-6.2;
+        }
         const {esfera,aura,lineas}=senales[i];
-        for (const n of [esfera,aura,...lineas]) n.visible=!m.visible;
+        for (const n of [esfera,aura,...lineas]) n.visible=i<2 || !m.visible;
       });
       invalidar();
     },

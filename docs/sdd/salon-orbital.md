@@ -53,3 +53,5 @@ La pregunta de control sigue la investigación sobre [entendimiento compartido d
 3. Estudio → Mi toma → Grabar mi voz. Detener, escuchar, describir el objetivo y revisar con BRIE. Descargar audio e informe antes de salir. La huella identifica los bytes del audio. Por sí sola no acredita hechos, consentimiento editorial ni derechos.
 4. Local, sobre f7c56fa. Compilación y lint correctos. Pasaron 104 pruebas SDD existentes y 3 de BRIE. En navegador local pasaron el recorrido del salón con SB001 y micrófono sintético en siete configuraciones de pantalla, dos pruebas del observatorio, el regreso a B2Bytes y una llamada simulada de Bitácora. La principal de Base44 se probó hasta el Observatorio. Las videollamadas reales quedan pendientes.
 5. Para la última fase se reserva la ampliación de la pista social, el centro privado de mando de B2Bytes al fondo de la planta alta y el ventanal de doble altura del pódcast. Mantener la conexión lateral 02–03 y el acceso directo sin escaleras.
+
+La ampliación sigue el [contrato de la segunda pasada](salon-v2.md), con criterios de aceptación y pruebas negativas definidos antes del cambio.

@@ -38,6 +38,10 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
   await link('Entrar al salón de Silicon Baile').click();
   await p.locator('.sbo[data-vista="3d"]').waitFor();
   await btn('Mapa 2D').click();
+  await p.locator('.sbo-mapa').getByText(/01 · Mando privado/).click();
+  await p.locator('.sbo[data-lugar=mando]').waitFor();
+  assert.equal(await p.locator('.sbo a[href*="b2bytes"]').count(),0);
+  await btn('Mapa 2D').click();
   await p.locator('.sbo-mapa').getByText(/03 Crear/).click();
   await p.locator('.sbo[data-lugar=puente]').waitFor();
   await btn('Pista').click();
@@ -48,7 +52,7 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
     await p.getByText('SB001 · Fotogramas locales').waitFor();
     assert.ok(await p.locator('video').evaluate(el=>el.paused));
   }
-  for (const [nombre,w,h] of [['Pista',1440,900],['Consola',1280,800],['Estudio',1366,768],['Estudio',390,844],['Pista',360,640],['Estudio',320,568],['Consola',844,390]]) {
+  for (const [nombre,w,h] of [['Pista',1440,900],['Consola',1280,800],['Estudio',1366,768],['Estudio',390,844],['Pista',360,640],['Estudio',320,568],['Mando',390,844],['Mando',1280,800],['Consola',844,390]]) {
     await p.setViewportSize({width:w,height:h});
     await btn(nombre).click();
     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
@@ -66,7 +70,23 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
   }
   await p.setViewportSize({width:1280,height:800});
   await p.keyboard.press('3');
-  await btn('Mi toma').click();
+  await p.locator('.sbo[data-lugar=puente]').waitFor();
+  if(process.env.SB_ATLAS_LOCAL) {
+    await btn('Ver corte local SB001').click();
+    await p.getByLabel(/Retratos de Lya/).setInputFiles(process.env.SB_ATLAS_LOCAL);
+    await p.getByText('B2Bytes · Retratos locales').waitFor();
+    await foto(p,'duo-privado');
+    await btn('Ver corte local SB001').click();
+    await btn('Volver a personajes 3D').click();
+    await btn('Cerrar').click();
+  }
+  await btn('Lya y Alfi').click();
+  await p.getByPlaceholder('Tu idea para el episodio').fill('Una crónica de la órbita');
+  await p.keyboard.press('4');
+  await p.locator('.sbo[data-lugar=puente]').waitFor();
+  await btn('Revisar con Alfi').click();
+  await btn('Confirmar y abrir el estudio').click();
+  await p.getByText('Objetivo confirmado · Una crónica de la órbita4').waitFor();
   assert.equal(await p.evaluate(()=>window.tomas.length),0);
   await p.evaluate(()=>{window.denegar=true;});
   await btn('Grabar mi voz').click();
@@ -80,11 +100,26 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
   assert.ok(await p.evaluate(()=>window.tomas.every(s=>s.getTracks().every(t=>t.readyState==='ended'))));
   await btn('Revisar con BRIE').click();
   await p.getByText(/Faltan revisión independiente/).waitFor();
+  await btn('Cerrar').click();
+  const bloqueo=p.waitForEvent('dialog');
+  p.once('dialog',d=>d.dismiss());
+  await link('Volver al observatorio').click();
+  assert.match((await bloqueo).message(),/se perderá/);
+  assert.equal(new URL(p.url()).hash,'#salon-orbital');
+  await btn('Mi toma').click();
+  assert.ok(await p.getByLabel('Escuchar mi toma').isVisible());
   await foto(p,'sala-revision');
   const [descarga]=await Promise.all([p.waitForEvent('download'),btn('Informe de la versión 1').click()]);
   if(process.env.BITACORA_EVIDENCIA)await descarga.saveAs(join(process.env.BITACORA_EVIDENCIA,'brie-sintetico.json'));
   await btn('Descartar').click();
   await btn('Cerrar').click();
+  await p.emulateMedia({reducedMotion:'no-preference'});
+  await btn('Pausar sala').click();
+  await btn('Reanudar sala').click();
+  await p.locator('canvas.sbo-lienzo').evaluate(c=>c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await p.locator('.sbo[data-vista=plano]').waitFor();
+  await p.locator('.sbo-mapa').getByText(/01 · Mando privado/).click();
+  await p.getByText('Volver a la pestaña de B2Bytes',{exact:true}).waitFor();
   await link('Volver al observatorio').click();
   await link('Volver a Orbital Radio').click();
   await link('Entrar a la nave').waitFor();

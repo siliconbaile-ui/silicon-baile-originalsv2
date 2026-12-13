@@ -9,6 +9,15 @@
 .sbo-lienzo,.sbo::after { position:absolute; inset:0; width:100%; height:100%; z-index:-2; }
 .sbo-lienzo { cursor:grab; touch-action:none; }
 .sbo-lienzo:active { cursor:grabbing; }
+.sbo-lienzo:focus-visible { outline:1px solid #ffcd98; outline-offset:-2px; }
+.sbo-title small { display:block; }
+.sbo dialog { overflow-wrap:anywhere; overscroll-behavior:contain; }
+.sbo dialog label { display:grid; gap:6px; }
+.sbo dialog input[type=checkbox] { width:18px; height:18px; }
+.sbo dialog .sbo-aceptar { grid-template-columns:auto 1fr; }
+.sb-voces { display:grid; gap:10px; }
+.sb-subtitulos { max-height:24dvh; overflow:auto; }
+.sb-voces textarea { background:#101018; padding:10px; border-radius:12px; }
 .sbo::after {
   content:''; pointer-events:none; z-index:-1;
   background:linear-gradient(#0b0914bd,transparent 23%,transparent 60%,#090711ea);
@@ -91,6 +100,16 @@
   .sbo-relato { display:none; }
   .sbo-mapa { gap:4px; }
 }
+@container salon (width < 425px) {
+  .sbo nav button { padding-inline:7px; gap:4px; font-size:clamp(11px,3.18cqw,13px); }
+  .sbo-title h1 { font-size:clamp(13px,3.6cqw,16px); }
+  .sbo-title small { letter-spacing:0; }
+}
+@container salon (width < 360px) {
+  .sbo nav button { padding-inline:9px; }
+  .sbo nav svg { display:none; }
+}
+.sbo[data-vista=plano] .sbo-relato { display:none; }
 @container salon (height < 355px) and (width > 450px) {
   .sbo-destinos { flex-direction:row; }
   .sbo-destinos :is(a,button) { padding-inline:7px; }

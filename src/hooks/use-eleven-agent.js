@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { cargarAdjuntoPrivadoLya, cerrarAgente, iniciarAgente } from '@/lib/agente.functions';
+import { cargarAdjuntoPrivadoLya, cerrarAgente, iniciarAgente, sesionSalon } from '@/lib/agente.functions';
 import { abrirMicrofono, aislarAudio, avisarActividadVoz, crearAltavoz, enviarMuestraVoz, reproducirVoz, volverAlMicrofono } from '@/lib/agent-audio';
 import { ejecutarHerramientaLya } from '@/lib/lya-tools.functions';
 import { useAuth } from '@/lib/AuthContext';
@@ -10,6 +10,9 @@ import { MAX_LYA_ARCHIVOS_LLAMADA, MAX_LYA_ARCHIVOS_TURNO, turnoLya } from '@/li
 export function useElevenAgent() {
   const { user } = useAuth();
   const iniciar = useServerFn(iniciarAgente);
+  const duo = useServerFn(sesionSalon);
+  const [voz, elegirVoz]=useState('lya');
+  const nivel=useRef(()=>sesion.current?.altavoz?.nivel?.()||0);
   const cerrar = useServerFn(cerrarAgente);
   const ejecutar = useServerFn(ejecutarHerramientaLya);
   const cargar = useServerFn(cargarAdjuntoPrivadoLya);
@@ -30,7 +33,7 @@ export function useElevenAgent() {
     const s = sesion.current; if (!s) return;
     sesion.current = null;
     s.abort.abort();
-    clearInterval(s.timer); s.altavoz?.callar(); s.mic?.cerrar(); s.ws?.close(); s.mic?.ctx.close();
+    clearTimeout(s.maximo); clearInterval(s.timer); s.altavoz?.callar(); s.mic?.cerrar(); s.ws?.close(); s.mic?.ctx.close();
     if (s.conversationId) cerrar({ data: { conversation_id: s.conversationId } }).catch(() => {});
     setEscucha(null); setMuted(false); setInicio(null); setArchivosDisponibles(false); setHablando(false); setHerramienta(null); setEstado(final);
   };
@@ -46,9 +49,12 @@ export function useElevenAgent() {
     const s = { usos: 0, ocupada: false, abort: new AbortController(), archivos: new WeakMap(), cargas: 0 };
     sesion.current = s;
     try {
-      const r = await iniciar({ data: consentimiento });
+      const doble=consentimiento.accion==='llamar';
+      elegirVoz(doble?'duo':'lya');
+      const r = await (doble?duo:iniciar)({ data: consentimiento });
       if (sesion.current !== s) return;
-      if (!r.disponible) { sesion.current = null; setError(r.motivo); return setEstado('error'); }
+      if (!r.disponible) { sesion.current = null; setError(r.motivo || 'La sesión de voz no está verificada. Vuelve a comprobar la configuración.'); return setEstado('error'); }
+      if(doble)s.maximo=setTimeout(()=>{if(sesion.current===s)terminar();},120000);
       s.herramientas = r.herramientas && consentimiento.probar_herramientas;
       s.lecturaDiferida = r.lecturaDiferida;
       s.adjuntos = r.adjuntos;
@@ -80,7 +86,7 @@ export function useElevenAgent() {
           s.pendienteEco = null;
           setMensajes(v => [...v, { quien: 'tu', texto }]);
         }
-        else if (m.type === 'client_tool_call') responderHerramienta(s, m.client_tool_call);
+        else if (m.type === 'client_tool_call' && !doble) responderHerramienta(s, m.client_tool_call);
       };
       s.ws.onerror = () => {
         if (sesion.current !== s) return;
@@ -183,6 +189,6 @@ export function useElevenAgent() {
   }, [user?.id]);
 
   return { estado, inicio, error, mensajes, muted, hablando, fuentes, lecturaPodcast, herramienta, archivosDisponibles,
-    empezar, colgar: () => terminar(), alternarMicro, enviar, avisarActividad, valorar,
+    empezar, voz, nivel:nivel.current, colgar: () => terminar(), alternarMicro, enviar, avisarActividad, valorar,
     escuchaPrivada: Boolean(escucha), aislarEscucha, volverAVoz };
 }

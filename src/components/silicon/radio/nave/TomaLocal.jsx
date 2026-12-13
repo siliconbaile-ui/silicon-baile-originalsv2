@@ -11,10 +11,9 @@ function descargar(registro) {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export default function TomaLocal({ ocupado, abierto }) {
+export default function TomaLocal({ ocupado, abierto, cuidar, objetivo, escribir }) {
   const [estado, poner] = useState('libre');
   const [toma, preparar] = useState(null);
-  const [objetivo, escribir] = useState('');
   const [registro, revisar] = useState(null);
   const [aviso, avisar] = useState('');
   const sesion = useRef(null);
@@ -28,16 +27,29 @@ export default function TomaLocal({ ocupado, abierto }) {
     s?.cerrar();
   }
   useEffect(()=>()=>{ soltar(); revision.current++; },[]);
+  useEffect(()=>{ cuidar(Boolean(toma) || estado!=='libre'); },[toma,estado,cuidar]);
+  useEffect(()=>{
+    function ocultar() {
+      if (!document.hidden) return;
+      audio.current?.pause();
+      if(estado==='permiso') { soltar(); poner('libre'); }
+      else if(grabando) sesion.current?.cerrar();
+    }
+    document.addEventListener('visibilitychange',ocultar);
+    return ()=>document.removeEventListener('visibilitychange',ocultar);
+  },[estado,grabando]);
   useEffect(()=>{
     if (!abierto || ocupado) {
       audio.current?.pause();
-      if (sesion.current) {
+      if (sesion.current && estado==='grabando') {
+        sesion.current.cerrar();
+      } else if (sesion.current && estado==='permiso') {
         soltar();
         poner('libre');
         avisar('Captura cancelada. Micrófono cerrado.');
       }
     }
-  },[abierto,ocupado]);
+  },[abierto,ocupado,estado]);
   useEffect(()=>()=>{ if (toma) URL.revokeObjectURL(toma.url); },[toma]);
 
   async function grabar() {
@@ -103,6 +115,7 @@ export default function TomaLocal({ ocupado, abierto }) {
   return <div className="sb-toma" hidden={!abierto}>
     <p>{toma ? 'Solo en este salón. Descarga antes de salir.' : 'Al grabar autorizas el micrófono hasta 60 s. La toma queda en este dispositivo.'}</p>
     {ocupado && <p role="status">Pausa la radio o termina la llamada para usar la grabadora.</p>}
+    {!toma && objetivo && <p>Objetivo confirmado · {objetivo}</p>}
     {!toma ? <button disabled={espera || ocupado} className="sbo-primary" onClick={grabando ? ()=>sesion.current?.cerrar() : grabar}>
       {grabando?<><Square/>Detener toma</>:<><Mic/>{espera?'Preparando…':'Grabar mi voz'}</>}
     </button> : <>
