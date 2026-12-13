@@ -1,6 +1,6 @@
 // Solo se usa en el agente privado del ensayo. No cambia la voz de emisión.
-export const VOZ_ENSAYO = '6Gr4AVmTax1pMJO0lHRK';
-export const NOMBRE_ENSAYO = 'SiliconBaile Originals - Lya QA Catalina B3';
+export const VOZ_ENSAYO = 'Zd4IDDMASsg4bR4owiSg';
+export const NOMBRE_ENSAYO = 'SiliconBaile Originals - Lya herramientas v1';
 
 export function compararPerfilQA(voz, agente) {
   const cfg = agente?.conversation_config;

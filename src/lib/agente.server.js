@@ -38,7 +38,7 @@ export async function sincronizarAgente({ agentId, voiceId }) {
   return (await el('/v1/convai/agents/create', { method: 'POST', body: JSON.stringify({ name: 'SiliconBaile · Agent Connect', conversation_config }) })).agent_id;
 }
 
-const NOMBRE_LYA_PRUEBA = 'SiliconBaile Originals - Lya herramientas v1';
+const NOMBRE_LYA_PRUEBA = NOMBRE_ENSAYO;
 
 export async function comprobarEnsayoLya() {
   const opciones = () => ({ signal: AbortSignal.timeout(8000) });

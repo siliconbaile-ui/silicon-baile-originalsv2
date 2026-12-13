@@ -123,8 +123,9 @@ test('un permiso de adjuntos solo autoriza su conversación, titular y entorno h
   assert.equal(await verificarPermisoAdjuntoLya({ ...args, permiso, ahora: args.ahora + 4_500_000 }), null);
 });
 
-test('V1/V2 · el perfil de Catalina requiere la voz exacta, agente privado, archivos y modelos de referencia', () => {
-  const voz = { voice_id: VOZ_ENSAYO, name: 'Catalina' };
+test('V1/V2 · el perfil de Lya requiere su voz original, agente privado, archivos y modelos de referencia', () => {
+  assert.equal(VOZ_ENSAYO, 'Zd4IDDMASsg4bR4owiSg');
+  const voz = { voice_id: VOZ_ENSAYO, name: 'Lya Mundaca Humana' };
   const agente = {
     name: NOMBRE_ENSAYO, platform_settings: { auth: { enable_auth: true } },
     conversation_config: {

@@ -111,12 +111,12 @@ function PanelVoz({ visible }) {
   const prepararContexto = visible && !!user && aceptado && !activa && !usarPrueba && !apagada && !sinClave;
   const estadoVoz = activa ? call.escuchaPrivada ? 'Escucha privada' : call.hablando ? 'Lya está hablando' : call.muted ? 'Micrófono silenciado' : ESTADO[call.estado]
     : !user ? 'Acceso con cuenta' : verificando ? 'Verificando voz…' : voz.isError ? 'Revisar conexión' : sinClave ? 'Voz sin configurar'
-    : faltaElegir ? enPruebas && voz.data.perfil?.listo ? 'Catalina disponible' : 'Voz habitual apagada' : bloqueada ? 'Voz no disponible' : usarPrueba ? 'Lya de prueba'
+    : faltaElegir ? enPruebas && voz.data.perfil?.listo ? 'Voz original de Lya disponible' : 'Voz habitual apagada' : bloqueada ? 'Voz no disponible' : usarPrueba ? 'Lya de prueba'
     : call.estado === 'terminada' ? 'Llamada finalizada' : 'Voz disponible';
   const memoria = useQuery({ queryKey: ['memoria-lya-call', user?.id], queryFn: () => leerMemoria(), enabled: prepararContexto, staleTime: 0 });
   const agentConnect = useQuery({ queryKey: ['agent-connect-lya', user?.id], queryFn: () => leerAgentConnect(), enabled: prepararContexto, staleTime: 0 });
   useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [call.mensajes.length]);
-  const nombreVoz = usarPrueba && enPruebas && voz.data.perfil?.listo ? 'Catalina · Chile' : usarPrueba ? 'Voz de prueba' : 'Voz habitual';
+  const nombreVoz = enPruebas && voz.data.perfil?.listo && (usarPrueba || faltaElegir) ? 'Voz original de Lya' : usarPrueba ? 'Voz de prueba' : 'Voz habitual';
   const motivo = voz.isError ? 'No pudimos verificar la voz. Vuelve a consultar la conexión.'
     : sinClave ? 'Conecta ElevenLabs en los ajustes de la aplicación.'
     : bloqueada ? admin ? usarPrueba && enPruebas ? 'Prepara la voz en Ajustes y vuelve a verificarla.' : 'Activa una voz en Radio Ops para poder llamar.' : 'La voz está en pausa. Puedes investigar con Lya por escrito.'
@@ -196,7 +196,7 @@ function PanelVoz({ visible }) {
         {admin && !sinClave && (enPruebas || !apagada) && <label data-next={faltaElegir} className="lya-check">
           <input ref={prueba} type="checkbox" checked={usarPrueba} onChange={e => { setProbarHerramientas(e.target.checked); setUsarMemoria(false); setUsarAgentConnect(false); }}
             aria-label="Usar Lya de prueba con herramientas" aria-describedby="alcance-prueba-lya" />
-          <span><b>{enPruebas && voz.data.perfil?.listo ? 'Catalina (Chile)' : 'Lya de prueba'}</b> · Herramientas
+          <span><b>{enPruebas && voz.data.perfil?.listo ? 'Voz original de Lya' : 'Lya de prueba'}</b> · Herramientas
             <small id="alcance-prueba-lya">{usarPrueba ? TEXTO_PRUEBA_LYA : 'Búsqueda web, comunicaciones y cálculos'}</small></span>
         </label>}
         <label className="lya-check" data-next={!faltaElegir && !aceptado}>
@@ -237,8 +237,8 @@ function PanelVoz({ visible }) {
         {panel === 'fuentes' && <FuentesLya fuentes={call.fuentes} />}
         {panel === 'acta' && <ActaLlamada mensajes={call.mensajes} />}
         {panel === 'ajustes' && <>
-          <div className="lya-setup-info"><AudioLines /><div><strong>{faltaElegir && !sinPerfil ? 'Catalina · Chile' : nombreVoz}</strong><p>{user ? motivo : 'Inicia sesión para conectar la voz.'}</p></div></div>
-          {enPruebas && voz.data.perfil?.listo && <div className="lya-capabilities" aria-label="Funciones de Catalina">
+          <div className="lya-setup-info"><AudioLines /><div><strong>{nombreVoz}</strong><p>{user ? motivo : 'Inicia sesión para conectar la voz.'}</p></div></div>
+          {enPruebas && voz.data.perfil?.listo && <div className="lya-capabilities" aria-label="Funciones de Lya">
             <span>Voz verificada</span>{voz.data.perfil.archivos && <span>Adjuntos</span>}
             {voz.data.perfil.herramientas > 0 && <span>{voz.data.perfil.herramientas} herramientas</span>}
           </div>}
