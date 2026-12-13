@@ -156,6 +156,30 @@
   white-space: nowrap;
 }
 .sb-vista-entrada:hover { background: #e8a87c25; }
+.sb-embarque {
+  position: absolute;
+  z-index: 1;
+  inset: clamp(8px,1.4vw,22px) auto auto clamp(8px,1.4vw,22px);
+  display: inline-flex;
+  align-items: center;
+  gap: .65em;
+  min-height: 40px;
+  padding: .56em 1em;
+  font-size: clamp(12px,1vw,16px);
+  font-weight: 620;
+  border-radius: 99px;
+  border: 1px solid #f8c29966;
+  background: linear-gradient(110deg,#38251ef5,#10121fe8);
+  box-shadow: 0 4px 20px #0004;
+  color: #ffdfc6;
+}
+.sb-embarque svg { width: 1.32em; height: 1.32em; color: #ffb580; }
+.sb-embarque svg:last-child { width: 1em; height: 1em; }
+.sb-embarque:hover, .sb-embarque:focus-visible { outline: 1px solid #ffb580; outline-offset: 2px; }
+.sb-fallo-nave { margin: auto; display: flex; gap: 1em; flex-wrap: wrap; align-items: center; }
+@media (max-height: 470px) {
+  .sb-embarque { min-height: 31px; padding-block: .32em; }
+}
 @media (max-width: 630px) {
   .sb-orbital-head:has(.sb-vista-entrada) .sb-orbital-status { display: none; }
   .sb-orbital-head:has(.sb-vista-entrada) .sb-h1 { font-size: clamp(21px, 6.4vw, 30px); }

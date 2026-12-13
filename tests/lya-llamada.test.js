@@ -1,4 +1,4 @@
-import { compararPerfilQA, NOMBRE_ENSAYO, VOZ_ENSAYO } from '../src/lib/lya-perfil-qa.js';
+import { compararPerfilQA, inspeccionarLya, NOMBRE_ENSAYO, VOZ_ENSAYO } from '../src/lib/lya-perfil-qa.js';
 import { responderHerramientaLya } from '../src/lib/lya-turno-herramienta.js';
 import { LYA_TOOL } from '../src/lib/lya-tools.js';
 import { test } from 'node:test';
@@ -150,6 +150,27 @@ test('V1/V2 · el perfil de Lya requiere su voz original, agente privado, archiv
     cambiar(otro);
     assert.equal(compararPerfilQA(voz, otro).listo, false);
   }
+});
+
+test('Lya · un perfil existente incompatible no se trata como ausente ni se modifica', async () => {
+  const existente = { name: NOMBRE_ENSAYO, agent_id: 'uno' };
+  const lista = { agents: [existente], has_more: false, next_cursor: '123' };
+  const consultar = async (ruta, opciones) => {
+    assert.equal(opciones.method ?? 'GET', 'GET');
+    if (ruta.startsWith('/v1/voices/')) return { voice_id: VOZ_ENSAYO };
+    if (ruta.includes('?search=')) return lista;
+    return existente;
+  };
+  const resultado = await inspeccionarLya(consultar);
+  assert.equal(resultado.id, null);
+  assert.equal(resultado.ausente, false);
+  lista.agents.push({ ...existente, agent_id: 'dos' });
+  await assert.rejects(inspeccionarLya(consultar), /único perfil/);
+  lista.agents = [];
+  lista.has_more = true;
+  await assert.rejects(inspeccionarLya(consultar), /único perfil/);
+  lista.has_more = false;
+  assert.equal((await inspeccionarLya(consultar)).ausente, true);
 });
 
 function prepararLectura(t) {

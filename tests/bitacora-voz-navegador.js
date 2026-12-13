@@ -56,7 +56,8 @@ test('Bitácora · de llamada simulada a nota privada, con dos consentimientos i
     if (url.pathname.endsWith('/entities/User/me')) return route.fulfill({ json: usuario });
     if (req.method() === 'POST') {
       // El SDK envía métricas de navegación al mismo origen. Se descartan aquí.
-      if (url.pathname.endsWith('/analytics/track/batch')) {
+      if (url.pathname.endsWith('/analytics/track/batch')
+        || /^\/api\/app-logs\/[a-f0-9]{24}\/log-user-in-app\/orbital-radio$/.test(url.pathname)) {
         if ([saludo, frase, otra].some(texto => req.postData()?.includes(texto))) inesperadas.push('Conversación en métricas');
         return route.fulfill({ status: 204 });
       }

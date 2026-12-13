@@ -64,7 +64,8 @@ test('Vista Orbital · recorrido privado con once pistas locales y recuperación
     if (new URL(r.url()).origin !== origen) return route.abort();
     if (r.method() === 'POST') {
       const path = new URL(r.url()).pathname;
-      if (path === '/api/apps/undefined/analytics/track/batch') {
+      if (/^\/api\/apps\/[^/]+\/analytics\/track\/batch$/.test(path)
+        || /^\/api\/app-logs\/[a-f0-9]{24}\/log-user-in-app\/orbital-radio$/.test(path)) {
         metricasLocales.push({ contieneNota: /Titán|Prueba de solicitud|atención humana/.test(r.postData() || '') });
         return route.abort();
       }

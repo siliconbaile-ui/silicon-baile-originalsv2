@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { AudioLines, CalendarDays, Disc3, LibraryBig, Pause, Play, Radio, TvMinimal } from 'lucide-react';
 import { useAudio } from '@/lib/audio-engine';
@@ -8,8 +8,9 @@ import RadioSidebar from '@/components/silicon/RadioSidebar';
 import StackFooter from '@/components/silicon/StackFooter';
 import TrackQueue from '@/components/silicon/TrackQueue';
 import { ahoraChile, programaEn } from '@/lib/radio-constantes';
-import { Orbit } from 'lucide-react';
+import { MoveUpRight, Orbit } from 'lucide-react';
 
+const Observatorio = lazy(() => import('./radio/nave/Observatorio'));
 const VistaOrbital = lazy(() => import('./radio/nave/VistaOrbital'));
 const ProgramSchedule = lazy(() => import('./ProgramSchedule'));
 const EnsayoOrbital = lazy(() => import('./radio/EnsayoOrbital'));
@@ -23,9 +24,22 @@ const modos = [
 ];
 const ensayo = { id: 'ensayo', label: 'Ensayo', Icon: AudioLines };
 
+class EntradaNave extends Component {
+  state = { error: false };
+  static getDerivedStateFromError() { return { error: true }; }
+  render() {
+    if (this.state.error) return <div role="alert" className="sb-fallo-nave">
+      <p>No se pudo abrir la nave. La radio sigue disponible.</p>
+      <a className="sb-btn" href="#radio">Volver a Orbital Radio</a>
+      <button className="sb-btn" onClick={() => window.location.reload()}>Recargar la página</button>
+    </div>;
+    return <Suspense fallback={<p role="status">Abriendo la cabina…</p>}>{this.props.children}</Suspense>;
+  }
+}
+
 export default function RadioStation({ data }) {
   const [pestanas, setPestanas] = useState({ actual: 'radio', visitadas: ['radio'] });
-  const [viaje, setViaje] = useState(false);
+  const [viaje, setViaje] = useState('');
   const { escucharSenal, current, status, toggle } = useAudio();
   const programaActual = programaEn(data.programas, ahoraChile().minuto);
   const opciones = data.ensayoOrbital ? [...modos, ensayo] : modos;
@@ -46,7 +60,7 @@ export default function RadioStation({ data }) {
 
   useEffect(() => {
     const abrirCabina = () => {
-      setViaje(window.location.hash === '#vista-orbital');
+      setViaje(window.location.hash);
       if (window.location.hash === '#cabina-dj') setPanel('cabina');
     };
     abrirCabina();
@@ -69,9 +83,11 @@ export default function RadioStation({ data }) {
     event.currentTarget.querySelectorAll('[role="tab"]')[siguiente]?.focus();
   }
 
-  if (data.ensayoOrbital && viaje) return <Suspense fallback={<p role="status">Abriendo la cabina…</p>}>
-    <VistaOrbital />
-  </Suspense>;
+  const piloto = viaje === '#vista-orbital';
+  if (piloto || viaje === '#observatorio') return <EntradaNave key={viaje}>
+    {piloto && data.ensayoOrbital ? <VistaOrbital />
+      : <Observatorio ensayo={data.ensayoOrbital} enlaceAnterior={piloto} />}
+  </EntradaNave>;
 
   return <section className="sb-orbital" data-panel={activo} aria-labelledby="orbital-titulo">
     <header className="sb-orbital-head">
@@ -87,6 +103,9 @@ export default function RadioStation({ data }) {
       <div className="sb-orbital-stage" aria-label="Portada de Orbital Radio">
         <div className="sb-orbital-cover" data-playing={status === 'playing'}>
           <VinylScene large />
+          <a className="sb-embarque" href="#observatorio">
+            <Orbit aria-hidden="true" /> Entrar a la nave <MoveUpRight aria-hidden="true" />
+          </a>
           <div className="sb-orbital-cover-actions">
             <button type="button" className="sb-orbital-listen sb-primary"
               disabled={!escuchaActiva && !data.senal.disponible && !data.catalogo.length} onClick={accion}>

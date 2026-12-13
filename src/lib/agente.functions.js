@@ -48,8 +48,8 @@ export const prepararPruebaLya = createServerFn({ method: 'POST' }).middleware([
     const c = ensayo ? null : await config(context.getBase44().asServiceRole);
     if ((!ensayo && !c?.voice_id) || !claveElevenLabs()) return { ok: false, mensaje: 'Configura la voz de Lya y la clave de ElevenLabs.' };
     try {
-      const id = await prepararAgenteLyaPrueba(c?.voice_id, ensayo);
-      if (!id) return { ok: false, mensaje: 'ElevenLabs no devolvió el identificador del agente de prueba.' };
+      const id = await prepararAgenteLyaPrueba(ensayo);
+      if (!id) return { ok: false, mensaje: 'Revisa la voz original y los permisos del agente de prueba en ElevenLabs.' };
       return { ok: true };
     } catch (error) {
       return { ok: false, mensaje: error.proveedorStatus
@@ -84,10 +84,8 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
     return { disponible: false, motivo: 'El agente de voz está apagado por ahora.' };
   }
   if (await usadoMes(sr.entities, 'agente') >= TOPE_AGENTE_SEG_MES) return { disponible: false, motivo: 'Se usaron todos los minutos del agente de este mes.' };
-  const agente = pruebaEnRama ? await comprobarEnsayoLya().then(r => r.id).catch(() => null)
-    : data.probar_herramientas ? await agenteLyaPrueba().catch(() => null) : c?.agent_id;
-  if (pruebaEnRama && !agente) return { disponible: false, motivo: 'No se pudo verificar la voz original de Lya y sus herramientas. Revisa el agente de prueba antes de llamar.' };
-  if (!agente) return { disponible: false, motivo: 'Prepara la versión de prueba de Lya antes de llamar.' };
+  const agente = data.probar_herramientas ? await comprobarEnsayoLya().then(r => r.id).catch(() => null) : c?.agent_id;
+  if (!agente) return { disponible: false, motivo: 'No se pudo verificar la voz original de Lya y sus herramientas. Revisa el agente de prueba antes de llamar.' };
   const neo4jCredentials = {
     uri: secrets.get('NEO4J_URI'),
     database: secrets.get('NEO4J_DATABASE'),
@@ -193,9 +191,9 @@ export const cerrarAgente = createServerFn({ method: 'POST' }).middleware([requi
       if (conv?.metadata?.call_duration_secs) break;
       await espera(2500);
     }
-    if (!conv) return { segundos: 0 };
+    if (!conv?.agent_id) return { segundos: 0 };
     if (conv.agent_id !== c?.agent_id) {
-      if (context.user.role !== 'admin' || conv.agent_id !== await agenteLyaPrueba(esRamaConDatosDePrueba(getRequest())).catch(() => null)) return { segundos: 0 };
+      if (context.user.role !== 'admin' || conv.agent_id !== await agenteLyaPrueba().catch(() => null)) return { segundos: 0 };
     }
     const segundos = Math.ceil(conv.metadata?.call_duration_secs || 0);
     await sr.entities.ConsumoProveedor.create({ proveedor: 'elevenlabs', producto: 'agente', modelo: 'elevenagents', unidades: segundos, mes: diaSantiago().slice(0, 7), referencia: data.conversation_id, detalle: 'Llamada con Orbital · Agent Connect', actor: firma(context.user), momento: ahoraIso() });
