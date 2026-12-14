@@ -18,3 +18,7 @@ Verificar con pruebas de escucha, puerta, observatorio, salón, dúo y una matri
 NAV-05. Cuando se cambia de vista y una consulta amplía la página, conservar la vista elegida y volver al inicio con «Vista anterior». Si el contenido se reduce a una sola vista, volver a su inicio. Una posición libre alcanzada por teclado conserva su desplazamiento al medir de nuevo.
 
 La prueba retrasa la lectura de Solicitudes, entra a la segunda vista antes de que termine la consulta y comprueba el regreso al inicio después de que cambie la altura. Usa datos simulados y verifica 390 × 844.
+
+## Continuidad de escucha durante el embarque
+
+RAD-02. A 390 × 844, iniciar un original del catálogo, entrar al observatorio, abrir el Salón 3D y el estudio, y regresar a la radio. El mismo elemento de audio debe seguir reproduciendo la misma fuente y avanzar durante el recorrido. La navegación no debe pedir el micrófono. Comprobar con un archivo de ensayo.

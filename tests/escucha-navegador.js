@@ -11,6 +11,57 @@ import { ensayarPodcast } from '../scripts/podcast-ensayo.js';
 import { abrirFixture, aporteRetirableFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
 
 const worker = 'http://127.0.0.1:8796';
+
+test('RAD-02 · la radio sigue sonando durante el recorrido por la nave', { timeout: 75_000 }, async t => {
+  const fixture = await abrirFixture();
+  t.after(fixture.close);
+  const browser = await chromium.launch({
+    ...(process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' }),
+    args: ['--enable-unsafe-swiftshader'],
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  const headers = { 'Base44-App-Id': 'fixture-sdd-local', 'Base44-Service-Authorization': 'Bearer fixture-local', 'Base44-Api-Url': fixture.origin };
+  await page.route('**/*', route => new URL(route.request().url()).origin === worker
+    ? route.continue({ headers: { ...route.request().headers(), ...headers } }) : route.abort());
+  await page.addInitScript(() => {
+    window.solicitudesMic = 0;
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.solicitudesMic++;
+      throw Error('Micrófono bloqueado en la prueba');
+    };
+  });
+  const link = name => page.getByRole('link', { name, exact: true });
+  await page.goto(worker + '/orbital-radio');
+  await page.getByRole('button', { name: 'Escuchar originales', exact: true }).click();
+  const audio = page.locator('audio[hidden]');
+  await page.waitForFunction(() => document.querySelector('audio[hidden]')?.currentTime > .5);
+  const inicial = await audio.evaluate(elemento => {
+    window.audioOrbital = elemento;
+    return { fuente: elemento.currentSrc, tiempo: elemento.currentTime };
+  });
+  const confirmarReproductor = async () => {
+    const estado = await audio.evaluate(elemento => ({
+      mismo: elemento === window.audioOrbital, fuente: elemento.currentSrc, pausado: elemento.paused,
+    }));
+    assert.deepEqual(estado, { mismo: true, fuente: inicial.fuente, pausado: false });
+  };
+  await link('Entrar a la nave').click();
+  await page.getByRole('region', { name: 'Observatorio orbital' }).waitFor();
+  await confirmarReproductor();
+  await link('Entrar al salón de Silicon Baile').click();
+  await page.getByRole('button', { name: 'Estudio', exact: true }).click();
+  await page.getByRole('heading', { name: 'Estudio de grabación' }).waitFor();
+  await confirmarReproductor();
+  await link('Volver al observatorio').click();
+  await link('Volver a Orbital Radio').click();
+  await page.getByRole('heading', { name: 'Orbital Radio', exact: true }).waitFor();
+  await confirmarReproductor();
+  await page.waitForFunction(tiempo => window.audioOrbital.currentTime > tiempo, inicial.tiempo + .8);
+  assert.equal(await page.evaluate(() => window.solicitudesMic), 0);
+  if (process.env.SDD_CAPTURE_DIR) await page.screenshot({ path: join(process.env.SDD_CAPTURE_DIR, 'radio-regreso-con-audio.png') });
+});
+
 test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout: process.env.SDD_WORKER_LENTO ? 240000 : 90000 }, async t => {
   const fixture = await abrirFixture();
   t.after(fixture.close);
