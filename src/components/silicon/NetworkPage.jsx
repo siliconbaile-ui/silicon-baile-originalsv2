@@ -53,6 +53,6 @@ export default function NetworkPage({ section = 'Directorio', tab = 'Resumen', s
       {section === 'Mi Startup Passport' && <PersonalPassport />}
     </section>
     {mostrarPassport && <Passport company={selected} tab={tab} search={search} />}
-    {directorio && <ElevenLabsPlatforms />}
+    {directorio && ejemplosAbiertos && <ElevenLabsPlatforms />}
   </div>;
 }

@@ -11,7 +11,7 @@ import { ensayarPodcast } from '../scripts/podcast-ensayo.js';
 import { abrirFixture, aporteRetirableFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
 
 const worker = 'http://127.0.0.1:8796';
-test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout: 90000 }, async t => {
+test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout: process.env.SDD_WORKER_LENTO ? 240000 : 90000 }, async t => {
   const fixture = await abrirFixture();
   t.after(fixture.close);
   const headers = { 'Base44-App-Id': 'fixture-sdd-local', 'Base44-Service-Authorization': 'Bearer fixture-local', 'Base44-Api-Url': fixture.origin };
@@ -37,7 +37,9 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   const radioVacia = await fetch(worker + '/orbital-radio', { headers: { ...headers, 'X-Data-Env': 'dev' } });
   assert.equal(radioVacia.status, 200);
   const htmlRadioVacia = await radioVacia.text();
-  assert.match(htmlRadioVacia, /class="sb-orbital-listen sb-primary" disabled=""/);
+  assert.match(htmlRadioVacia, /class="sb-play" disabled=""/, 'Sin audio, el transporte no reproduce');
+  assert.match(htmlRadioVacia, /Ver parrilla/, 'Ofrecer programación en lugar de una reproducción imposible');
+  assert.doesNotMatch(htmlRadioVacia, /Escuchar originales|Escuchar señal/);
   assert.ok(!htmlRadioVacia.includes('orbital-originales-vista'), 'La portada no presenta un episodio inexistente');
   fixture.prepararCatalogoDev();
   const poblado = await leerBiblioteca('dev');
@@ -79,9 +81,12 @@ test('SDD · escucha, estación y Startup Connect en el Worker local', { timeout
   await page.goto(worker + '/?pais=Chile&sector=Mar&interes=pilotos');
   const fichas = page.getByRole('list', { name: 'Fichas aprobadas' }).getByRole('listitem');
   await page.getByText('14 fichas aprobadas', { exact: true }).waitFor();
-  assert.equal(await fichas.count(), 12);
+  assert.equal(await fichas.count(), 6);
   await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
-  await page.getByText('Página 2 de 2', { exact: true }).waitFor();
+  await page.getByText('2 / 3', { exact: true }).first().waitFor();
+  assert.equal(await fichas.count(), 6);
+  await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
+  await page.getByRole('navigation',{name:'Páginas del directorio'}).getByText('3 / 3', { exact: true }).waitFor();
   assert.equal(await fichas.count(), 2);
   await page.getByRole('searchbox', { name: 'Interés declarado' }).fill('inexistente');
   await page.getByText('Ninguna ficha aprobada coincide con los filtros.').waitFor();

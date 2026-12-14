@@ -1,4 +1,3 @@
-import { Radio } from 'lucide-react';
 import { useAudio } from '@/lib/audio-engine';
 import { REPRODUCTOR } from '@/lib/radio-constantes';
 
@@ -11,7 +10,7 @@ export default function ListenPanel({ senal, catalogo }) {
     ['A la carta', catalogo.length ? `${catalogo.length} ${catalogo.length === 1 ? 'original autorizado' : 'originales autorizados'}` : 'Sin archivos todavía', catalogo.length > 0],
     ['Tu reproductor', REPRODUCTOR[status], status === 'playing'],
   ];
-  return <section className="sb-surface sb-side-panel"><h2 className="sb-panel-heading"><Radio />Escuchar</h2>
-    <ul className="sb-health">{filas.map(([k, v, ok]) => <li key={k}><i className={`sb-dot ${ok ? '!bg-mint' : '!bg-muted-foreground'}`} aria-hidden="true" /><span>{k}</span><span>{v}</span></li>)}</ul>
+  return <section className="sb-resumen-audio">
+    {filas.map(([k, v, ok]) => <span key={k} data-ok={ok} title={k}>{v}</span>)}
   </section>;
 }

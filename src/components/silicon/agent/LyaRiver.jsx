@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import tripulacion from '../art/tripulacion.webp?no-inline';
 
 // Una esfera y dos corrientes de luz. No es una medición del micrófono.
 export default function LyaRiver() {
@@ -42,5 +43,6 @@ export default function LyaRiver() {
         <circle cx="350" cy="231" r="2.4" fill="#ffe6c5" />
       </g>
     </svg>
+    <span className="lya-retrato"><img src={tripulacion} alt="" width="1254" height="1254" decoding="async" onError={e=>{e.currentTarget.parentElement.hidden=true;}}/></span>
   </div>;
 }

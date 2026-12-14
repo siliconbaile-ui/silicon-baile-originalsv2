@@ -1,4 +1,3 @@
-import { AudioLines } from 'lucide-react';
 import ListenPanel from '@/components/silicon/radio/ListenPanel';
 import TrackQueue from '@/components/silicon/TrackQueue';
 
@@ -7,15 +6,12 @@ export default function RadioSidebar({ data, abrirOriginales }) {
     <ListenPanel senal={data.senal} catalogo={data.catalogo} />
     {data.catalogo.length > 0 && <section className="sb-orbital-library" aria-labelledby="orbital-originales-vista">
       <header>
-        <h2 id="orbital-originales-vista" className="sb-h3">Originales autorizados</h2>
+        <h2 id="orbital-originales-vista" className="sb-h3">En la colección</h2>
         {data.catalogo.length > 1 && <button type="button" className="sb-small-btn" onClick={abrirOriginales}>
           Ver todos
         </button>}
       </header>
       <TrackQueue catalogo={data.catalogo} limite={1} />
     </section>}
-    <a className="sb-orbital-voice" href="https://elevenlabs.io/startup-grants" target="_blank" rel="noreferrer">
-      <AudioLines aria-hidden="true" />Voz y música con ElevenLabs
-    </a>
   </aside>;
 }

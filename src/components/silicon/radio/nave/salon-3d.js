@@ -1,5 +1,6 @@
 import * as T from 'three';
 import tierra from './cabina.webp';
+import tripulacion from '../../art/tripulacion.webp?no-inline';
 import { crearPublico } from './figuracion';
 import { anfitrion } from './anfitriones';
 import { arquitectura } from './arquitectura';
@@ -359,7 +360,21 @@ export function montarSalon(canvas, opciones, perder) {
   caja(negro,0,.816,-1.35,3.15,.48,.08);
   rotulo(0,.811,-1.295,2.21,'DJ ASTROTURISTA','C O N S O L A    A / B');
   const comunicador=halo(centro,4.58,-4.37,1.46,.56,0x77deff,0);
-  // Las pantallas utilizan solo fotogramas locales elegidos por la persona.
+  // Los tres retratos comparten la misma descarga. SB001, si se abre, tiene prioridad.
+  // Una ilustración nunca indica quién habla. Eso se reserva a las luces de la mesa.
+  const figuras = [...anfitriones, dj];
+  const retratos = figuras.map((_,i)=>{
+    const m = objeto(cara,new T.MeshBasicMaterial({alphaTest:.32,side:T.DoubleSide}),
+      i===2?0:centro+(i?1:-1)*.876, i===2?1.29:4.85, i===2?-2.88:-5.43);
+    m.scale.set(i===2?1.27:1.61,i===2?2.54:2.06,1);
+    m.visible=false;
+    return m;
+  });
+  function elegirRetrato(i) {
+    const visible = !pantallas[i].visible;
+    retratos[i].visible = visible && !!retratos[i].material.map;
+    figuras[i].cuerpo.visible = visible && !retratos[i].visible;
+  }
   const pantallas = [[centro-.876,5.55,-6.2,1.685],[centro+.876,5.55,-6.2,1.685],[0,3.26,-3.76,3.86]]
     .map(([x,y,z,w])=>{
       const m=objeto(cara,new T.MeshBasicMaterial({transparent:true,alphaTest:.1}),x,y,z);
@@ -426,13 +441,16 @@ export function montarSalon(canvas, opciones, perder) {
     const niveles=[pulso.lya,pulso.alfi];
     comunicador.material.opacity=pulso.grupo*.94;
     posar(segundos);
-    dj.posar(segundos,0);
-    anfitriones.forEach((a,i)=>a.posar(segundos,niveles[i],detalle && i!==encuadre-1));
+    if (dj.cuerpo.visible) dj.posar(segundos,0);
+    anfitriones.forEach((a,i)=>{if(a.cuerpo.visible)a.posar(segundos,niveles[i],detalle && i!==encuadre-1);});
     salon.reflejar((lugar==='esclusa' || clave==='mando1') && ancho>=800 && alto>=430);
     const avance=quieto?1:1-Math.exp(-dt*4.6);
     punto.lerp(destino,avance);
     rumbo.lerp(objetivo,avance);
     camara.position.copy(punto);
+    for (const r of retratos) {
+      if(r.visible) r.rotation.y=Math.atan2(punto.x-r.position.x,punto.z-r.position.z);
+    }
     camara.position.x+=(detalle?.012:.04)*Math.sin(segundos*.43);
     foco.copy(rumbo);
     foco.x+=paneo*camara.position.distanceTo(rumbo);
@@ -463,6 +481,22 @@ export function montarSalon(canvas, opciones, perder) {
   document.addEventListener('visibilitychange',invalidar);
   canvas.addEventListener('webglcontextlost',perder);
   ajustar();
+  new T.TextureLoader().load(tripulacion, textura=>{
+    if(fuera){textura.dispose();return;}
+    textura.colorSpace=T.SRGBColorSpace;
+    textura.anisotropy=4;
+    retratos.forEach((m,i)=>{
+      const mapa=i===0?textura:textura.clone();
+      const alto=i===2?1:.64;
+      mapa.repeat.set(.5,alto);
+      mapa.offset.set(i===0?0:.5,1-alto);
+      m.material.map=mapa;
+      m.material.needsUpdate=true;
+      elegirRetrato(i);
+    });
+    canvas.dataset.tripulacion='b2bytes';
+    invalidar();
+  },undefined,()=>{if(!fuera)canvas.dataset.tripulacion='geometria';});
   return {
     invalidar,
     monitores(fotos,atlas=false) {
@@ -476,12 +510,11 @@ export function montarSalon(canvas, opciones, perder) {
         m.material.needsUpdate=true;
         m.visible=Boolean(m.material.map);
         if(i<2) {
-          anfitriones[i].cuerpo.visible=!m.visible;
           m.scale.set(atlas?1.6:1.685,atlas?1.6:1.685*9/16,1);
           m.position.y=atlas?5.118:5.72;
           m.position.z=atlas?-5.45:-6.2;
         }
-        if(i===2) dj.cuerpo.visible=!m.visible;
+        elegirRetrato(i);
       });
       invalidar();
     },

@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { LayoutGrid } from 'lucide-react';
 import { AudioLines, Rocket, Bot, Puzzle, Mic, Video, Radar, Monitor, Gem, Clapperboard, Share2, SlidersHorizontal, ShieldCheck, BookMarked } from 'lucide-react';
 import { useSilicon } from '@/lib/silicon-session';
 const entries = [
@@ -22,8 +24,10 @@ const radioSections = [
 ];
 const entryByName = new Map(entries.map(entry => [entry[0], entry]));
 
-export default function Navigation({ active, station = false }) {
+const frecuentes = ['Orbital Radio', 'Agent Connect', 'Podcast Factory', 'Startup Connect', 'The Club'];
+export default function Navigation({ active, completo = false }) {
   const { close, open } = useSilicon();
+  const [grupo, seleccionar] = useState(() => Math.max(0,radioSections.findIndex(([, names]) => names.includes(active))));
   function renderEntry([name, Icon, to, field, description]) {
     const cls = `sb-nav-item${name === active ? ' is-current' : ''}`;
     const children = <><Icon aria-hidden="true" /><span>{name}</span></>;
@@ -31,10 +35,18 @@ export default function Navigation({ active, station = false }) {
       : <button type="button" key={name} className={cls} onClick={() => open(field ? { kind: 'draft', title: name, field, description } : { kind: 'tracks', title: name, description: 'Originales autorizados de SiliconBaile. Selecciona uno para escucharlo en el reproductor.' })}>{children}</button>;
   }
 
+  const nombres = frecuentes.includes(active) ? frecuentes : [...frecuentes.slice(0,4), active];
   return <nav aria-label="Secciones de SiliconBaile" className="sb-nav">
-    {station ? radioSections.map(([label, names]) => <div className="sb-nav-section" key={label} role="group" aria-label={label}>
-      <p className="sb-nav-caption" aria-hidden="true">{label}</p>
-      {names.map(name => renderEntry(entryByName.get(name)))}
-    </div>) : entries.map(renderEntry)}
+    {completo ? <>
+      <div className="sb-familias" role="group" aria-label="Tipo de actividad">
+        {radioSections.map(([label],i)=><button key={label} aria-pressed={grupo===i} onClick={()=>seleccionar(i)}>{label}</button>)}
+      </div>
+      <div className="sb-familia-lista">{radioSections[grupo][1].map(name=>renderEntry(entryByName.get(name)))}</div>
+    </> : <>
+      {nombres.map(name => renderEntry(entryByName.get(name)))}
+      <button type="button" className="sb-nav-item sb-todas" onClick={()=>open({kind:'menu',title:'Secciones',description:'Elige una actividad para continuar.'})}>
+        <LayoutGrid aria-hidden="true" /><span>Más secciones</span>
+      </button>
+    </>}
   </nav>;
 }

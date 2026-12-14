@@ -26,11 +26,12 @@ export function useAppInfo() {
 
 // A whole page holding one MFA card. MfaFlow and MfaManage are card content, so a page that
 // shows them returns <MfaScreen> in place of its own layout instead of nesting them in its card.
+import Vistas from '@/components/silicon/Vistas';
 export function MfaScreen({ children }) {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4 py-8">
-      <div className="w-full max-w-md bg-card rounded-2xl shadow-sm border border-border p-8">{children}</div>
-    </div>
+    <Vistas className="sb-auth-viewport bg-background px-4">
+      <div className="my-auto mx-auto shrink-0 w-full max-w-md bg-card rounded-2xl shadow-sm border border-border p-5">{children}</div>
+    </Vistas>
   );
 }
 

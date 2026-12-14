@@ -1,0 +1,14 @@
+# Radio y nave · revisión del 14 de diciembre de 2026
+
+Base de revisión 450313a en Base44, equivalente a c93f852 local. Rama codex/sdd-salon-panoramico. Mantener /orbital-radio, las entradas por fragmento, el regreso con borrador de B2Bytes y los permisos de la versión anterior. Sin cambios en producción.
+
+| Historia | Contrato y aceptación | Casos negativos |
+|---|---|---|
+| RAD-01/02 · Primer minuto | Escuchar o entrar a la nave desde la portada en escritorio y móvil. Mostrar la fuente y el título de la escucha. El botón principal y el transporte usan el mismo reproductor. Acceso directo al salón y regreso a Radio. | Sin emisión ni catálogo, explicar el estado y permitir revisar la programación y visitar la nave. Sin reproducción automática ni micrófono. No confundir parrilla y directo. |
+| NAV-05 · Ventana única | Cinco destinos habituales y el resto agrupado por tarea. En todas las rutas de la aplicación, también acceso y registro, mantener el documento dentro de la ventana. Dividir el contenido extenso en vistas anterior y siguiente al cambiar el tamaño, manteniendo estado, teclado y foco. | Sin perder acciones al reducir altura, navegar o abrir un formulario. Conservar las áreas de edición, historial y diálogos cuando requieran lectura interna, sin bloquear ampliación. |
+| SB-S5-01 · Tripulación | Usar el original de B2Bytes de 1254 × 1254 en la portada, el estudio y la consola. La capa de retratos se lee del mismo origen sin adjuntar archivos. Revisar planos generales e individuales, encuadres verticales, pausa, mapa y recuperación al retirar SB001. | Sin atribuir vídeo ni voz en vivo a una ilustración. Al fallar la imagen, conservar la escena y los controles. No incluir vídeo, voces, información de clientes ni nuevas credenciales. |
+| SB-S5-02 · Simplificar | Conservar el acceso a los modos de radio, inventario completo de destinos, control de audio, guía, toma local, diálogo de voz y verificación BRIE. | No abrir herramientas de producción o conceder derechos por navegar. No duplicar la sesión. |
+
+El titular autorizó expresamente usar el archivo de la recepción de B2Bytes en esta rama de repositorio público. Origen de la imagen en B2Bytes, src/components/command-canvas/room/portraits/tripulacion.webp, SHA-256 dc083b35160f19863c2ca40491c1598ba542ee2aac4d6b0b3d7f06b0b44aafe2. Se conserva sin editar. Es una ilustración de los agentes.
+
+Verificar con pruebas de escucha, puerta, observatorio, salón, dúo y una matriz de navegación en navegador. Contrastar el árbol de la rama y las pruebas disponibles en Base44. Registrar por separado resultados de simulación, sandbox y proveedor.

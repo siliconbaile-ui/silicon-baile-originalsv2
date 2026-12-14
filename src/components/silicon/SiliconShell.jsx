@@ -8,6 +8,7 @@ import Navigation from '@/components/silicon/Navigation';
 import PlayerBar from '@/components/silicon/PlayerBar';
 import PrototypeDialog from '@/components/silicon/PrototypeDialog';
 import StackFooter from '@/components/silicon/StackFooter';
+import Vistas from './Vistas';
 
 export default function SiliconShell({ children }) {
   const path = useRouterState({ select: state => state.location.pathname });
@@ -17,11 +18,11 @@ export default function SiliconShell({ children }) {
   const active = path.startsWith('/control') ? 'Control interno' : path === '/podcast-factory' ? 'Podcast Factory' : path === '/meeting-studio' ? 'Meeting Studio' : path === '/continuidad' ? 'Continuidad' : path.startsWith('/radio-ops') ? 'Radio Ops'
     : room ? (path === '/the-club' ? 'The Club' : 'Agent Connect') : radio ? 'Orbital Radio' : 'Startup Connect';
   return <SiliconSession><AudioEngine><AgentCallProvider><div className={`sb-shell ${room ? 'sb-room-mode' : station ? 'sb-radio-mode' : ''}`}>
-    <a href="#contenido" className="sb-skip">Ir al contenido</a><Header mode={room ? 'room' : radio ? 'radio' : 'network'} roomName={room ? active : undefined} station={station} />
+    <a href="#contenido" className="sb-skip">Ir al contenido</a><Header mode={room ? 'room' : radio ? 'radio' : 'network'} roomName={room || !radio ? active : undefined} station={station} />
     <div className="sb-body">
-      <aside className="sb-sidebar"><Navigation active={active} station={station} /></aside>
+      <aside className="sb-sidebar"><Navigation active={active} /></aside>
       {station ? <main id="contenido" tabIndex={-1} className="sb-main">{children}</main> : <div className="sb-workspace">
-        <main id="contenido" tabIndex={-1} className="sb-main sb-content-pane" data-scroll-restoration-id="contenido-app">{children}</main>
+        <Vistas as="main" id="contenido" tabIndex={-1} className="sb-main sb-content-pane" ruta={path}>{children}</Vistas>
         <StackFooter />
       </div>}
     </div>

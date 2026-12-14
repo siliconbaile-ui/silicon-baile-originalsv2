@@ -1,9 +1,8 @@
-const porPagina = 12;
 const normalizar = texto => String(texto ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 const campos = ['pais', 'sector', 'etapa'];
 const orden = new Intl.Collator('es', { sensitivity: 'base' });
 
-export function vistaDirectorio(fichas, filtros = {}) {
+export function vistaDirectorio(fichas, filtros = {}, porPagina = 12) {
   const opciones = Object.fromEntries(campos.map(campo => [
     campo, [...new Set(fichas.map(f => f[campo]).filter(Boolean))].sort(orden.compare),
   ]));

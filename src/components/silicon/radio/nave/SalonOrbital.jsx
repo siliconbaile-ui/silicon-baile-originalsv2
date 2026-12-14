@@ -8,6 +8,7 @@ import { useAudio } from '@/lib/audio-engine';
 import TomaLocal from './TomaLocal';
 import Voces from './Voces';
 import './salon.css';
+import tripulacion from '../../art/tripulacion.webp?no-inline';
 
 const zonas = [
   { id:'esclusa', nombre:'Pista', piso:'01', area:'02 · Silicon Baile', icono:Orbit, titulo:'Salón orbital',
@@ -91,7 +92,7 @@ function Referencia({ visible, ocupado, mostrarFotos, cargado, disponible }) {
   return <div hidden={!visible} className="sbo-video">
     {disponible && <label>Retratos de Lya y Alfi · archivo local de B2Bytes
       <input type="file" disabled={preparando || ocupado} accept="image/webp,image/png" onChange={retratos}/></label>}
-    {cargado && <button onClick={()=>mostrarFotos(null)}>Volver a personajes 3D</button>}
+    {cargado && <button onClick={()=>mostrarFotos(null)}>Restaurar tripulación</button>}
     <p>Corte de revisión de cinco minutos. Elige tu MP4 de SB001 para verlo aquí. Solo se abre en este dispositivo.</p>
     <input type="file" accept="video/mp4" disabled={preparando} aria-label="Abrir corte local de SB001" onChange={e=>{
       const f=e.target.files?.[0];
@@ -313,7 +314,7 @@ export default function SalonOrbital() {
         <button onClick={()=>abrir('')} aria-label="Cerrar"><X/></button></div>
       {panel==='guia' && <div>
         {!llamada.activa && !dialogoVoz && <>
-          <p>Guía escrita local · Solo en esta pestaña</p>
+          <div className="sbo-dupla"><img src={tripulacion} width="1254" height="1254" alt="Lya y Alfi"/><p>Guía escrita local · Solo en esta pestaña</p></div>
           <label><strong>Lya</strong> · ¿Qué quieres que se lleve quien te escuche?
             <input maxLength={320} value={idea} placeholder="Tu idea para el episodio" onChange={e=>{proponer(e.target.value);preguntar(false);}}/></label>
           {!confirmar?<button disabled={!idea.trim()} onClick={()=>preguntar(true)}>Revisar con Alfi</button>
