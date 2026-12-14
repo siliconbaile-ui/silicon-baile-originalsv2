@@ -111,6 +111,35 @@ test('SB-S3-04 · separar una configuración incompleta de una comprobación con
   assert.equal(configuracionDuo(base), null);
 });
 
+test('SB-S4-05 · BRIE del borrador solo verifica la versión vigente y no copia contenido', async () => {
+  const { e, capitulos, passport } = fabrica();
+  const enviar = datos => borradorSalon({ e, usuario }, datos);
+  const previa = await enviar({ accion:'consultar' });
+  const nota = 'Contenido que debe quedar fuera de la descarga';
+  const escrito = await enviar({ accion:'guardar', aceptado:true, revision:previa.revision, texto:nota });
+  const solicitud = { accion:'evidencia', revision:escrito.revision };
+  const r = await enviar(solicitud);
+  assert.equal(r.estado, 'verificado');
+  assert.deepEqual(r, await enviar(solicitud));
+  assert.equal(r.informe.status,'awaiting_approval');
+  assert.match(r.informe.evidencia,/^[a-f0-9]{64}$/);
+  for(const campo of ['publicar','consolidar','aprendizaje']) assert.equal(r.informe[campo],false);
+  for(const texto of [nota, usuario, passport.id, capitulos[0].titulo]) assert.ok(!JSON.stringify(r).includes(texto));
+  await assert.rejects(enviar({ ...solicitud, texto:nota }));
+  capitulos[0].guion += ' Otra línea';
+  assert.equal((await enviar(solicitud)).estado,'cambio');
+  const vigente = (await enviar({accion:'consultar'})).revision;
+  const leer = e.CapituloPodcast.filter;
+  let lecturas=0;
+  e.CapituloPodcast.filter = async (...args)=>{
+    if(++lecturas===2) capitulos[0].notas_produccion = 'Cambio en paralelo';
+    return leer(...args);
+  };
+  assert.equal((await enviar({ ...solicitud, revision:vigente })).estado,'cambio');
+  passport.created_by_id='otro';
+  await assert.rejects(enviar(solicitud),/Passport/);
+});
+
 test('Bitácora · solo administración en la rama de prueba, con consentimiento y Passport de B2Bytes', async () => {
   let accesos = 0;
   const context = { user: { id: usuario, role: 'admin' }, getBase44: () => { accesos++; } };

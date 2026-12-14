@@ -201,9 +201,35 @@ async function destinoPiloto(e, usuario) {
 
 export const solicitudSalon = z.discriminatedUnion('accion', [
   z.strictObject({ accion: z.literal('consultar') }),
+  z.strictObject({ accion: z.literal('evidencia'), revision: z.string().regex(/^[a-f0-9]{64}$/) }),
   z.strictObject({ accion: z.literal('guardar'), aceptado: z.literal(true),
     revision: z.string().regex(/^[a-f0-9]{64}$/), texto: z.string().trim().min(1).max(320) }),
 ]);
+
+// La versión cubre también la plantilla editorial y la empresa. Jamás se acepta
+// el guion del navegador como prueba de lo que efectivamente reside en Base44.
+const versionSalon = (usuario, destino, c) => huellaPodcast([
+  'salon:dev:v2', usuario, destino.acceso.passport.id, c?.id, c?.updated_date,
+  c?.titulo ?? fichaPiloto.titulo, c?.guion ?? fichaPiloto.guion,
+  c?.fuentes ?? fichaPiloto.fuentes, c?.notas_produccion ?? '',
+]);
+
+async function comprobarBorrador(e, usuario, c, revision) {
+  if (!c || !c.guion?.trim() || !c.fuentes?.trim() || !c.notas_produccion?.trim()
+    || !Number.isFinite(Date.parse(c.updated_date))) return { estado: 'incompleto' };
+  const actual = await destinoPiloto(e, usuario);
+  const copia = await actual.unico();
+  if (!copia || revision !== await versionSalon(usuario, actual, copia)) return { estado: 'cambio' };
+  const evidencia = await huellaPodcast(['brie:base44:borrador:1', revision, c.updated_date]);
+  return { estado: 'verificado', informe: {
+    tipo: 'BRIE · Integridad del borrador de prueba',
+    revision: c.updated_date, input_version: revision, evidencia,
+    status: 'awaiting_approval', coste_externo: 0,
+    comprobaciones: ['titular', 'empresa', 'version', 'guion_presente', 'referencias_presentes', 'notas_presentes'],
+    pendientes: ['revisor_independiente', 'contenido', 'derechos', 'audio'],
+    publicar: false, consolidar: false, aprendizaje: false,
+  } };
+}
 
 export async function borradorSalon({ e, usuario }, entrada) {
   const datos = solicitudSalon.parse(entrada);
@@ -211,25 +237,30 @@ export async function borradorSalon({ e, usuario }, entrada) {
     const destino = await destinoPiloto(e, usuario);
     const c = await destino.unico();
     const notas = c?.notas_produccion || '';
-    const revision = await huellaPodcast([usuario, destino.acceso.passport.id, c?.id, c?.updated_date, notas]);
+    const revision = await versionSalon(usuario, destino, c);
+    if (datos.accion === 'evidencia') {
+      if (revision !== datos.revision) return { estado: 'cambio' };
+      return comprobarBorrador(e, usuario, c, revision);
+    }
     if (datos.accion === 'consultar') {
       if (!c && !destino.acceso.disponibles) return { estado: 'limite' };
       return { estado: c ? 'existente' : 'nuevo', titulo: c?.titulo || fichaPiloto.titulo, notas, revision };
     }
     const linea = datos.texto.replace(/\s+/gu, ' ');
-    if (notas.split(/\r?\n/).includes(linea)) return { estado: 'incluida' };
+    if (notas.split(/\r?\n/).includes(linea)) return { estado: 'incluida', revision };
     if (datos.revision !== revision) return { estado: 'cambio' };
     const siguientes = notas + (notas && !notas.endsWith('\n') ? '\n' : '') + linea;
     if (siguientes.length > 1200) return { estado: 'lleno' };
+    let resultado;
     if (!c) {
-      await destino.crear(siguientes);
+      resultado = await destino.crear(siguientes);
     } else {
       const escrito = await aplicarRevisionPodcast(e.CapituloPodcast, c, { notas_produccion: siguientes });
       if (!escrito) return { estado: 'cambio' };
-      const final = await destino.unico();
-      if (final?.id !== c.id || final.notas_produccion !== siguientes) return { estado: 'cambio' };
+      resultado = await destino.unico();
+      if (resultado?.id !== c.id || resultado.notas_produccion !== siguientes) return { estado: 'cambio' };
     }
-    return { estado: 'guardado' };
+    return { estado: 'guardado', revision: await versionSalon(usuario, destino, resultado) };
   });
 }
 

@@ -77,9 +77,16 @@ export function useElevenAgent() {
           setEstado('en_llamada');
         }
         else if (m.type === 'audio') reproducirVoz(s, m.audio_event.audio_base_64);
-        else if (m.type === 'interruption') s.altavoz.callar();
+        else if (m.type === 'interruption') { s.altavoz.callar(); setHablando(false); }
         else if (m.type === 'ping') s.ws.send(JSON.stringify({ type: 'pong', event_id: m.ping_event.event_id }));
-        else if (m.type === 'agent_response') setMensajes(v => [...v, { quien: 'agente', texto: m.agent_response_event.agent_response, evento: m.agent_response_event.event_id }]);
+        else if (m.type === 'agent_response') {
+          const respuesta = m.agent_response_event;
+          if (typeof respuesta?.agent_response !== 'string') return;
+          setMensajes(v => {
+            if (respuesta.event_id != null && v.some(x=>x.quien==='agente' && x.evento===respuesta.event_id)) return v;
+            return [...v, { quien:'agente', texto:respuesta.agent_response, evento:respuesta.event_id }];
+          });
+        }
         else if (m.type === 'user_transcript') {
           const texto = m.user_transcription_event.user_transcript;
           if (s.pendienteEco?.texto === texto && Date.now() - s.pendienteEco.cuando < 5000) { s.pendienteEco = null; return; }

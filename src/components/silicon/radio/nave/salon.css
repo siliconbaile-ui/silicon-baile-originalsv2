@@ -62,6 +62,8 @@
 }
 .sbo-relato svg { position:absolute; right:15px; color:var(--cobre); }
 .sbo-call { padding-left:18px; gap:8px; font-size:13px; }
+/* Solo se retira el flotante al estar montados los controles de la sala. */
+.sb-shell:has(.sbo .sbo-call) > .sb-call-dock { display:none; }
 .sbo-load { margin:auto; }
 .sbo-mapa {
   position:absolute; inset:0; display:grid; align-content:center; justify-items:center; align-items:center;

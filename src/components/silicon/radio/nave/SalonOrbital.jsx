@@ -160,6 +160,17 @@ export default function SalonOrbital() {
   const llamada=useAgentCall();
   const actual=useRef(llamada);
   actual.current=llamada;
+  const sesionVista=useRef(null);
+  useEffect(()=>{
+    // Mostrar la mesa al conectar. Reabrir los subtítulos después no cambia de plano.
+    if(llamada.estado!=='en_llamada' || llamada.voz!=='duo' || sesionVista.current===llamada.inicio)return;
+    sesionVista.current=llamada.inicio;
+    situar('puente');
+    encuadrar(0);
+    verMapa(false);
+    abrir('');
+    mostrarVoz(false);
+  },[llamada.estado,llamada.inicio,llamada.voz]);
   useEffect(()=>{
     const fin=()=>{if(actual.current.voz==='duo' && actual.current.activa)actual.current.colgar();};
     const visibilidad=()=>{if(document.hidden)fin();};
@@ -279,9 +290,13 @@ export default function SalonOrbital() {
       </p>}
       {llamada.activa && <div className="sbo-row sbo-call">
         <span role="status">{llamada.voz==='alfi'?'Alfi':llamada.voz==='duo'?'Lya y Alfi':'Lya'} · {llamada.estado!=='en_llamada'?'Conectando…':llamada.escuchaPrivada?'Escucha privada':habla?'Hablando':llamada.muted?'Micrófono silenciado':'En llamada'}</span>
-        {llamada.estado==='en_llamada' && !llamada.escuchaPrivada && <button onClick={llamada.alternarMicro}>{llamada.muted?'Activar micrófono':'Silenciar'}</button>}
+        {llamada.estado==='en_llamada' && (llamada.escuchaPrivada
+          ? <button onClick={llamada.volverAVoz}>Volver a conversar</button>
+          : <button onClick={llamada.alternarMicro}>{llamada.muted?'Activar micrófono':'Silenciar'}</button>)}
         <button onClick={llamada.colgar}><PhoneOff/>Colgar</button>
       </div>}
+      {!llamada.activa && !panel && llamada.voz==='duo' && llamada.error &&
+        <p role="alert" className="sbo-caption">{llamada.error}</p>}
       <div className="sbo-destinos">
         <nav aria-label="Recorrer el salón">{zonas.map(({id,nombre,icono:Icon})=>
           <button key={id} aria-current={lugar===id?'step':undefined} onClick={()=>ir(id)}><Icon/>{nombre}</button>)}</nav>

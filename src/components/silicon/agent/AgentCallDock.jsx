@@ -8,7 +8,7 @@ export default function AgentCallDock() {
   const path = useRouterState({ select: s => s.location.pathname });
   if (!call.activa || path === '/agent-connect') return null;
   const ultimo = call.mensajes[call.mensajes.length - 1];
-  return <aside className="sb-surface fixed bottom-24 right-4 z-40 grid w-80 max-w-[calc(100vw-2rem)] gap-2 p-3 shadow-lg" aria-label="Llamada con Lya en curso">
+  return <aside className="sb-call-dock sb-surface fixed bottom-24 right-4 z-40 grid w-80 max-w-[calc(100vw-2rem)] gap-2 p-3 shadow-lg" aria-label="Llamada con Lya en curso">
     <div className="flex items-center justify-between gap-2">
       <span className="sb-chip" role="status"><i className={`sb-led ${call.estado === 'en_llamada' ? 'is-on' : ''}`} aria-hidden="true" />{call.estado === 'conectando' ? 'Conectando…' : call.hablando ? 'Lya está hablando' : 'En llamada con Lya'}</span>
       <Link to="/agent-connect" className="text-xs underline">Volver a la sala</Link>
