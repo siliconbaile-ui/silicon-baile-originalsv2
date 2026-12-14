@@ -2,14 +2,10 @@ import * as T from 'three';
 import tierra from './cabina.webp';
 import { crearPublico } from './figuracion';
 import { anfitrion } from './anfitriones';
+import { arquitectura } from './arquitectura';
+import { planos, actividadVocal } from './planos';
 
 // Metros. La esclusa mira hacia -Z. El puente lateral queda a 3,6 m del salón.
-const paradas = {
-  esclusa: [[0, 3.05, 13.4], [0, 2.35, -3.5]],
-  mesa: [[.82, 2.46, 2.62], [0, 2.03, -2.4]],
-  puente: [[-6.64, 5.32, -1.51], [-6.68, 5.12, -4.9]],
-  mando: [[0, 5.65, .45], [0, 5.48, -8.15]],
-};
 const pi = Math.PI;
 
 function dibujo(w, h, pintar) {
@@ -24,7 +20,7 @@ function dibujo(w, h, pintar) {
 }
 
 function veta(ctx, w, h) {
-  ctx.fillStyle = '#743820';
+  ctx.fillStyle = '#5e311f';
   ctx.fillRect(0, 0, w, h);
   for (let j = -30; j < h + 30; j++) {
     ctx.strokeStyle = j % 4 ? '#340b0455' : '#fdc07845';
@@ -149,7 +145,11 @@ export function montarSalon(canvas, opciones, perder) {
   const cielo = new T.TextureLoader().load(tierra, () => { if (!fuera) invalidar(); });
   cielo.colorSpace = T.SRGBColorSpace;
   const vista = objeto(cara, new T.MeshBasicMaterial({ map:cielo }),-9.38,6.9,-13);
-  vista.scale.set(36,17.3,1);
+  vista.scale.set(40,19.3,1);
+  const popa=objeto(cara,vista.material,0,7.9,17.46);
+  popa.rotation.y=pi;
+  popa.scale.set(32,16,1);
+  const salon=arquitectura({mundo,render,objeto,dibujo,caja,halo,cilindro,cobre,ambar,negro,azul,nogal,cristal,blanco});
   caja(mate(0xffffff,.18,.4,dibujo(1024,1024,suelo)),0,-.12,3,19,.24,28);
   caja(negro,0,10.64,3,19,.2,28);
   lampara(0,5,6,0xffb26c,32,10);
@@ -174,9 +174,6 @@ export function montarSalon(canvas, opciones, perder) {
     }
     cilindro(nogal,lado*6.76,.591,7.05,.42,.074,.42);
     cilindro(cobre,lado*6.76,.29,7.05,.097,.58,.097);
-    caja(cobre,lado*6.86,3.54,6.84,4.14,.19,3.52);
-    caja(cristal,lado*5,4.09,6.84,.03,1,3.42);
-    caja(ambar,lado*5,4.58,6.84,.04,.035,3.42);
     for(let j=0;j<11;j++) {
       const z=-6+j*1.91;
       caja(ambar,lado*8.6,9.2,z,.024,1.9,.12);
@@ -262,9 +259,9 @@ export function montarSalon(canvas, opciones, perder) {
     curva(cobre,y,.15,4.54);
     curva(y===4.86?azul:ambar,y-.074,.031,4.57);
   }
-  for(let i=-14;i<=14;i++){
-    const a=i*.096;
-    caja(i%4?cobre:ambar,Math.sin(a)*4.5,5.52,Math.cos(a)*2.52-9.45,.027,3.57,.045);
+  for(let i=-6;i<=6;i++){
+    const a=i*.224;
+    caja(i%3?cobre:ambar,Math.sin(a)*4.55,5.52,Math.cos(a)*2.558-9.45,.022,3.57,.045);
   }
   cilindro(negro,0,3.61,-9.4,4.93,.25,2.87);
   cilindro(cobre,0,3.5,-9.4,4.91,.065,2.85);
@@ -298,6 +295,7 @@ export function montarSalon(canvas, opciones, perder) {
   // Estudio de la segunda planta.
   const centro=-6.69;
   const anfitriones=[anfitrion(mundo,centro-.876,true),anfitrion(mundo,centro+.876,false)];
+  const dj=anfitrion(mundo,0,false,true);
   caja(negro,centro,3.91,-9.1,4.06,.63,.26);
   caja(ambar,centro,4.23,-9.09,4.12,.026,.31);
   for(const r of [1.2,1.42,1.52]){
@@ -313,9 +311,13 @@ export function montarSalon(canvas, opciones, perder) {
     for(let j=0;j<13;j++) caja(nogal,x,5.66,-7.95+j*.126,.093,4.12,.038);
     halo(x,6.3,-7.86,1.75,4,0xffb86c,.42);
   }
-  caja(nogal,centro,4.42,-4.64,3.39,.17,1.23);
-  caja(cobre,centro,4.48,-4.012,3.39,.022,.032);
-  caja(ambar,centro,4.404,-4.015,3.39,.022,.024);
+  cilindro(nogal,centro,4.42,-4.64,1.85,.17,.837);
+  cilindro(cobre,centro,4.48,-4.64,1.858,.022,.843);
+  cilindro(ambar,centro,4.394,-4.64,1.852,.019,.842);
+  cilindro(negro,centro,4.326,-4.64,1.77,.05,.781);
+  for(const x of [centro-.89,centro+.89]){
+    halo(x,4.509,-4.51,1.33,.85,0xffbd78,.23,true);
+  }
   for(const s of [-1,1]) {
     const x=centro+s*.876;
     caja(pared,x,4,-4.64,.17,.9,.8);
@@ -330,8 +332,8 @@ export function montarSalon(canvas, opciones, perder) {
     cilindro(cobre,mx,5.13,-4.59,.028,.026,.028,pi/2);
     caja(negro,mx-s*.26,5.08,-4.64,.57,.018,.028,0,0,s*.23);
     for(let j=0;j<7;j++) cilindro(j===6?cobre:pared,mx-s*(.47+j*.007),5.071-j*.015,-4.64,.073,.006,.073,0,0,-s*.45);
-    caja(negro,x,4.386,-3.976,.834,.162,.02);
-    rotulo(x,4.383,-3.96,.682,s<0?'LYA':'ALFI',s<0?'A N F I T R I O N A':'T E C N O L O G Í A');
+    caja(negro,x,4.39,-3.801,.834,.17,.022);
+    rotulo(x,4.394,-3.784,.684,s<0?'LYA':'ALFI',s<0?'A N F I T R I O N A':'T E C N O L O G Í A');
     // Teclas y potenciómetros físicos en cada puesto.
     caja(negro,x,4.53,-4.48,.72,.05,.42);
     for(let i=0;i<5;i++) {
@@ -354,9 +356,9 @@ export function montarSalon(canvas, opciones, perder) {
   }
   senal(centro-.876,4.61,-4.42,.042,0xff9255);
   senal(centro+.876,4.61,-4.42,.042,0x55aaff);
-  senal(0,2.89,-3.23,.61,0x639cff);
-  caja(negro,0,1.86,-3,3.26,.58,.08);
-  rotulo(0,1.84,-2.95,2.82,'DJ ASTROTURISTA','C O N S O L A    A / B');
+  caja(negro,0,.816,-1.35,3.15,.48,.08);
+  rotulo(0,.811,-1.295,2.21,'DJ ASTROTURISTA','C O N S O L A    A / B');
+  const comunicador=halo(centro,4.58,-4.37,1.46,.56,0x77deff,0);
   // Las pantallas utilizan solo fotogramas locales elegidos por la persona.
   const pantallas = [[centro-.876,5.55,-6.2,1.685],[centro+.876,5.55,-6.2,1.685],[0,3.26,-3.76,3.86]]
     .map(([x,y,z,w])=>{
@@ -401,42 +403,51 @@ export function montarSalon(canvas, opciones, perder) {
   function pintar(ahora) {
     fotograma=null;
     if (fuera || document.hidden) return;
-    const { lugar, quieto, habla, nivel, voz }=opciones.current;
+    const { lugar, encuadre=0, quieto }=opciones.current;
     if (!quieto && ahora-ultimo<32) { invalidar(); return; }
     const dt=Math.min(.067,(ahora-ultimo)/1000);
     ultimo=ahora;
     if (!quieto) segundos+=dt;
-    posar(segundos);
-    const indice=voz==='alfi'?1:voz==='duo'?-1:0;
-    const energia=!quieto && habla?Math.min(1,(nivel?.()||0)*5):0;
-    anfitriones.forEach((a,i)=>a.posar(segundos,indice===i?energia:0));
-    if (estacion!==lugar) {
-      const [pos,fijar]=paradas[lugar];
+    const clave=lugar+encuadre;
+    const cambio=estacion!==clave;
+    if (cambio) {
+      const [,pos,fijar]=planos[lugar][encuadre];
       destino.fromArray(pos);
       objetivo.fromArray(fijar);
-      if(!estacion) { punto.copy(destino); rumbo.copy(objetivo); }
+      // Cortar al contraplano. Una interpolación de 180° atravesaría el escenario.
+      if(!estacion || estacion==='mando1' || clave==='mando1' || (estacion.startsWith('puente') !== (lugar==='puente'))) {
+        punto.copy(destino); rumbo.copy(objetivo);
+      }
       paneo=altura=0;
-      estacion=lugar;
+      estacion=clave;
     }
+    const detalle=lugar==='puente' && encuadre!==0;
+    const pulso=actividadVocal(opciones.current);
+    const niveles=[pulso.lya,pulso.alfi];
+    comunicador.material.opacity=pulso.grupo*.94;
+    posar(segundos);
+    dj.posar(segundos,0);
+    anfitriones.forEach((a,i)=>a.posar(segundos,niveles[i],detalle && i!==encuadre-1));
+    salon.reflejar((lugar==='esclusa' || clave==='mando1') && ancho>=800 && alto>=430);
     const avance=quieto?1:1-Math.exp(-dt*4.6);
     punto.lerp(destino,avance);
     rumbo.lerp(objetivo,avance);
     camara.position.copy(punto);
-    camara.position.x+=.048*Math.sin(segundos*.43);
+    camara.position.x+=(detalle?.012:.04)*Math.sin(segundos*.43);
     foco.copy(rumbo);
     foco.x+=paneo*camara.position.distanceTo(rumbo);
     foco.y+=altura*camara.position.distanceTo(rumbo);
     camara.lookAt(foco);
     matriz.rotation.set(0,0,0);
     for(let i=0;i<55;i++){
-      matriz.position.set((i-27)*.062,1.09,-1.48);
+      matriz.position.set((i-27)*.062,1.147,-1.24);
       matriz.scale.set(.026,.035+Math.abs(Math.cos(i*.43+segundos*1.8)*Math.sin(i*.103+segundos*.6))*.212,.026);
       matriz.updateMatrix();
       barras.setMatrixAt(i,matriz.matrix);
     }
     barras.instanceMatrix.needsUpdate=true;
     senales.forEach(({aura,lineas,esfera},i)=>{
-      const pulso=i===indice ? energia*.32 : 0;
+      const pulso=niveles[i]*.32;
       esfera.scale.setScalar(1+pulso);
       aura.material.opacity=.71+pulso;
       lineas.forEach((m,j)=>{
@@ -470,8 +481,7 @@ export function montarSalon(canvas, opciones, perder) {
           m.position.y=atlas?5.118:5.72;
           m.position.z=atlas?-5.45:-6.2;
         }
-        const {esfera,aura,lineas}=senales[i];
-        for (const n of [esfera,aura,...lineas]) n.visible=i<2 || !m.visible;
+        if(i===2) dj.cuerpo.visible=!m.visible;
       });
       invalidar();
     },
@@ -483,6 +493,7 @@ export function montarSalon(canvas, opciones, perder) {
       canvas.removeEventListener('webglcontextlost',perder);
       canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null;
       cancelAnimationFrame(fotograma);
+      salon.liberar();
       mundo.traverse(m=>{
         if (m.isInstancedMesh) vistos.add(m);
         if (m.geometry) vistos.add(m.geometry);

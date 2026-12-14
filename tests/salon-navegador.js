@@ -37,6 +37,16 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
   assert.ok(!net.some(n=>n.includes('salon-3d')));
   await link('Entrar al salón de Silicon Baile').click();
   await p.locator('.sbo[data-vista="3d"]').waitFor();
+  for(const [zona,planos] of [['Pista',['Balcón','Pista central']],['Mando',['Vista al club','Mirador']],
+    ['Consola',['Mezclador','Escenario']],['Estudio',['Lya','Alfi','Mesa']]]) {
+    await btn(zona).click();
+    for(const nombre of planos) {
+      await btn('Cambiar plano a '+nombre).click();
+      await foto(p,'plano-'+nombre);
+    }
+    assert.equal(await p.locator('.sbo').getAttribute('data-plano'),'0');
+  }
+  assert.equal(await p.evaluate(()=>window.tomas.length),0);
   await btn('Mapa 2D').click();
   await p.locator('.sbo-mapa').getByText(/01 · Mando privado/).click();
   await p.locator('.sbo[data-lugar=mando]').waitFor();
@@ -50,6 +60,8 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
     await p.getByLabel('Abrir corte local de SB001').setInputFiles(process.env.SB001_LOCAL);
     await btn('Mostrar fotogramas en el salón').click();
     await p.getByText('SB001 · Fotogramas locales').waitFor();
+    await btn('Estudio').click();
+    assert.equal(await p.getByRole('button',{name:/Cambiar plano/}).count(),0);
     assert.ok(await p.locator('video').evaluate(el=>el.paused));
   }
   for (const [nombre,w,h] of [['Pista',1440,900],['Consola',1280,800],['Estudio',1366,768],['Estudio',390,844],['Pista',360,640],['Estudio',320,568],['Mando',390,844],['Mando',1280,800],['Consola',844,390]]) {

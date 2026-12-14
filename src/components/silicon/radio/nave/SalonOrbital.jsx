@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useBlocker } from '@tanstack/react-router';
-import { LockKeyhole } from 'lucide-react';
+import { Aperture, LockKeyhole } from 'lucide-react';
+import { planos } from './planos';
 import { ArrowLeft, AudioLines, ChevronRight, Crosshair, Disc3, Film, Headphones, Map, Mic, Orbit, Pause, PhoneOff, Play, X } from 'lucide-react';
 import { useAgentCall } from '@/lib/agent-call';
 import { useAudio } from '@/lib/audio-engine';
@@ -120,6 +121,8 @@ function Referencia({ visible, ocupado, mostrarFotos, cargado, disponible }) {
 
 export default function SalonOrbital() {
   const [lugar, situar]=useState('esclusa');
+  const [encuadre, encuadrar]=useState(0);
+  const siguiente=(encuadre+1)%planos[lugar].length;
   const [frase, pasar]=useState(0);
   const [vista, elegir]=useState('pendiente');
   const [mapa, verMapa]=useState(false);
@@ -170,16 +173,17 @@ export default function SalonOrbital() {
   const quieto=pausa || reducido || oculto || plano || Boolean(panel);
   const habla=llamada.estado==='en_llamada' && llamada.hablando && !llamada.escuchaPrivada;
 
-  function ir(id) { situar(id); pasar(0); verMapa(false); motor.current?.centrar(); }
+  function ir(id) { situar(id); encuadrar(0); pasar(0); verMapa(false); motor.current?.centrar(); }
   function mostrarFotos(fotos,atlas=false) {
+    encuadrar(0);
     motor.current?.monitores(fotos,atlas);
     indicar(fotos?(atlas?'B2Bytes · Retratos locales':'SB001 · Fotogramas locales'):'');
     if (fotos) { abrir(''); verMapa(false); }
   }
   useEffect(()=>{
-    opciones.current={lugar,quieto,habla,nivel:llamada.nivel,voz:llamada.voz};
+    opciones.current={lugar,encuadre,quieto,habla,nivel:llamada.nivel,voz:llamada.voz};
     motor.current?.invalidar();
-  },[lugar,quieto,habla,llamada.nivel,llamada.voz]);
+  },[lugar,encuadre,quieto,habla,llamada.nivel,llamada.voz]);
   useEffect(()=>{
     const m=matchMedia('(prefers-reduced-motion: reduce)');
     const movimiento=()=>reducir(m.matches);
@@ -233,7 +237,8 @@ export default function SalonOrbital() {
     return ()=>window.removeEventListener('keydown',tecla);
   },[panel,lugar,vista]);
   const [quien,texto]=zona.guia[frase];
-  return <section className="sbo" aria-label="Salón de Silicon Baile" data-vista={plano?'plano':vista} data-lugar={lugar}>
+  const ultimo=llamada.mensajes.at(-1);
+  return <section className="sbo" aria-label="Salón de Silicon Baile" data-vista={plano?'plano':vista} data-lugar={lugar} data-plano={encuadre}>
     <canvas ref={escena} tabIndex={0} className="sbo-lienzo" aria-label="Interior 3D. Arrastra para mirar. Flechas para recorrer."/>
     {plano && <div className="sbo-mapa" aria-label="Mapa de la nave">
       <button onClick={()=>ir('mando')}><LockKeyhole/>01 · Mando privado · Exterior</button>
@@ -258,12 +263,20 @@ export default function SalonOrbital() {
       </div>
     </div>
     {vista==='pendiente' && <p role="status" className="sbo-load">Abriendo el salón…</p>}
+    {vista==='3d' && !plano && !(cargado && lugar==='puente') &&
+      <button className="sbo-lente" onClick={()=>encuadrar(siguiente)}
+        aria-label={'Cambiar plano a '+planos[lugar][siguiente][0]} title={'Ver '+planos[lugar][siguiente][0]}>
+        <Aperture/>{planos[lugar][siguiente][0]}
+      </button>}
     <div className="sbo-base">
       {(!plano || lugar==='mando') && !llamada.activa && <div className="sbo-relato">
         <button onClick={()=>pasar(1-frase)} aria-label="Cambiar turno de la guía">
           <span><b>{quien}</b> · Guía escrita</span>{texto}<ChevronRight/>
         </button>
       </div>}
+      {llamada.activa && !llamada.escuchaPrivada && ultimo && !panel && <p className="sbo-caption" aria-live="polite">
+        <b>{ultimo.quien==='tu'?'Tú':llamada.voz==='duo'?'Lya y Alfi':'Lya'}</b> · {ultimo.texto}
+      </p>}
       {llamada.activa && <div className="sbo-row sbo-call">
         <span role="status">{llamada.voz==='alfi'?'Alfi':llamada.voz==='duo'?'Lya y Alfi':'Lya'} · {llamada.estado!=='en_llamada'?'Conectando…':llamada.escuchaPrivada?'Escucha privada':habla?'Hablando':llamada.muted?'Micrófono silenciado':'En llamada'}</span>
         {llamada.estado==='en_llamada' && !llamada.escuchaPrivada && <button onClick={llamada.alternarMicro}>{llamada.muted?'Activar micrófono':'Silenciar'}</button>}
