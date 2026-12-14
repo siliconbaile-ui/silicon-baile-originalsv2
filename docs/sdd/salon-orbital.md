@@ -55,3 +55,17 @@ La pregunta de control sigue la investigación sobre [entendimiento compartido d
 5. Para la última fase se reserva la ampliación de la pista social, el centro privado de mando de B2Bytes al fondo de la planta alta y el ventanal de doble altura del pódcast. Mantener la conexión lateral 02–03 y el acceso directo sin escaleras.
 
 La ampliación sigue el [contrato de la segunda pasada](salon-v2.md), con criterios de aceptación y pruebas negativas definidos antes del cambio.
+
+## Revisión panorámica · 13 de diciembre de 2026
+
+Base del editor y GitHub 620c13d, árbol idéntico a e3d7027. Se conserva el flujo de [Bitácora en Base44](salon-base44.md). La rama de revisión es codex/sdd-salon-panoramico. El vídeo SB001 se consulta en el dispositivo del titular. Ningún fotograma forma parte de la aplicación.
+
+| Historia | Contrato y aceptación | Prueba negativa |
+| --- | --- | --- |
+| SB-S4-01 · Pista | Alternar vista general y balcón. Reflejos, ventanales curvos, pasarelas altas y 32 figuras de baile y encuentro. La consola muestra al personaje DJ Astroturista y permite ver la mezcla de cerca. | Sin señal de público real ni reproducción por entrar. Con el corte local, ocultar al DJ 3D en vez de superponerlo al fotograma. |
+| SB-S4-02 · Acceso | El mirador de mando muestra una carta celeste decorativa y permite volver la vista hacia la pista. Conservar 01–05 y la puerta exterior sin sesión. | No hay datos operativos, escritura, acceso directo al mando ni roles nuevos. |
+| SB-S4-03 · Entrevista | Plano de los dos anfitriones y dos planos individuales, elegibles también en móvil. Las manos, respiración y miradas siguen la escena. Pausa y movimiento reducido detienen los ciclos. | La cámara evita la mesa. Mantener el encuadre vertical y teclado sin invadir campos de texto. Si se pierde WebGL, sigue funcionando el plano. |
+| SB-S4-04 · Voz privada | Un solo enlace de ElevenAgents. La voz real activa un indicador conjunto si el emisor no es identificable. Mostrar subtítulos durante la llamada y detener el audio al interrumpir. | No atribuir palabras a partir de una etiqueta escrita, ni abrir un segundo micrófono. Sin perfil autorizado, mostrar el bloqueo y conservar la guía local. |
+| SB-S4-05 · Evidencia de borrador | Tras la confirmación del servidor, permitir comprobar y descargar la huella BRIE de la revisión actual del guion y sus notas. Ámbito por titular, Passport y versión. | No enviar la toma, inferir derechos ni consolidar. Detectar otra cuenta, cambios de texto, revisión obsoleta y relectura inconsistente. Sin consultas al proveedor o al grafo. |
+
+La evidencia separa pruebas con entidades locales, ejecución en el sandbox de la rama y recorrido por el editor. Las pruebas de voz simuladas no acreditan una sesión real.

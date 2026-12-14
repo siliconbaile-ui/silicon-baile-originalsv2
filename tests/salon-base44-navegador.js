@@ -74,6 +74,15 @@ test('SB-S3 · Inicio → Salón → crear, anexar y releer con el Worker y el S
   await p.getByText('Notas guardadas').click();
   assert.equal(await p.locator('.sbo-editorial details p').innerText(),'Dejar un silencio antes de la Luna.\nCierre de Alfi.');
   await foto('02-relectura-movil');
+  await btn('Comprobar versión con BRIE').click();
+  await p.getByText(/La versión coincide con Base44/).waitFor();
+  const [archivo] = await Promise.all([p.waitForEvent('download'),btn('Descargar evidencia BRIE').click()]);
+  const { readFile } = await import('node:fs/promises');
+  const json = await readFile(await archivo.path(),'utf8');
+  assert.equal(JSON.parse(json).publicar,false);
+  assert.ok(!json.includes('Cierre de Alfi.'));
+  await foto('03-informe-movil');
+  if(process.env.BITACORA_EVIDENCIA)await archivo.saveAs(join(process.env.BITACORA_EVIDENCIA,'brie-borrador-sintetico.json'));
   assert.equal(enviadas.filter(d=>d.accion==='guardar').length,2);
   assert.ok(!JSON.stringify(enviadas).includes('Saturno'));
   assert.equal(await p.evaluate(()=>window.micro),0);
