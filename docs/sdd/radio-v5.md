@@ -12,3 +12,9 @@ Base de revisión 450313a en Base44, equivalente a c93f852 local. Rama codex/sdd
 El titular autorizó expresamente usar el archivo de la recepción de B2Bytes en esta rama de repositorio público. Origen de la imagen en B2Bytes, src/components/command-canvas/room/portraits/tripulacion.webp, SHA-256 dc083b35160f19863c2ca40491c1598ba542ee2aac4d6b0b3d7f06b0b44aafe2. Se conserva sin editar. Es una ilustración de los agentes.
 
 Verificar con pruebas de escucha, puerta, observatorio, salón, dúo y una matriz de navegación en navegador. Contrastar el árbol de la rama y las pruebas disponibles en Base44. Registrar por separado resultados de simulación, sandbox y proveedor.
+
+## Solicitudes mientras llegan los datos
+
+NAV-05. Cuando se cambia de vista y una consulta amplía la página, conservar la vista elegida y volver al inicio con «Vista anterior». Si el contenido se reduce a una sola vista, volver a su inicio. Una posición libre alcanzada por teclado conserva su desplazamiento al medir de nuevo.
+
+La prueba retrasa la lectura de Solicitudes, entra a la segunda vista antes de que termine la consulta y comprueba el regreso al inicio después de que cambie la altura. Usa datos simulados y verifica 390 × 844.

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
+const TOLERANCIA_DESPLAZAMIENTO = 2;
+
 // Paginar el mismo árbol conserva el estado de formularios, sesiones y audio.
 // Sin JS, el contenido conserva su desplazamiento nativo.
 export default function Vistas({ as: Element = 'div', ruta = '', children, ...atributos }) {
@@ -15,7 +17,7 @@ export default function Vistas({ as: Element = 'div', ruta = '', children, ...at
     const leer = () => {
       const desplazamiento = Math.ceil(nodo.scrollTop);
       let i = 0;
-      while (i+1 < puntos.current.length && puntos.current[i+1] <= desplazamiento+2) i++;
+      while (i+1 < puntos.current.length && puntos.current[i+1] <= desplazamiento+TOLERANCIA_DESPLAZAMIENTO) i++;
       ubicar(i);
     };
     const medir = () => {
@@ -39,7 +41,17 @@ export default function Vistas({ as: Element = 'div', ruta = '', children, ...at
           siguientes.push(pos);
         }
       }
+      // Si estamos en el inicio de una vista, conservarla aunque la consulta
+      // añada contenido y mueva su punto de inicio. El foco por teclado puede
+      // dejar una posición intermedia que conviene conservar.
+      const vistaAlineada = puntos.current.findLastIndex(
+        punto => Math.abs(punto - nodo.scrollTop) <= TOLERANCIA_DESPLAZAMIENTO,
+      );
       puntos.current = siguientes;
+      if (vistaAlineada > 0) {
+        const destino = siguientes[Math.min(vistaAlineada, siguientes.length - 1)];
+        if (Math.abs(destino - nodo.scrollTop) > TOLERANCIA_DESPLAZAMIENTO) nodo.scrollTop = destino;
+      }
       dividir(prev => prev.length===siguientes.length && prev.every((v,i)=>v===siguientes[i]) ? prev : siguientes);
       leer();
     };

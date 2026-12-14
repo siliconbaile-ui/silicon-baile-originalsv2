@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {join} from 'node:path';
+import {resolverRpc} from './fixtures/rpc-local.js';
 
 const carpeta=process.env.BITACORA_EVIDENCIA;
 const origen='http://127.0.0.1:8797';
@@ -11,6 +12,43 @@ const rutas=['/orbital-radio','/','/agent-connect','/the-club','/podcast-factory
   '/meeting-studio','/continuidad','/radio-ops','/radio-ops/senal','/radio-ops/archivos','/radio-ops/contingencias',
   '/radio-ops/programas','/radio-ops/elevenlabs','/radio-ops/integraciones','/login','/register','/forgot-password','/reset-password','/mfa'];
 const cuadro=p=>p.evaluate(()=>new Promise(fin=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>fin())))));
+
+test('NAV-05 · Solicitudes conserva la segunda vista al completarse la consulta', {timeout:35000}, async t=>{
+  const rpc = await resolverRpc('getMiRed');
+  const browser = await chromium.launch({channel:'msedge'});
+  t.after(()=>browser.close());
+  const p = await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  p.setDefaultTimeout(8500);
+  let liberar;
+  const consulta = new Promise(resolve=>{ liberar = resolve; });
+  await p.route('**/*', async r=>{
+    const url = new URL(r.request().url());
+    if(url.origin!==origen)return r.abort();
+    if(url.pathname===rpc.getMiRed)await consulta;
+    return r.continue();
+  });
+  try {
+    await p.goto(origen+'/solicitudes',{waitUntil:'domcontentloaded'});
+    await p.getByText('Cargando tus conexiones…',{exact:true}).waitFor();
+    const vista = p.getByRole('navigation',{name:'Páginas de contenido'});
+    const siguiente = vista.getByRole('button',{name:'Siguiente vista'});
+    const anterior = vista.getByRole('button',{name:'Vista anterior'});
+    await siguiente.click();
+    assert.equal(await vista.locator('span').textContent(), '2 / 2');
+    const posicion = p.locator('#contenido');
+    const yPrevia = await posicion.evaluate(el=>el.scrollTop);
+    liberar();
+    await p.getByText('No tienes solicitudes pendientes.',{exact:true}).waitFor();
+    await cuadro(p);
+    assert.equal(await vista.locator('span').textContent(), '2 / 2');
+    assert.ok(await posicion.evaluate(el=>el.scrollTop) > yPrevia);
+    if(carpeta)await p.screenshot({path:join(carpeta,'solicitudes-segunda-vista.png')});
+    await anterior.click();
+    assert.equal(await posicion.evaluate(el=>el.scrollTop), 0);
+    assert.equal(await vista.locator('span').textContent(), '1 / 2');
+    if(carpeta)await p.screenshot({path:join(carpeta,'solicitudes-regreso.png')});
+  } finally {liberar();}
+});
 
 test('NAV-05 · navegación por actividad y documentos en una ventana',{timeout:360000},async t=>{
   const browser=await chromium.launch({channel:'msedge'});
