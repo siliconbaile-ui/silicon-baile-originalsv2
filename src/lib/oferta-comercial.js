@@ -1,4 +1,5 @@
 export const servicios = [
+ {id:'creativos',nombre:'Piezas creativas',area:'Creative Originals',titulo:'El sonido de tu marca.',descripcion:'Avisos, identidad sonora y adaptaciones para expresar una idea en pocos segundos.',unidad:'pieza',duraciones:[15,30,60],defecto:60,estado:'A medida',incluye:['Concepto sonoro','Pieza principal','Adaptaciones por acordar'],limite:'Duración por pieza en segundos. Música, licencias, traducciones y adaptaciones se confirman aparte.'},
   {id:'podcast',nombre:'Pódcast y entrevistas',area:'Podcast Factory',titulo:'Dale una voz a tu historia.',descripcion:'Del brief al guion y al capítulo aprobado. Dos voces, edición por frases y escucha privada.',unidad:'episodio',duraciones:[5,15,25,30,45,60],defecto:25,estado:'Flujo probado',incluye:['Enfoque y guion','Voces autorizadas','Máster para revisar'],limite:'Publicación, revisiones e idiomas se confirman en la propuesta.'},
   {id:'radio',nombre:'Programas de radio',area:'Orbital Radio',titulo:'Un espacio para tu comunidad.',descripcion:'Cápsulas, programas y especiales con duración, frecuencia y calendario definidos.',unidad:'programa',duraciones:[15,30,45,60,120],defecto:30,estado:'Operación por confirmar',incluye:['Formato y escaleta','Bloque de programación','Ventana de difusión'],limite:'La señal común y cualquier compromiso de emisión requieren validación operativa.'},
   {id:'avisos',nombre:'Campañas y auspicios',area:'Brand Radio',titulo:'Haz que tu marca se escuche.',descripcion:'Avisos, menciones y auspicios identificados. Separa la creación de la pieza de sus apariciones.',unidad:'inserción',duraciones:[15,30,60],defecto:30,estado:'A medida',incluye:['Pauta por fechas','Franja por acordar','Comprobante definido'],limite:'Producción del aviso separada. Reserva sujeta a inventario y evidencia de emisión.'},
@@ -13,7 +14,7 @@ export const paquetes = [
  {nombre:'Startup Partner',id:'radio',cantidad:1,duracion:15,descripcion:'Perfil, contenido mensual de 15 min y encuentro editorial. Extras por confirmar.'},
  {nombre:'Agent On Air',id:'podcast',cantidad:1,duracion:15,descripcion:'Entrevista moderada de 15 min con identidad del agente verificada.'},
  {nombre:'Corporate Studio',id:'reuniones',cantidad:4,duracion:60,descripcion:'Cuatro sesiones de 60 min y cuatro actas.'},
- {nombre:'Creative Originals',id:'musica',cantidad:1,descripcion:'Una pieza de 60 s y dos adaptaciones. Alcance creativo a cotizar aparte.'},
+ {nombre:'Creative Originals',id:'creativos',cantidad:1,descripcion:'Una pieza de 60 s y dos adaptaciones. Alcance creativo a cotizar aparte.'},
  {nombre:'Especial de comunidad',id:'radio',cantidad:1,duracion:60,descripcion:'Especial de 60 min con tres entrevistas de 10 min dentro del bloque.'},
 ];
 export const areas=[
@@ -45,7 +46,7 @@ export function calcularLinea(l){
  if(!validarLinea(l))return {error:'Revisa cantidades y valores.'};
  const inserciones=l.id==='avisos'?l.diarias*l.dias:0;
  const unidades=inserciones||l.cantidad;
- const minutos=l.id==='avisos'?inserciones*l.duracion/60:l.id==='agentes'?l.cantidad:l.id==='musica'?l.cantidad*60:l.cantidad*l.duracion;
+ const minutos=l.id==='avisos'?inserciones*l.duracion/60:l.id==='creativos'?l.cantidad*l.duracion/60:l.id==='agentes'?l.cantidad:l.id==='musica'?l.cantidad*60:l.cantidad*l.duracion;
  const pendientes=Number(l.precio==='')+Number(l.id==='avisos'&&l.produccion==='');
  const subtotal=(l.precio===''?0:Number(l.precio)*unidades)+(l.id==='avisos'&&l.produccion!==''?Number(l.produccion)*l.cantidad:0);
  return {unidades,inserciones,minutos,pendientes,subtotal};
@@ -59,7 +60,7 @@ export function resumenSolicitud(lineas,moneda){
  'Selección privada. No enviada ni reservada. Valores introducidos por el visitante, sujetos a confirmación. Moneda '+moneda+'. Impuestos, licencias y extras por acordar.',
  ...lineas.map((l,i)=>{
   const s=servicios.find(s=>s.id===l.id),r=resultados[i];
-  return '\n## '+s.nombre+'\n'+l.cantidad+' '+s.unidad+'(s)'+(s.duraciones.length?' de '+l.duracion+(l.id==='avisos'?' s':' min'):'')+
+  return '\n## '+s.nombre+'\n'+l.cantidad+' '+s.unidad+'(s)'+(s.duraciones.length?' de '+l.duracion+(['avisos','creativos'].includes(l.id)?' s':' min'):'')+
    (r.inserciones?'\n'+l.diarias+' inserciones/día × '+l.dias+' días = '+r.inserciones+' inserciones':'')+
    '\nTiempo total '+r.minutos+' min. Precio unitario '+(l.precio===''?'por cotizar':l.precio+' '+moneda)+
    (l.id==='avisos'?'\nProducción por pieza '+(l.produccion===''?'por cotizar':l.produccion+' '+moneda):'')+
