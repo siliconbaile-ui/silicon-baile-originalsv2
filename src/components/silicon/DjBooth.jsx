@@ -12,7 +12,7 @@ const tiempo = segundos => {
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 };
 
-function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, onPlay, onPausa, onDetener, onSeek }) {
+function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, onArchivo, onPlay, onPausa, onDetener, onSeek }) {
   const tocando = estado === 'reproduciendo';
   const id = `dj-pista-${lado}`;
   const seekId = `dj-seek-${lado}`;
@@ -29,11 +29,18 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
       <div className="grid min-w-0 flex-1 gap-3">
         <div className="grid gap-1">
           <label className="sb-eyebrow" htmlFor={id}>Pista autorizada</label>
-          <select id={id} className="sb-input w-full" value={pista?.id || ''} onChange={e => onElegir(e.target.value)} disabled={!pistas.length}>
-            {!pistas.length && <option value="">No hay pistas disponibles</option>}
+          <select id={id} className="sb-input w-full" value={pista?.local ? '' : pista?.id || ''} onChange={e => onElegir(e.target.value)} disabled={!pistas.length}>
+            {(!pistas.length || !pista || pista.local) && <option value="" disabled>{pistas.length ? 'Selecciona del catálogo' : 'Catálogo vacío'}</option>}
             {pistas.map(item => <option key={item.id} value={item.id}>{item.titulo}{item.autoria ? ` · ${item.autoria}` : ''}</option>)}
           </select>
-          <p className="sb-note truncate">{pista?.titulo || 'Elige una pista de la biblioteca autorizada'}</p>
+          {onArchivo && <label className="sb-dj-archivo">Abrir audio en {lado}
+            <input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac" onChange={e => {
+              const archivo = e.target.files?.[0];
+              e.target.value = '';
+              if (archivo) onArchivo(archivo);
+            }} />
+          </label>}
+          <p className="sb-note truncate" title={pista?.titulo}>{pista?.titulo || 'Elige una pista para escuchar'}</p>
         </div>
         <div className="grid gap-1">
           <label className="sr-only" htmlFor={seekId}>Posición de reproducción de la tornamesa {lado}</label>
@@ -51,15 +58,16 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
   </article>;
 }
 
-export default function DjBooth({ catalogo = [], programaActual = null }) {
+export default function DjBooth({ catalogo = [], programaActual = null, local = false }) {
   const { user } = useAuth();
-  const { refrescarEstacion } = useAudio();
+  const { refrescarEstacion, pausar: pausarRadio } = useAudio();
   const router = useRouter();
   const agregarSet = useServerFn(agregarSetDjAParrilla);
   const audioA = useRef(null);
   const audioB = useRef(null);
   const mezclaRef = useRef(null);
   const audioContext = useRef(null);
+  const archivos = useRef({});
   const [seleccion, setSeleccion] = useState({ a: '', b: '' });
   const [mezcla, setMezcla] = useState(0);
   const [deckActivo, setDeckActivo] = useState('A');
@@ -77,7 +85,7 @@ export default function DjBooth({ catalogo = [], programaActual = null }) {
   useEffect(() => {
     if (!catalogo.length) return;
     setSeleccion(actual => {
-      const existe = id => catalogo.some(pista => pista.id === id);
+      const existe = id => Object.values(archivos.current).some(archivo => archivo.id === id) || catalogo.some(pista => pista.id === id);
       const siguiente = {
         a: existe(actual.a) ? actual.a : catalogo[0]?.id || '',
         b: existe(actual.b) ? actual.b : catalogo[1]?.id || catalogo[0]?.id || '',
@@ -86,25 +94,35 @@ export default function DjBooth({ catalogo = [], programaActual = null }) {
     });
   }, [catalogo]);
 
-  useEffect(() => () => {
-    audioA.current?.pause();
-    audioB.current?.pause();
-    audioContext.current?.close().catch(() => {});
+  useEffect(() => {
+    const elementos = [audioA.current, audioB.current];
+    return () => {
+      elementos.forEach(audio => { audio?.pause(); audio?.removeAttribute('src'); audio?.load(); });
+      for (const archivo of Object.values(archivos.current)) URL.revokeObjectURL(archivo.src);
+      archivos.current = {};
+      audioContext.current?.close().catch(() => {});
+      audioContext.current = null;
+      mezclaRef.current = null;
+    };
   }, []);
+
+  const pistaA = seleccion.a === 'archivo:a' ? archivos.current.a : catalogo.find(pista => pista.id === seleccion.a);
+  const pistaB = seleccion.b === 'archivo:b' ? archivos.current.b : catalogo.find(pista => pista.id === seleccion.b);
 
   useEffect(() => {
     for (const lado of ['a', 'b']) {
       const audio = (lado === 'a' ? audioA : audioB).current;
-      const pista = catalogo.find(item => item.id === seleccion[lado]);
-      if (!audio || !pista) continue;
-      const src = `/api/audio/${encodeURIComponent(pista.id)}`;
+      const pista = lado === 'a' ? pistaA : pistaB;
+      if (!audio) continue;
+      const src = pista?.local ? pista.src : pista ? `/api/audio/${encodeURIComponent(pista.id)}` : null;
       if (audio.getAttribute('src') === src) continue;
       audio.pause();
-      audio.src = src;
+      if (src) audio.src = src;
+      else audio.removeAttribute('src');
       audio.load();
       setDecks(actual => ({ ...actual, [lado]: { estado: 'lista', actual: 0, duracion: 0 } }));
     }
-  }, [seleccion, catalogo]);
+  }, [pistaA, pistaB]);
 
   function actualizarMezcla(valor) {
     setMezcla(valor);
@@ -148,6 +166,8 @@ export default function DjBooth({ catalogo = [], programaActual = null }) {
     if (!audio?.src) return;
     try {
       await asegurarContexto()?.resume();
+      if (!mezclaRef.current) actualizarMezcla(mezcla);
+      pausarRadio();
       await audio.play();
     } catch {
       setDecks(actual => ({ ...actual, [lado]: { ...actual[lado], estado: 'error' } }));
@@ -165,6 +185,13 @@ export default function DjBooth({ catalogo = [], programaActual = null }) {
   function elegir(lado, id) {
     setSeleccion(actual => ({ ...actual, [lado]: id }));
   }
+  function elegirArchivo(lado, archivo) {
+    const anterior = archivos.current[lado];
+    const id = 'archivo:' + lado;
+    archivos.current[lado] = { id, titulo: archivo.name, local: true, src: URL.createObjectURL(archivo) };
+    if (anterior) URL.revokeObjectURL(anterior.src);
+    elegir(lado, id);
+  }
   function actualizar(lado, cambios) {
     setDecks(actual => ({ ...actual, [lado]: { ...actual[lado], ...cambios } }));
   }
@@ -174,22 +201,20 @@ export default function DjBooth({ catalogo = [], programaActual = null }) {
     actualizar(lado, { estado: 'lista', actual: 0 });
   }
 
-  const pistaA = catalogo.find(pista => pista.id === seleccion.a);
-  const pistaB = catalogo.find(pista => pista.id === seleccion.b);
   const porcentajeA = Math.round((1 - mezcla) * 50);
   const porcentajeB = 100 - porcentajeA;
   const admin = user?.role === 'admin';
   const puedePublicar = admin && programaActual?.id && pistaA?.id && pistaB?.id && pistaA.id !== pistaB.id;
-  return <section id="cabina-dj" className="sb-surface grid scroll-mt-24 gap-5 p-4 md:p-6" aria-labelledby="cabina-dj-titulo">
+  return <section id="cabina-dj" className={local ? 'sb-dj-local grid gap-3' : 'sb-surface grid scroll-mt-24 gap-5 p-4 md:p-6'} aria-labelledby="cabina-dj-titulo">
     <header className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-start">
       <div className="grid gap-2">
         <p className="sb-eyebrow flex items-center gap-2"><AudioLines className="h-4 w-4" />DJ Astroturista · Cabina A/B</p>
         <h2 id="cabina-dj-titulo" className="sb-h2">Prepara la mezcla</h2>
-        <p className="sb-note max-w-3xl">Preescucha y mezcla tus originales en este dispositivo.</p>
+        <p className="sb-note max-w-3xl">{local ? 'Elige o abre un audio en A y otro en B. Reproduce las pistas y desliza el crossfader para pasar de una a otra.' : 'Preescucha y mezcla tus originales en este dispositivo.'}</p>
       </div>
       <span className="sb-chip justify-self-start">Vista previa local</span>
     </header>
-    {!catalogo.length
+    {!catalogo.length && !local
       ? <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted-foreground">Cuando haya originales autorizados en la biblioteca, aparecerán aquí para preparar la mezcla.</p>
       : <>
         <div className="sb-dj-deck-switch" role="group" aria-label="Tornamesa visible">
@@ -198,9 +223,11 @@ export default function DjBooth({ catalogo = [], programaActual = null }) {
         </div>
         <div className="sb-dj-decks grid gap-4" data-activo={deckActivo}>
           <Deck lado="A" pista={pistaA} pistas={catalogo} estado={decks.a.estado} tiempoActual={decks.a.actual} duracion={decks.a.duracion}
+            onArchivo={local ? archivo => elegirArchivo('a', archivo) : undefined}
             onElegir={id => elegir('a', id)} onPlay={() => reproducir('a')} onPausa={() => pausar('a')} onDetener={() => detener('a')}
             onSeek={valor => { if (audioA.current) audioA.current.currentTime = valor; }} />
           <Deck lado="B" pista={pistaB} pistas={catalogo} estado={decks.b.estado} tiempoActual={decks.b.actual} duracion={decks.b.duracion}
+            onArchivo={local ? archivo => elegirArchivo('b', archivo) : undefined}
             onElegir={id => elegir('b', id)} onPlay={() => reproducir('b')} onPausa={() => pausar('b')} onDetener={() => detener('b')}
             onSeek={valor => { if (audioB.current) audioB.current.currentTime = valor; }} />
         </div>
@@ -208,7 +235,7 @@ export default function DjBooth({ catalogo = [], programaActual = null }) {
           <div className="flex flex-wrap items-center justify-between gap-2"><div><label htmlFor="dj-crossfader" className="sb-h3 flex items-center gap-2"><RotateCcw className="h-4 w-4 text-primary" />Crossfader</label><p className="sb-note">Equilibra el volumen entre ambas pistas.</p></div><span className="sb-chip">A {porcentajeA}% · B {porcentajeB}%</span></div>
           <div className="grid gap-1"><input id="dj-crossfader" type="range" min="-1" max="1" step="0.01" value={mezcla} onChange={e => actualizarMezcla(Number(e.target.value))} aria-valuetext={`Deck A ${porcentajeA} por ciento, Deck B ${porcentajeB} por ciento`} className="w-full accent-orange-500" /><div className="flex justify-between text-xs text-muted-foreground"><span>Deck A</span><span>Centro</span><span>Deck B</span></div></div>
         </div>
-        {admin && <div className="grid gap-2 rounded-xl border border-border p-4">
+        {admin && !local && <div className="grid gap-2 rounded-xl border border-border p-4">
           <p className="sb-note">{programaActual ? `Bloque programado: ${programaActual.nombre}. El set se agregará al final de su secuencia para oyentes que inicien o reconecten la señal.` : 'No hay un bloque programado a esta hora. La parrilla no se puede modificar desde la cabina en este momento.'}</p>
           <button type="button" className="sb-primary justify-self-start" disabled={!puedePublicar || publicacion.isPending} onClick={() => {
             if (window.confirm(`¿Agregar Deck A y luego Deck B al final de la parrilla pública de «${programaActual.nombre}»?`)) publicacion.mutate();

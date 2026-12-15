@@ -153,7 +153,7 @@ function PanelVoz({ visible }) {
       </div>
       {hayChat && <div className="lya-history"><div ref={log} role="log" aria-live="polite" aria-label="Transcripción de la llamada" className="lya-transcript">
       {call.mensajes.map((m, i) => <div key={i} data-autor={m.quien}>
-        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><strong className={m.quien === 'agente' ? 'text-primary' : 'text-mint'}>{m.quien === 'agente' ? 'Lya' : m.escrito ? 'Tú · chat' : 'Tú'}:</strong> {m.texto}</p>
+        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><strong className={m.quien === 'agente' ? 'text-primary' : 'text-mint'}>{m.quien === 'agente' ? (call.voz==='duo'?'Lya y Alfi':'Lya') : m.escrito ? 'Tú · chat' : 'Tú'}:</strong> {m.texto}</p>
         {m.archivos?.length > 0 && <small className="sb-note [overflow-wrap:anywhere]">{m.archivos.join(' · ')}</small>}
       </div>)}
     </div>
@@ -213,7 +213,7 @@ function PanelVoz({ visible }) {
         {fuente && <button type="button" className="lya-link lya-source" onClick={() => setPanel('fuentes')}>
           <Globe2 /><span>Fuentes ({call.fuentes.length}){activa && <small>{dominioFuente(fuente.url)} · {fuente.titulo}</small>}</span>
         </button>}
-        {!activa && hayChat && <button type="button" className="lya-link" onClick={() => setPanel('acta')}><FileText />Transcripción y acta <ChevronRight /></button>}
+        {!activa && hayChat && call.voz!=='duo' && <button type="button" className="lya-link" onClick={() => setPanel('acta')}><FileText />Transcripción y acta <ChevronRight /></button>}
       </div>}
       <div className="lya-actions">
         {activa && call.escuchaPrivada && <button type="button" className="sb-btn lya-monitor" onClick={volverAVoz}>Volver a conversar</button>}
@@ -235,7 +235,7 @@ function PanelVoz({ visible }) {
           <DialogDescription>{panel === 'ajustes' ? 'Estos ajustes se aplican a tu próxima llamada.' : 'Solo para tu conversación privada con Lya.'}</DialogDescription></DialogHeader>
         {panel === 'permiso' && <p className="sb-note">{TEXTO_CONSENTIMIENTO_LLAMADA}</p>}
         {panel === 'fuentes' && <FuentesLya fuentes={call.fuentes} />}
-        {panel === 'acta' && <ActaLlamada mensajes={call.mensajes} />}
+        {panel === 'acta' && call.voz!=='duo' && <ActaLlamada mensajes={call.mensajes} />}
         {panel === 'ajustes' && <>
           <div className="lya-setup-info"><AudioLines /><div><strong>{nombreVoz}</strong><p>{user ? motivo : 'Inicia sesión para conectar la voz.'}</p></div></div>
           {enPruebas && voz.data.perfil?.listo && <div className="lya-capabilities" aria-label="Funciones de Lya">

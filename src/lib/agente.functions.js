@@ -1,3 +1,4 @@
+import { esAgenteCabina } from './duo-ensayo.server.js';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { secrets } from 'base44:runtime';
@@ -214,11 +215,11 @@ export const cerrarAgente = createServerFn({ method: 'POST' }).middleware([requi
       await espera(2500);
     }
     if (!conv?.agent_id) return { segundos: 0 };
-    const duo=context.user.role==='admin' && esRamaConDatosDePrueba(getRequest()) && conv.agent_id===perfilDuo().agente;
+    const duo=context.user.role==='admin' && esRamaConDatosDePrueba(getRequest()) && (conv.agent_id===perfilDuo().agente || await esAgenteCabina(conv.agent_id));
     if (!duo && conv.agent_id !== c?.agent_id) {
       if (context.user.role !== 'admin' || conv.agent_id !== await agenteLyaPrueba().catch(() => null)) return { segundos: 0 };
     }
     const segundos = Math.ceil(conv.metadata?.call_duration_secs || 0);
-    await sr.entities.ConsumoProveedor.create({ proveedor: 'elevenlabs', producto: 'agente', modelo: 'elevenagents', unidades: segundos, mes: diaSantiago().slice(0, 7), referencia: data.conversation_id, detalle: 'Llamada con Orbital · Agent Connect', actor: firma(context.user), momento: ahoraIso() });
+    await sr.entities.ConsumoProveedor.create({ proveedor: 'elevenlabs', producto: 'agente', modelo: 'elevenagents', unidades: segundos, mes: diaSantiago().slice(0, 7), referencia: data.conversation_id, detalle: duo?'Cabina · Lya y Alfi':'Llamada con Orbital · Agent Connect', actor: firma(context.user), momento: ahoraIso() });
     return { segundos };
   });

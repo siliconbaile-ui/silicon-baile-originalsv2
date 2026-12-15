@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { AudioLines, CalendarDays, Disc3, LibraryBig, Pause, Play, Radio, TvMinimal } from 'lucide-react';
+import { AudioLines, CalendarDays, Disc3, LibraryBig, Mic, Pause, Play, Radio, TvMinimal } from 'lucide-react';
 import { useAudio } from '@/lib/audio-engine';
 import VinylScene from '@/components/silicon/VinylScene';
 import RadioPrograms from '@/components/silicon/RadioPrograms';
@@ -94,7 +94,9 @@ export default function RadioStation({ data }) {
   }
 
   const piloto = viaje === '#vista-orbital';
-  if (viaje === '#salon-orbital') return <EntradaNave key={viaje}><SalonOrbital /></EntradaNave>;
+  if (viaje === '#salon-orbital' || viaje === '#hablar') return <EntradaNave key={viaje}>
+    <SalonOrbital catalogo={data.catalogo} entradaVoz={viaje === '#hablar'} />
+  </EntradaNave>;
   if (piloto || viaje === '#observatorio') return <EntradaNave key={viaje}>
     {piloto && data.ensayoOrbital ? <VistaOrbital />
       : <Observatorio ensayo={data.ensayoOrbital} enlaceAnterior={piloto} />}
@@ -133,8 +135,11 @@ export default function RadioStation({ data }) {
         <div>
           <small><Orbit aria-hidden="true"/> A bordo</small>
           <h2>Lya y Alfi</h2>
-          <a href="#observatorio">Entrar a la nave<MoveUpRight aria-hidden="true" /></a>
-          <a href="#salon-orbital">Salón 3D<MoveUpRight aria-hidden="true" /></a>
+          <a className="sb-embarcar-voz" href="#hablar"><Mic aria-hidden="true" />Hablar con Lya y Alfi</a>
+          <div className="sb-embarcar-rutas">
+            <a href="#observatorio">Entrar a la nave<MoveUpRight aria-hidden="true" /></a>
+            <a href="#salon-orbital">Salón 3D<MoveUpRight aria-hidden="true" /></a>
+          </div>
         </div>
       </section>}
 

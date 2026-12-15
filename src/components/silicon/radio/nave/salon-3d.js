@@ -1,5 +1,6 @@
 import * as T from 'three';
 import tierra from './cabina.webp';
+import saturno from './saturno.webp';
 import tripulacion from '../../art/tripulacion.webp?no-inline';
 import { crearPublico } from './figuracion';
 import { anfitrion } from './anfitriones';
@@ -147,9 +148,14 @@ export function montarSalon(canvas, opciones, perder) {
   cielo.colorSpace = T.SRGBColorSpace;
   const vista = objeto(cara, new T.MeshBasicMaterial({ map:cielo }),-9.38,6.9,-13);
   vista.scale.set(40,19.3,1);
-  const popa=objeto(cara,vista.material,0,7.9,17.46);
+  const cieloPopa=new T.TextureLoader().load(saturno,()=>{if(!fuera) invalidar();});
+  cieloPopa.colorSpace=T.SRGBColorSpace;
+  const popa=objeto(cara,new T.MeshBasicMaterial({map:cieloPopa}),0,7.9,17.46);
   popa.rotation.y=pi;
   popa.scale.set(32,16,1);
+  const ventanalEstribor=objeto(cara,popa.material,9.37,5.49,10.1);
+  ventanalEstribor.rotation.y=-pi/2;
+  ventanalEstribor.scale.set(15,8.1,1);
   const salon=arquitectura({mundo,render,objeto,dibujo,caja,halo,cilindro,cobre,ambar,negro,azul,nogal,cristal,blanco});
   caja(mate(0xffffff,.18,.4,dibujo(1024,1024,suelo)),0,-.12,3,19,.24,28);
   caja(negro,0,10.64,3,19,.2,28);
@@ -199,8 +205,18 @@ export function montarSalon(canvas, opciones, perder) {
     }
   }
   for (const s of [-1,1]) {
-    caja(nogal,s*9.28,5,3,.18,11,28);
-    for (let i=0;i<80;i++) caja(pared,s*9.11,5,16-i*.338,.13,10.1,.068);
+    if(s<0) caja(nogal,s*9.28,5,3,.18,11,28);
+    else {
+      caja(nogal,9.28,5,-2.86,.18,11,16.28);
+      caja(nogal,9.28,1.57,11.14,.18,3.14,11.72);
+      caja(nogal,9.28,9.43,11.14,.18,2.14,11.72);
+      for(const y of [3.14,8.36]) caja(cobre,9.16,y,11.14,.21,.14,11.72);
+      for(const z of [5.28,9.19,13.09,17]) caja(cobre,9.15,5.75,z,.26,5.22,.16);
+    }
+    for (let i=0;i<80;i++) {
+      const z=16-i*.338;
+      if(s<0 || z<5.28) caja(pared,s*9.11,5,z,.13,10.1,.068);
+    }
     // Pasarela alta, vidrio y escalera iluminada.
     caja(nogal,s*6.97,3.43,-5.65,4.34,.34,8.6);
     caja(cobre,s*6.97,3.45,-1.33,4.36,.2,.12);
@@ -430,7 +446,8 @@ export function montarSalon(canvas, opciones, perder) {
       destino.fromArray(pos);
       objetivo.fromArray(fijar);
       // Cortar al contraplano. Una interpolación de 180° atravesaría el escenario.
-      if(!estacion || estacion==='mando1' || clave==='mando1' || (estacion.startsWith('puente') !== (lugar==='puente'))) {
+      if(!estacion || estacion.startsWith('mando') || lugar==='mando' || estacion==='esclusa2' || clave==='esclusa2' ||
+        (estacion.startsWith('puente') !== (lugar==='puente'))) {
         punto.copy(destino); rumbo.copy(objetivo);
       }
       paneo=altura=0;

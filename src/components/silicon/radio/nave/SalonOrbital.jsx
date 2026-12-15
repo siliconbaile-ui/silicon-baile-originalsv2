@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useBlocker } from '@tanstack/react-router';
-import { Aperture, LockKeyhole } from 'lucide-react';
+import { transcribir } from '@/lib/acta-consentimiento';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useBlocker } from '@tanstack/react-router';
+import { Aperture, FileText, LockKeyhole } from 'lucide-react';
 import { planos } from './planos';
 import { ArrowLeft, AudioLines, ChevronRight, Crosshair, Disc3, Film, Headphones, Map, Mic, Orbit, Pause, PhoneOff, Play, X } from 'lucide-react';
 import { useAgentCall } from '@/lib/agent-call';
@@ -9,6 +10,9 @@ import TomaLocal from './TomaLocal';
 import Voces from './Voces';
 import './salon.css';
 import tripulacion from '../../art/tripulacion.webp?no-inline';
+
+const ActaLlamada = lazy(() => import('../../agent/ActaLlamada'));
+const DjBooth = lazy(() => import('../../DjBooth'));
 
 const zonas = [
   { id:'esclusa', nombre:'Pista', piso:'01', area:'02 · Silicon Baile', icono:Orbit, titulo:'Salón orbital',
@@ -120,20 +124,21 @@ function Referencia({ visible, ocupado, mostrarFotos, cargado, disponible }) {
   </div>;
 }
 
-export default function SalonOrbital() {
-  const [lugar, situar]=useState('esclusa');
+export default function SalonOrbital({ catalogo, entradaVoz=false }) {
+  const [lugar, situar]=useState(entradaVoz?'puente':'esclusa');
   const [encuadre, encuadrar]=useState(0);
   const siguiente=(encuadre+1)%planos[lugar].length;
   const [frase, pasar]=useState(0);
   const [vista, elegir]=useState('pendiente');
   const [mapa, verMapa]=useState(false);
-  const [panel, abrir]=useState('');
+  const [panel, abrir]=useState(entradaVoz?'guia':'');
+  const [revisando,revisar]=useState(false);
   const [cargado, indicar]=useState(false);
   const [pendiente, cuidar]=useState(false);
   const [objetivo, escribir]=useState('');
   const [idea, proponer]=useState('');
   const [confirmar, preguntar]=useState(false);
-  const [dialogoVoz, mostrarVoz]=useState(false);
+  const [dialogoVoz, mostrarVoz]=useState(entradaVoz);
   const salida='Tu toma o borrador privado se perderá al salir del salón. ¿Quieres salir igualmente?';
   const conTrabajo=pendiente || !!objetivo || !!idea;
   const autorizada=useRef(false);
@@ -147,31 +152,35 @@ export default function SalonOrbital() {
   useEffect(()=>{
     if(!conTrabajo)return;
     const prevenir=e=>{
-      if(window.location.hash==='#salon-orbital' || autorizada.current || window.confirm(salida))return;
+      if(window.location.hash===(entradaVoz?'#hablar':'#salon-orbital') || autorizada.current || window.confirm(salida))return;
       e.stopImmediatePropagation();
-      window.history.replaceState(window.history.state,'','#salon-orbital');
+      window.history.replaceState(window.history.state,'',entradaVoz?'#hablar':'#salon-orbital');
     };
     window.addEventListener('hashchange',prevenir,true);
     return ()=>window.removeEventListener('hashchange',prevenir,true);
-  },[conTrabajo]);
+  },[conTrabajo,entradaVoz]);
   const [pausa, pausar]=useState(false);
   const [reducido, reducir]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [oculto, ocultar]=useState(document.hidden);
   const escena=useRef(null), motor=useRef(null), opciones=useRef({}), dialogo=useRef(null);
   const llamada=useAgentCall();
+  const duo=llamada.voz==='duo';
+  const finVoz=!llamada.activa && (llamada.voz==='lya' || duo) && llamada.mensajes.length>0;
+  useEffect(()=>{
+    if(!finVoz){
+      revisar(false);
+      abrir(p=>p==='acta'?'':p);
+    }
+  },[finVoz]);
   const actual=useRef(llamada);
   actual.current=llamada;
-  const sesionVista=useRef(null);
+  const sesionVista=useRef(llamada.inicio);
   useEffect(()=>{
-    // Mostrar la mesa al conectar. Reabrir los subtítulos después no cambia de plano.
-    if(llamada.estado!=='en_llamada' || llamada.voz!=='duo' || sesionVista.current===llamada.inicio)return;
+    // Apartar el panel una sola vez al conectar. Conservar sala, cámara y borradores.
+    if(llamada.estado!=='en_llamada' || sesionVista.current===llamada.inicio)return;
     sesionVista.current=llamada.inicio;
-    situar('puente');
-    encuadrar(0);
-    verMapa(false);
-    abrir('');
-    mostrarVoz(false);
-  },[llamada.estado,llamada.inicio,llamada.voz]);
+    abrir(p=>p==='guia'?'':p);
+  },[llamada.estado,llamada.inicio]);
   useEffect(()=>{
     const fin=()=>{if(actual.current.voz==='duo' && actual.current.activa)actual.current.colgar();};
     const visibilidad=()=>{if(document.hidden)fin();};
@@ -185,6 +194,7 @@ export default function SalonOrbital() {
   const quieto=pausa || reducido || oculto || plano || Boolean(panel);
   const habla=llamada.estado==='en_llamada' && llamada.hablando && !llamada.escuchaPrivada;
 
+  function conversar(){ mostrarVoz(true); abrir('guia'); }
   function ir(id) { situar(id); encuadrar(0); pasar(0); verMapa(false); motor.current?.centrar(); }
   function mostrarFotos(fotos,atlas=false) {
     encuadrar(0);
@@ -241,22 +251,24 @@ export default function SalonOrbital() {
       else if (['arrowup','w','arrowright','d'].includes(k)) ir(zonas[(i+1)%zonas.length].id);
       else if (['arrowdown','s','arrowleft','a'].includes(k)) ir(zonas[(i+zonas.length-1)%zonas.length].id);
       else if (k==='g' && vista==='3d') verMapa(v=>!v);
-      else if (k==='e') abrir(lugar==='puente'?'toma':'corte');
+      else if (k==='e' && lugar==='mesa' && !llamada.activa) abrir('mezcla');
+      else if (k==='e' && lugar!=='mesa') abrir(lugar==='puente'?'toma':'corte');
       else return;
       e.preventDefault();
     };
     window.addEventListener('keydown',tecla);
     return ()=>window.removeEventListener('keydown',tecla);
-  },[panel,lugar,vista]);
+  },[panel,lugar,vista,llamada.activa]);
   const [quien,texto]=zona.guia[frase];
   const ultimo=llamada.mensajes.at(-1);
+  const tituloPanel=panel==='acta'?'Transcripción y acta':panel==='guia'?(llamada.activa && llamada.voz==='lya'?'Lya':'Lya y Alfi'):panel==='corte'?'SB001 · Revisión local':panel==='mezcla'?'Mi mezcla privada':'Mi toma privada';
   return <section className="sbo" aria-label="Salón de Silicon Baile" data-vista={plano?'plano':vista} data-lugar={lugar} data-plano={encuadre}>
     <canvas ref={escena} tabIndex={0} className="sbo-lienzo" aria-label="Interior 3D. Arrastra para mirar. Flechas para recorrer."/>
     {plano && <div className="sbo-mapa" aria-label="Mapa de la nave">
       <button onClick={()=>ir('mando')}><LockKeyhole/>01 · Mando privado · Exterior</button>
       <button onClick={()=>ir('puente')}>03 Crear<br/>Estudio</button>
       <button onClick={()=>ir('mesa')}>02 Silicon Baile<br/>Consola</button>
-      <Link to="/agent-connect">04 Conectar<br/>Agentes</Link>
+      <button onClick={conversar}>04 Conectar<br/>Lya y Alfi</button>
       <button onClick={()=>ir('esclusa')}>05 Embarque → Pista</button>
     </div>}
     <div className="sbo-top">
@@ -281,13 +293,14 @@ export default function SalonOrbital() {
         <Aperture/>{planos[lugar][siguiente][0]}
       </button>}
     <div className="sbo-base">
-      {(!plano || lugar==='mando') && !llamada.activa && <div className="sbo-relato">
+      {finVoz && <button className="sbo-acta" onClick={()=>{revisar(true);abrir('acta');}}><FileText/>Transcripción y acta</button>}
+      {(!plano || lugar==='mando') && !llamada.activa && !finVoz && <div className="sbo-relato">
         <button onClick={()=>pasar(1-frase)} aria-label="Cambiar turno de la guía">
           <span><b>{quien}</b> · Guía escrita</span>{texto}<ChevronRight/>
         </button>
       </div>}
       {llamada.activa && !llamada.escuchaPrivada && ultimo && !panel && <p className="sbo-caption" aria-live="polite">
-        <b>{ultimo.quien==='tu'?'Tú':llamada.voz==='duo'?'Lya y Alfi':'Lya'}</b> · {ultimo.texto}
+        <b>{ultimo.quien==='tu'?'Tú':llamada.voz==='duo'?'Lya y Alfi':'Lya'}</b> · {duo && ultimo.quien==='agente'?ultimo.texto.replace(/<\/?alfi>/g,''):ultimo.texto}
       </p>}
       {llamada.activa && <div className="sbo-row sbo-call">
         <span role="status">{llamada.voz==='alfi'?'Alfi':llamada.voz==='duo'?'Lya y Alfi':'Lya'} · {llamada.estado!=='en_llamada'?'Conectando…':llamada.escuchaPrivada?'Escucha privada':habla?'Hablando':llamada.muted?'Micrófono silenciado':'En llamada'}</span>
@@ -296,21 +309,20 @@ export default function SalonOrbital() {
           : <button onClick={llamada.alternarMicro}>{llamada.muted?'Activar micrófono':'Silenciar'}</button>)}
         <button onClick={llamada.colgar}><PhoneOff/>Colgar</button>
       </div>}
-      {!llamada.activa && !panel && llamada.voz==='duo' && llamada.error &&
+      {!llamada.activa && !panel && llamada.error &&
         <p role="alert" className="sbo-caption">{llamada.error}</p>}
       <div className="sbo-destinos">
         <nav aria-label="Recorrer el salón">{zonas.map(({id,nombre,icono:Icon})=>
           <button key={id} aria-current={lugar===id?'step':undefined} onClick={()=>ir(id)}><Icon/>{nombre}</button>)}</nav>
         <div className="sbo-row">
-          <button onClick={()=>{mostrarVoz(false);abrir('guia');}}><AudioLines/>{llamada.activa?'Subtítulos':'Lya y Alfi'}</button>
-          {lugar==='puente'?<button className="sbo-primary" onClick={()=>abrir('toma')}><Mic/>Mi toma</button>
-            :lugar==='mesa'?<a className="sbo-primary" onClick={salir} href="#cabina-dj"><Headphones/>Mezclar</a>
-              :<button className="sbo-primary" onClick={()=>ir('puente')}>Subir al estudio<ChevronRight/></button>}
+          <button className="sbo-primary" onClick={conversar}><AudioLines/>{llamada.activa?'Subtítulos':'Hablar con Lya y Alfi'}</button>
+          {lugar==='puente'&&<button onClick={()=>abrir('toma')}><Mic/>Mi toma</button>}
+          {lugar==='mesa'&&<button onClick={()=>abrir('mezcla')} disabled={llamada.activa}><Headphones/>Empezar a mezclar</button>}
         </div>
       </div>
     </div>
-    <dialog ref={dialogo} onCancel={()=>abrir('')} aria-label={panel==='guia'?'Lya y Alfi':panel==='corte'?'Corte local SB001':'Mi toma privada'}>
-      <div className="sbo-row"><h2>{panel==='guia'?'Lya y Alfi':panel==='corte'?'SB001 · Revisión local':'Mi toma privada'}</h2>
+    <dialog ref={dialogo} onCancel={()=>abrir('')} aria-label={tituloPanel} data-panel={panel} data-voz={panel==='guia' && (dialogoVoz || llamada.activa)}>
+      <div className="sbo-row"><h2>{tituloPanel}</h2>
         <button onClick={()=>abrir('')} aria-label="Cerrar"><X/></button></div>
       {panel==='guia' && <div>
         {!llamada.activa && !dialogoVoz && <>
@@ -321,10 +333,21 @@ export default function SalonOrbital() {
             :<><p><strong>Alfi</strong> · Entendí «{idea.trim()}». ¿Lo dejamos como objetivo de tu toma?</p>
               <button className="sbo-primary" onClick={()=>{escribir(idea.trim());proponer('');preguntar(false);ir('puente');abrir('toma');}}>Confirmar y abrir el estudio</button></>}
           <button onClick={()=>mostrarVoz(true)}>Voz con ElevenLabs</button>
-          <Link to="/agent-connect">Abrir Agent Connect</Link>
         </>}
         {(dialogoVoz || llamada.activa) && <Voces llamada={llamada} volver={()=>mostrarVoz(false)}/>}
       </div>}
+      {finVoz && revisando && <div hidden={panel!=='acta'} className="sbo-acta-panel">
+        <p>Última llamada con {duo?'Lya y Alfi':'Lya'} · {llamada.mensajes.length} intervenciones. Descarga la transcripción antes de iniciar otra llamada.</p>
+        <details><summary>Leer conversación</summary>
+          <div className="sb-subtitulos whitespace-pre-wrap">{transcribir(llamada.mensajes,duo)}</div>
+        </details>
+        <Suspense fallback={<p role="status">Abriendo transcripción…</p>}>
+          <ActaLlamada duo={duo} mensajes={llamada.mensajes}/>
+        </Suspense>
+      </div>}
+      {panel==='mezcla' && <Suspense fallback={<p role="status">Abriendo la consola…</p>}>
+        <DjBooth catalogo={catalogo} local />
+      </Suspense>}
       <TomaLocal ocupado={ocupado} abierto={panel==='toma'} cuidar={cuidar} objetivo={objetivo} escribir={escribir}/>
       <Referencia visible={panel==='corte'} ocupado={ocupado} mostrarFotos={mostrarFotos} cargado={cargado} disponible={vista==='3d'}/>
     </dialog>

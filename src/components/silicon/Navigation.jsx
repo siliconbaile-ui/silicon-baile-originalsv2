@@ -4,7 +4,7 @@ import { LayoutGrid } from 'lucide-react';
 import { AudioLines, Rocket, Bot, Puzzle, Mic, Video, Radar, Monitor, Gem, Clapperboard, Share2, SlidersHorizontal, ShieldCheck, BookMarked } from 'lucide-react';
 import { useSilicon } from '@/lib/silicon-session';
 const entries = [
-  ['Orbital Radio', AudioLines, '/orbital-radio'], ['Startup Connect', Rocket, '/'], ['Agent Connect', Bot, '/agent-connect'], ['The Club', Puzzle, '/the-club'],
+  ['Servicios', Gem, '/servicios'], ['Orbital Radio', AudioLines, '/orbital-radio'], ['Startup Connect', Rocket, '/'], ['Agent Connect', Bot, '/agent-connect'], ['The Club', Puzzle, '/the-club'],
   ['Podcast Factory', Mic, '/podcast-factory'],
   ['Meeting Studio', Video, '/meeting-studio'],
   ['Radar Editorial', Radar, null, 'Propuesta editorial', 'Anota un tema y su fuente para revisión. No se publica como noticia.'],
@@ -20,11 +20,11 @@ const radioSections = [
   ['Emisión y directo', ['Orbital Radio', 'DJ Astroturista', 'Radio Ops', 'Continuidad']],
   ['Estudio y creación', ['Podcast Factory', 'Meeting Studio', 'Creative Studio', 'Radar Editorial']],
   ['Conexiones', ['Startup Connect', 'Agent Connect', 'The Club']],
-  ['Gestión y control', ['Sponsor Center', 'Distribution Center', 'Control interno']],
+  ['Gestión y control', ['Servicios', 'Sponsor Center', 'Distribution Center', 'Control interno']],
 ];
 const entryByName = new Map(entries.map(entry => [entry[0], entry]));
 
-const frecuentes = ['Orbital Radio', 'Agent Connect', 'Podcast Factory', 'Startup Connect', 'The Club'];
+const frecuentes = ['Servicios', 'Orbital Radio', 'Agent Connect', 'Podcast Factory', 'Startup Connect', 'The Club'];
 export default function Navigation({ active, completo = false }) {
   const { close, open } = useSilicon();
   const [grupo, seleccionar] = useState(() => Math.max(0,radioSections.findIndex(([, names]) => names.includes(active))));

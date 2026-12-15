@@ -188,6 +188,7 @@ export default function AudioEngine({ children }) {
   };
   const value = {
     current, cola, status, time, duration, error, estacion, toggle, step, locucion, refrescarEstacion,
+    pausar: () => { el.current?.pause(); },
     seek: s => { if (current?.kind === 'archivo' && !presentando.current) { el.current.currentTime = s; setTime(s); } },
     reproducir: (items, i = 0) => {
       const pistas = items.map(pistaDeArchivo);

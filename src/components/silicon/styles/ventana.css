@@ -74,8 +74,10 @@
 .sb-embarcar h2 {font-size:clamp(21px,7cqw,40px);letter-spacing:-.045em;line-height:1.08;font-weight:670;text-shadow:0 3px 11px #08091b}
 .sb-embarcar a {display:inline-flex;gap:5px;align-items:center;min-height:38px;font-size:clamp(12px,3.48cqw,17px);font-weight:580;color:#fff3e8}
 .sb-embarcar svg {width:1.15em;height:1.15em}
-.sb-embarcar a:first-of-type {background:#141421ce;backdrop-filter:blur(6px);border:1px solid #efb38a8c;padding:6px .85em;border-radius:99px}
-.sb-embarcar a:last-child {padding:0 6px;color:#ffd1af}
+.sb-embarcar a.sb-embarcar-voz {background:#ffc8a1;border:1px solid #ffe0c9;padding:6px .85em;border-radius:99px;color:#241711}
+.sb-embarcar a.sb-embarcar-voz:hover {color:#241711;background:#ffe0ca}
+.sb-embarcar-rutas {display:flex;flex-wrap:wrap;gap:0 12px}
+.sb-shell .sb-embarcar .sb-embarcar-rutas a {min-height:25px;color:#ffe2cd;font-size:clamp(11px,2.8cqw,14px)}
 .sb-embarcar a:hover {color:#ffc190;text-decoration:underline}
 .sb-orbital-cover {container-type:size}
 .sb-orbital-cover::after {background:linear-gradient(0deg,#090a14f5,#0b0b1a6e 26%,transparent 50%)}

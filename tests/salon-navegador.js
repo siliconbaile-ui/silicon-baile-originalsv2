@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { join } from 'node:path';
+import { crearWav } from '../src/lib/orbital-wav.js';
 const radio='http://127.0.0.1:8798/orbital-radio';
 const foto=(p,id)=>process.env.BITACORA_EVIDENCIA && p.screenshot({path:join(process.env.BITACORA_EVIDENCIA,id+'.png')});
 
@@ -38,7 +39,7 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
   await link('Entrar al salón de Silicon Baile').click();
   await p.locator('.sbo[data-vista="3d"]').waitFor();
   await p.locator('canvas[data-tripulacion="b2bytes"]').waitFor();
-  for(const [zona,planos] of [['Pista',['Balcón','Pista central']],['Mando',['Vista al club','Mirador']],
+  for(const [zona,planos] of [['Pista',['Balcón','Galería de estribor','Pista central']],['Mando',['Vista al club','Contraplano desde popa','Mirador']],
     ['Consola',['Mezclador','Escenario']],['Estudio',['Lya','Alfi','Mesa']]]) {
     await btn(zona).click();
     for(const nombre of planos) {
@@ -48,6 +49,26 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
     assert.equal(await p.locator('.sbo').getAttribute('data-plano'),'0');
   }
   assert.equal(await p.evaluate(()=>window.tomas.length),0);
+  await btn('Consola').click();
+  await btn('Empezar a mezclar').click();
+  const mezcla=p.getByRole('dialog',{name:'Mi mezcla privada'});
+  const audio=mezcla.locator('audio');
+  const pcm=new Uint8Array(32000*12);
+  const wav=Buffer.from(crearWav(pcm));
+  for(const lado of ['A','B']) {
+    await mezcla.getByLabel('Abrir audio en '+lado).setInputFiles({name:lado+'.wav',mimeType:'audio/wav',buffer:wav});
+  }
+  assert.ok(await audio.evaluateAll(lista=>lista.length===2 && lista.every(a=>a.paused && a.src.startsWith('blob:'))));
+  for(const lado of ['A','B']) await btn('Reproducir tornamesa '+lado).click();
+  await p.waitForFunction(()=>[...document.querySelectorAll('dialog audio')].every(a=>!a.paused && a.currentTime>0));
+  await mezcla.getByRole('slider',{name:'Crossfader'}).focus();
+  await p.keyboard.press('End');
+  await mezcla.getByText('A 0% · B 100%',{exact:true}).waitFor();
+  assert.equal(await mezcla.getByRole('button',{name:/Enviar secuencia/}).count(),0);
+  await foto(p,'mezcla-local');
+  const elementos=await audio.elementHandles();
+  await btn('Cerrar').click();
+  for(const elemento of elementos) assert.ok(await elemento.evaluate(a=>a.paused && !a.isConnected));
   await btn('Mapa 2D').click();
   await p.locator('.sbo-mapa').getByText(/01 · Mando privado/).click();
   await p.locator('.sbo[data-lugar=mando]').waitFor();
@@ -94,7 +115,8 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
     await p.locator('canvas[data-tripulacion="b2bytes"]').waitFor();
     await btn('Cerrar').click();
   }
-  await btn('Lya y Alfi').click();
+  await btn('Hablar con Lya y Alfi').click();
+  await btn('Guía escrita').click();
   await p.getByPlaceholder('Tu idea para el episodio').fill('Una crónica de la órbita');
   await p.keyboard.press('4');
   await p.locator('.sbo[data-lugar=puente]').waitFor();
