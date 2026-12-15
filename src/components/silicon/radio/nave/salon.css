@@ -151,3 +151,26 @@
   .sbo-destinos :is(a,button) { padding-inline:7px; }
   .sbo-destinos svg { display:none; }
 }
+/* La hoja de voz deja visible el estudio y se retira al conectar. */
+.sbo dialog[data-voz=true] {
+  margin:auto auto max(12px,env(safe-area-inset-bottom));
+  background:linear-gradient(145deg,#26212afc,#12121bfd);
+  width:min(480px,94vw); padding:16px 20px;
+  max-height:88dvh; box-shadow:0 12px 42px #05030a99;
+}
+.sbo dialog[data-voz=true]::backdrop { backdrop-filter:none; background:linear-gradient(transparent 30%,#08071366); }
+.sbo dialog[data-voz=true] h2 { font-size:22px; }
+.sbo .sb-voces { min-width:0; gap:9px; font-size:13px; }
+.sbo .sb-voces textarea { width:100%; min-width:0; }
+.sbo .sb-voces details { color:#e3d2c9; }
+.sbo .sb-voces details[open] { display:grid; gap:6px; }
+.sbo .sb-voces summary { padding-block:3px; text-decoration:underline; text-underline-offset:3px; }
+.sbo .sb-voces .sbo-escrita { border:none; background:transparent; min-height:34px; }
+.sbo-voz-individual { display:grid; gap:7px; border-block:1px solid #ffbb882d; padding-block:10px; }
+.sbo-voz-individual strong { font-size:15px; }
+.sbo-voz-individual p { color:#e4dde3; }
+.sbo-voz-individual .sbo-primary { min-height:44px; }
+@media (max-width:520px) {
+  .sbo dialog[data-voz=true] { padding:12px 14px; }
+  .sbo dialog[data-voz=true] .sbo-row { margin-bottom:4px; }
+}

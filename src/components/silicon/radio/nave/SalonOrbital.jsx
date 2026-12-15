@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Link, useBlocker } from '@tanstack/react-router';
+import { useBlocker } from '@tanstack/react-router';
 import { Aperture, LockKeyhole } from 'lucide-react';
 import { planos } from './planos';
 import { ArrowLeft, AudioLines, ChevronRight, Crosshair, Disc3, Film, Headphones, Map, Mic, Orbit, Pause, PhoneOff, Play, X } from 'lucide-react';
@@ -163,17 +163,13 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
   const llamada=useAgentCall();
   const actual=useRef(llamada);
   actual.current=llamada;
-  const sesionVista=useRef(null);
+  const sesionVista=useRef(llamada.inicio);
   useEffect(()=>{
-    // Mostrar la mesa al conectar. Reabrir los subtítulos después no cambia de plano.
-    if(llamada.estado!=='en_llamada' || llamada.voz!=='duo' || sesionVista.current===llamada.inicio)return;
+    // Apartar el panel una sola vez al conectar. Conservar sala, cámara y borradores.
+    if(llamada.estado!=='en_llamada' || sesionVista.current===llamada.inicio)return;
     sesionVista.current=llamada.inicio;
-    situar('puente');
-    encuadrar(0);
-    verMapa(false);
-    abrir('');
-    mostrarVoz(false);
-  },[llamada.estado,llamada.inicio,llamada.voz]);
+    abrir(p=>p==='guia'?'':p);
+  },[llamada.estado,llamada.inicio]);
   useEffect(()=>{
     const fin=()=>{if(actual.current.voz==='duo' && actual.current.activa)actual.current.colgar();};
     const visibilidad=()=>{if(document.hidden)fin();};
@@ -187,6 +183,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
   const quieto=pausa || reducido || oculto || plano || Boolean(panel);
   const habla=llamada.estado==='en_llamada' && llamada.hablando && !llamada.escuchaPrivada;
 
+  function conversar(){ mostrarVoz(true); abrir('guia'); }
   function ir(id) { situar(id); encuadrar(0); pasar(0); verMapa(false); motor.current?.centrar(); }
   function mostrarFotos(fotos,atlas=false) {
     encuadrar(0);
@@ -253,14 +250,14 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
   },[panel,lugar,vista,llamada.activa]);
   const [quien,texto]=zona.guia[frase];
   const ultimo=llamada.mensajes.at(-1);
-  const tituloPanel=panel==='guia'?'Lya y Alfi':panel==='corte'?'SB001 · Revisión local':panel==='mezcla'?'Mi mezcla privada':'Mi toma privada';
+  const tituloPanel=panel==='guia'?(llamada.activa && llamada.voz==='lya'?'Lya':'Lya y Alfi'):panel==='corte'?'SB001 · Revisión local':panel==='mezcla'?'Mi mezcla privada':'Mi toma privada';
   return <section className="sbo" aria-label="Salón de Silicon Baile" data-vista={plano?'plano':vista} data-lugar={lugar} data-plano={encuadre}>
     <canvas ref={escena} tabIndex={0} className="sbo-lienzo" aria-label="Interior 3D. Arrastra para mirar. Flechas para recorrer."/>
     {plano && <div className="sbo-mapa" aria-label="Mapa de la nave">
       <button onClick={()=>ir('mando')}><LockKeyhole/>01 · Mando privado · Exterior</button>
       <button onClick={()=>ir('puente')}>03 Crear<br/>Estudio</button>
       <button onClick={()=>ir('mesa')}>02 Silicon Baile<br/>Consola</button>
-      <Link to="/agent-connect">04 Conectar<br/>Agentes</Link>
+      <button onClick={conversar}>04 Conectar<br/>Lya y Alfi</button>
       <button onClick={()=>ir('esclusa')}>05 Embarque → Pista</button>
     </div>}
     <div className="sbo-top">
@@ -300,19 +297,19 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
           : <button onClick={llamada.alternarMicro}>{llamada.muted?'Activar micrófono':'Silenciar'}</button>)}
         <button onClick={llamada.colgar}><PhoneOff/>Colgar</button>
       </div>}
-      {!llamada.activa && !panel && llamada.voz==='duo' && llamada.error &&
+      {!llamada.activa && !panel && llamada.error &&
         <p role="alert" className="sbo-caption">{llamada.error}</p>}
       <div className="sbo-destinos">
         <nav aria-label="Recorrer el salón">{zonas.map(({id,nombre,icono:Icon})=>
           <button key={id} aria-current={lugar===id?'step':undefined} onClick={()=>ir(id)}><Icon/>{nombre}</button>)}</nav>
         <div className="sbo-row">
-          <button className="sbo-primary" onClick={()=>{mostrarVoz(true);abrir('guia');}}><AudioLines/>{llamada.activa?'Subtítulos':'Hablar con Lya y Alfi'}</button>
+          <button className="sbo-primary" onClick={conversar}><AudioLines/>{llamada.activa?'Subtítulos':'Hablar con Lya y Alfi'}</button>
           {lugar==='puente'&&<button onClick={()=>abrir('toma')}><Mic/>Mi toma</button>}
           {lugar==='mesa'&&<button onClick={()=>abrir('mezcla')} disabled={llamada.activa}><Headphones/>Empezar a mezclar</button>}
         </div>
       </div>
     </div>
-    <dialog ref={dialogo} onCancel={()=>abrir('')} aria-label={tituloPanel} data-panel={panel}>
+    <dialog ref={dialogo} onCancel={()=>abrir('')} aria-label={tituloPanel} data-panel={panel} data-voz={panel==='guia' && (dialogoVoz || llamada.activa)}>
       <div className="sbo-row"><h2>{tituloPanel}</h2>
         <button onClick={()=>abrir('')} aria-label="Cerrar"><X/></button></div>
       {panel==='guia' && <div>
@@ -324,7 +321,6 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
             :<><p><strong>Alfi</strong> · Entendí «{idea.trim()}». ¿Lo dejamos como objetivo de tu toma?</p>
               <button className="sbo-primary" onClick={()=>{escribir(idea.trim());proponer('');preguntar(false);ir('puente');abrir('toma');}}>Confirmar y abrir el estudio</button></>}
           <button onClick={()=>mostrarVoz(true)}>Voz con ElevenLabs</button>
-          <Link to="/agent-connect">Abrir Agent Connect</Link>
         </>}
         {(dialogoVoz || llamada.activa) && <Voces llamada={llamada} volver={()=>mostrarVoz(false)}/>}
       </div>}

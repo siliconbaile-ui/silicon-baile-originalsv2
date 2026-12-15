@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { fromJSON } from 'seroval';
 import { resolverRpc } from './fixtures/rpc-local.js';
 import { abrirFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
+import { VERSION_CONSENTIMIENTO_LLAMADA } from '../src/lib/agente-consentimiento.js';
 import { VERSION_DUO } from '../src/lib/salon-voz.js';
 
 test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e interrupción', {timeout:65000},async t=>{
@@ -15,8 +16,9 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   t.after(()=>b.close());
   const p=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
   p.setDefaultTimeout(12000);
-  const rpc=await resolverRpc('sesionSalon','cerrarAgente');
-  const acciones=[],errores=[];
+  const rpc=await resolverRpc('sesionSalon','cerrarAgente','iniciarAgente','estadoVozPruebaLya');
+  const acciones=[],errores=[],individuales=[];
+  const lya='wss://lya.invalid/cabina';
   let canal, cierres=0, conexiones=0;
   let diagnostico={estado:'vinculo',ajustes:['ELEVENLABS_GRANT_WORKSPACE_ID','SB_DUO_AGENT_ID','SB_DUO_VERSION_ID','SB_DUO_VERSION_AUTORIZADA']};
   p.on('pageerror',e=>errores.push(e.message));
@@ -34,6 +36,12 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
     const req=r.request(),u=new URL(req.url());
     if(u.origin!==origen)return r.abort();
     if(u.pathname.endsWith('/entities/User/me'))return r.fulfill({json:{...cuentasStartupFixture.emisor,role:'admin'}});
+    if(u.pathname===rpc.estadoVozPruebaLya)return r.fulfill({json:{result:{enPruebas:true,configurada:true,vozHabitual:false,perfil:{listo:true}}}});
+    if(u.pathname===rpc.iniciarAgente){
+      individuales.push(fromJSON(req.postDataJSON()).data);
+      return r.fulfill({json:{result:individuales.length===1?{disponible:false,motivo:'Ensayo sin autorización.'}:
+        {disponible:true,signed_url:lya,variables:{},herramientas:true}}});
+    }
     if(req.method()==='POST'){
       if(u.pathname.includes('/analytics/') || u.pathname.includes('/app-logs/'))return r.fulfill({status:204});
       if(u.pathname===rpc.sesionSalon){
@@ -49,8 +57,9 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
       'Base44-Service-Authorization':'Bearer fixture-local','X-Data-Env':'dev'}});
   });
   await p.routeWebSocket(/.*/,ws=>{
-    if(ws.url()!==url){errores.push('Conexión externa');return ws.close();}
+    if(ws.url()!==url && ws.url()!==lya){errores.push('Conexión externa');return ws.close();}
     conexiones++;
+    assert.equal(ws.url(),conexiones===1?url:lya);
     ws.onMessage(raw=>{
       if(JSON.parse(raw).type!=='conversation_initiation_client_data')return;
       canal=ws;
@@ -68,6 +77,8 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   assert.equal(await btn('Llamar al dúo').count(),0);
   assert.deepEqual(await pistas(),[]);
   assert.equal(conexiones,0);
+  assert.equal(await p.locator('.sbo a[href*="agent-connect"]').count(),0);
+  assert.deepEqual(individuales,[]);
   diagnostico={estado:'listo'};
   await btn('Comprobar dúo sin llamar').click();
   const aceptar=p.getByRole('checkbox',{name:/Autorizo enviar mi voz/});
@@ -98,5 +109,47 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   assert.deepEqual(await pistas(),['ended']);
   assert.equal(cierres,1);
   assert.equal(await sala.locator('.sbo-caption').count(),0);
+  assert.deepEqual(individuales,[]);
+
+  // SB-S4-05 · Alfi no está autorizado. Solo la elección expresa inicia a Lya.
+  diagnostico={estado:'vinculo',ajustes:['ELEVENLABS_GRANT_WORKSPACE_ID']};
+  const original=p.url();
+  const lienzo=await p.locator('.sbo-lienzo').elementHandle();
+  await btn('Mapa 2D').click();
+  await p.getByRole('button',{name:/04 Conectar/}).click();
+  const hablar=btn('Aceptar y hablar con Lya de prueba');
+  await hablar.waitFor();
+  assert.deepEqual(individuales,[]);
+  await hablar.click();
+  await p.getByText('Ensayo sin autorización.',{exact:true}).waitFor();
+  assert.deepEqual(await pistas(),['ended']);
+  assert.equal(conexiones,1);
+  await btn('Cerrar').click();
+  await btn('Volver a 3D').click();
+  await btn('Cambiar plano a Lya').click();
+  const primerPlano=p.locator('.sbo[data-lugar=puente][data-plano="1"]');
+  await primerPlano.waitFor();
+  await btn('Hablar con Lya y Alfi').click();
+  await hablar.click();
+  await primerPlano.locator('.sbo-caption b').getByText('Lya',{exact:true}).waitFor();
+  assert.equal(await p.getByRole('dialog').count(),0);
+  assert.equal(conexiones,2);
+  assert.deepEqual(individuales,[0,1].map(()=>({aceptado:true,version:VERSION_CONSENTIMIENTO_LLAMADA,
+    usar_memoria:false,usar_agent_connect:false,probar_herramientas:true})));
+  await btn('Pista').click();
+  await p.locator('.sbo-call').getByRole('button',{name:'Silenciar',exact:true}).click();
+  await btn('Subtítulos').click();
+  await p.getByLabel('Mensaje de la llamada').fill('Conversamos aquí');
+  await btn('Enviar a la llamada').click();
+  await p.locator('.sb-subtitulos').getByText(/Conversamos aquí/).waitFor();
+  await btn('Cerrar').click();
+  await btn('Estudio').click();
+  assert.equal(p.url(),original);
+  assert.ok(await lienzo.evaluate(el=>el===document.querySelector('.sbo-lienzo')));
+  assert.deepEqual(await pistas(),['ended','live']);
+  await btn('Colgar').click();
+  await btn('Hablar con Lya y Alfi').waitFor();
+  assert.deepEqual(await pistas(),['ended','ended']);
+  assert.equal(acciones.filter(a=>a.accion==='llamar').length,1);
   assert.deepEqual(errores,[]);
 });

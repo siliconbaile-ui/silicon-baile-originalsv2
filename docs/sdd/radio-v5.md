@@ -30,3 +30,11 @@ RAD-02. A 390 × 844, iniciar un original del catálogo, entrar al observatorio,
 | AGT-03 · Hablar desde Radio | El botón de portada abre el estudio 3D y comprueba el dúo. Un perfil autorizado muestra el consentimiento y el inicio de una sola llamada. | Sin configuración válida se muestra el diagnóstico. Abrir la cabina no pide micrófono ni abre una llamada. La guía escrita permanece accesible. |
 | RAD-02 · Lado opuesto | Desde Pista se puede mirar por la galería de estribor y desde Mando se puede mirar desde popa hacia el puente. | El mando sigue siendo privado. Los planos no requieren sonido ni animación continua. |
 | POD-05 · Mezclar a bordo | En Consola se abre una mesa A/B dentro del salón. Cargar un audio local por lado, reproducir y cruzar el fader. Cerrar detiene ambas pistas. | Los archivos locales no se suben. Abrir la mesa no reproduce nada. La mezcla del salón no ofrece controles de emisión. |
+
+## AGT-03 · Conversación dentro de la cabina
+
+El mapa, la guía y el acceso directo abren el mismo panel del salón. Ningún control de conversación navega a Agent Connect. Se mantienen el lienzo, la cámara, la toma y el reproductor. El panel se aparta al conectar y los controles de voz permanecen disponibles durante el recorrido.
+
+- Dúo. Usar exclusivamente sesionSalon con versión y consentimiento del dúo. Si no está listo, explicar que Alfi no participa. Nunca iniciar otra llamada como sustitución automática.
+- Lya. Consultar estadoVozPruebaLya e iniciarAgente con el consentimiento vigente, sin memoria ni mensajes de la mesa. El perfil de ensayo exige administrador, datos de prueba, verificación del perfil y autorización de herramientas. Elegirlo explícitamente. Los visitantes sin sesión conservan la guía.
+- Regresión en tests/salon-duo-navegador.js. Comprobar con sesiones sintéticas que entrar no abre el micrófono, denegar no crea un canal, la elección explícita de Lya no arranca el dúo y el dúo no llama al perfil individual. Cambiar de vista, silenciar, escribir y colgar sin perder la escena ni duplicar conexiones. Una llamada real requiere perfiles habilitados por el servidor.
