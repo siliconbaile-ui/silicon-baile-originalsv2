@@ -70,4 +70,3 @@ export function resumenSolicitud(lineas,moneda){
  '\nPor completar antes de contratar: objetivo, responsable, fechas, franjas, idiomas, revisiones, derechos, condiciones de pago y aprobación de la versión final.',
  ].join('\n')};
 }
-

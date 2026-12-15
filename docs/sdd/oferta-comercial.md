@@ -9,4 +9,3 @@ Ruta pública /servicios, accesible desde Servicios en el menú. La página cons
 - COM-05: comprobar vista a 390 × 844 y escritorio. El documento exterior no desplaza, el contenido largo dispone de controles y paneles internos. No cargar agentes, pedir micrófono o comenzar reproducción al entrar.
 
 Evidencia del catálogo fuente en el documento comercial del 15 de diciembre de 2026. Mezcla automática todavía pendiente. Este cambio no toca el motor de DJ, voces, entidades ni precios compartidos.
-

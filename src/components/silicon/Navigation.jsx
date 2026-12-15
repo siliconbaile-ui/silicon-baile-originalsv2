@@ -50,4 +50,3 @@ export default function Navigation({ active, completo = false }) {
     </>}
   </nav>;
 }
-

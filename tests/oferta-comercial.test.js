@@ -28,4 +28,3 @@ test('Piezas creativas se miden por segundos y no por minutos de programa',()=>{
  assert.equal(calcularLinea(l).minutos,2);
  assert.match(resumenSolicitud([l],'CLP').texto,/de 60 s/);
 });
-

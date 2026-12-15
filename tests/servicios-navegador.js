@@ -45,4 +45,3 @@ test('COM-01 · oferta, cálculo y descarga privada a escritorio y móvil',{time
   await p.close();
  }
 });
-

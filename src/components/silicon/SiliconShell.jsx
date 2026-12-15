@@ -29,4 +29,3 @@ export default function SiliconShell({ children }) {
     <PlayerBar room={room} station={station} /><PrototypeDialog active={active} /><AgentCallDock />
   </div></AgentCallProvider></AudioEngine></SiliconSession>;
 }
-
