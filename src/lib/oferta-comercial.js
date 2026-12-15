@@ -5,7 +5,7 @@ export const servicios = [
   {id:'avisos',nombre:'Campañas y auspicios',area:'Brand Radio',titulo:'Haz que tu marca se escuche.',descripcion:'Avisos, menciones y auspicios identificados. Separa la creación de la pieza de sus apariciones.',unidad:'inserción',duraciones:[15,30,60],defecto:30,estado:'A medida',incluye:['Pauta por fechas','Franja por acordar','Comprobante definido'],limite:'Producción del aviso separada. Reserva sujeta a inventario y evidencia de emisión.'},
   {id:'agentes',nombre:'Conversaciones con agentes',area:'Agent Connect',titulo:'Empieza conversando.',descripcion:'Explora una idea con Lya o con el dúo Lya y Alfi. Texto, voz y contexto autorizado.',unidad:'minuto',duraciones:[],defecto:1,estado:'Piloto privado',incluye:['Voces de IA identificadas','Sesión privada','Acta con permiso aparte'],limite:'El dúo tiene un límite actual de 2 minutos por sesión en la rama autorizada. La bolsa no amplía ese límite.'},
   {id:'reuniones',nombre:'Reuniones y actas',area:'Meeting Studio',titulo:'Convierte conversaciones en acuerdos.',descripcion:'Prepara la agenda, reúne aportes y conserva el acta y las tareas expresamente acordadas.',unidad:'sesión',duraciones:[30,60,90],defecto:60,estado:'Acta demostrada',incluye:['Agenda y moderación acordadas','Acta y transcripción','Tareas explícitas'],limite:'Grabación audiovisual y videoconferencia se validan por separado.'},
-  {id:'musica',nombre:'Música y experiencias',area:'DJ Astroturista',titulo:'Encuentra el sonido de tu viaje.',descripcion:'Curaduría, identidad sonora y experiencias dentro de la nave de Silicon Baile.',unidad:'hora',duraciones:[],defecto:60,estado:'A medida',incluye:['Selección musical','Diseño de experiencia','Repertorio por acordar'],limite:'Licencias aparte. La mezcla automática persistente continúa en desarrollo.'},
+  {id:'musica',nombre:'Música y experiencias',area:'DJ Astroturista',titulo:'Encuentra el sonido de tu viaje.',descripcion:'Curaduría, identidad sonora y experiencias dentro de la nave de Silicon Baile.',unidad:'hora',duraciones:[],defecto:60,estado:'A medida',incluye:['Selección musical','Diseño de experiencia','Repertorio por acordar'],limite:'Licencias aparte. La mezcla privada dura mientras esté abierta la sesión.'},
 ];
 export const paquetes = [
  {nombre:'Founder On Air',id:'podcast',cantidad:1,duracion:25,descripcion:'Una entrevista de 25 min y una ronda de revisión por acordar.'},
@@ -24,7 +24,7 @@ export const areas=[
  ['Agent Connect','Lya y mesas moderadas. Dúo en piloto privado.'],
  ['The Club','Encuentros y comunidad con operación por confirmar.'],
  ['Meeting Studio','Agenda, aportes, actas y tareas.'],
- ['DJ Astroturista','Preescucha A/B y selección musical. Continuidad automática en desarrollo.'],
+ ['DJ Astroturista','Preescucha A/B y selección musical. Mezcla automática en tu pestaña.'],
  ['Radar Editorial','Temas y fuentes para revisión editorial.'],
  ['Creative Originals','Identidad sonora, escenas y producción a medida.'],
  ['Sponsor Center','Propuestas de auspicio. Contratación automática pendiente.'],

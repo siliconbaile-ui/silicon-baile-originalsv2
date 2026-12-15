@@ -10,6 +10,9 @@ import { prepararLocucion } from '@/lib/locutor.functions';
 import { conectarAnalizador, segundosReproducidos } from '@/lib/audio-graph';
 import { ahoraChile, programaEn } from '@/lib/radio-constantes';
 
+import { crearDj } from './dj-auto';
+import { escucharBanco } from './banco-dj.functions';
+
 const Engine = createContext(null);
 const ERRORES = { 2: 'Se cortó la red al cargar el audio.', 3: 'El navegador no pudo decodificar el archivo.', 4: 'La fuente no está disponible o su formato no es compatible.' };
 export const pistaDeArchivo = a => ({
@@ -27,10 +30,23 @@ export function colaEstacion({ programas = [], catalogo = [] } = {}) {
   return [...propias, ...resto].map(pistaDeArchivo);
 }
 
-// The app's only <audio> element: every route and every control drives this single instance.
+// One persistent transport. The private mixer takes exclusive focus from the radio.
 export default function AudioEngine({ children }) {
   const { data, open } = useSilicon();
   const { user } = useAuth();
+  const motorDj=useRef(null);
+  const [dj,verDj]=useState(null);
+  const [seleccionDj,elegirDj]=useState([]);
+  function pararDj(){
+    motorDj.current?.destruir();
+    motorDj.current=null;
+    verDj(null);
+  }
+  useEffect(()=>{
+    pararDj();
+    elegirDj([]);
+    return ()=>{motorDj.current?.destruir();motorDj.current=null;};
+  },[user?.id,user?.role]);
   const el = useRef(null);
   const graph = useRef(null);
   const intentos = useRef(0);
@@ -54,6 +70,7 @@ export default function AudioEngine({ children }) {
   const current = cola.items[cola.index] ?? null;
 
   useEffect(() => {
+    motorDj.current?.volumen(data.volume/100);
     if (graph.current) graph.current.gain.gain.value = data.volume / 100;
     else if (el.current) el.current.volume = data.volume / 100;
   }, [data.volume]);
@@ -69,7 +86,7 @@ export default function AudioEngine({ children }) {
   }, [status, cola.index, cola.lineal, cola.items]);
 
   const fallo = err => {
-    if (err?.name === 'AbortError') return;
+    if (motorDj.current || err?.name === 'AbortError') return;
     setStatus('error');
     setError(err?.name === 'NotAllowedError' ? 'El navegador bloqueó el inicio. Pulsa play otra vez.' : 'No se pudo iniciar la reproducción.');
   };
@@ -77,6 +94,7 @@ export default function AudioEngine({ children }) {
   const iniciar = async (items, index, desde = 0, lineal = false, conVoz = true) => {
     const pista = items[index];
     if (!pista) return;
+    pararDj();
     graph.current ??= conectarAnalizador(el.current, data.volume / 100);
     graph.current?.ctx.resume();
     intentos.current = 0;
@@ -149,6 +167,10 @@ export default function AudioEngine({ children }) {
     verificados.current.add(current.id);
     registrarReproduccion({ data: { id: current.id, segundos, navegador: navigator.userAgent.slice(0, 200) } }).catch(() => verificados.current.delete(current.id));
   };
+  function diferir(fn,t){
+    const inicio=turno.current;
+    setTimeout(()=>{if(el.current && inicio===turno.current && !motorDj.current)fn();},t);
+  }
   const handlers = {
     onLoadedMetadata: e => { const a = e.currentTarget; if (Number.isFinite(a.duration)) setDuration(a.duration); if (salto.current) { a.currentTime = Number.isFinite(a.duration) && salto.current >= a.duration ? 0 : salto.current; salto.current = 0; } },
     onTimeUpdate: e => { setTime(e.currentTarget.currentTime); recordar(e.currentTarget); verificar(e.currentTarget); },
@@ -159,7 +181,7 @@ export default function AudioEngine({ children }) {
       if (presentando.current) return entregar();
       if (!cola.lineal) { try { guardarPosicion(window.sessionStorage, current, 0); } catch { /* Storage is optional. */ } }
       // A live signal should not end: reconnect instead of leaving the listener in silence.
-      if (current?.kind === 'senal') return setTimeout(() => iniciar(cola.items, 0, 0), 1500);
+      if (current?.kind === 'senal') return diferir(() => iniciar(cola.items, 0, 0), 1500);
       if (cola.lineal) return siguiente();
       if (cola.index < cola.items.length - 1 || data.repeat) step(1); else setStatus('ended');
     },
@@ -169,14 +191,14 @@ export default function AudioEngine({ children }) {
       if (cola.lineal && e.currentTarget.error?.code === 2 && intentos.current < 1) {
         intentos.current += 1;
         setStatus('buffering');
-        setTimeout(() => { el.current.load(); el.current.play().catch(fallo); }, 1200);
+        diferir(() => { el.current.load(); el.current.play().catch(fallo); }, 1200);
         return;
       }
       if (cola.lineal && e.currentTarget.error?.code === 2) return siguiente();
       if (current?.kind === 'senal' && intentos.current < 3) {
         const n = ++intentos.current;
         setStatus('buffering');
-        setTimeout(() => { el.current.load(); el.current.play().catch(fallo); }, 1500 * 2 ** n);
+        diferir(() => { el.current.load(); el.current.play().catch(fallo); }, 1500 * 2 ** n);
         return;
       }
       // If a configured external mount dies, the station keeps emitting from the cabin instead of falling silent.
@@ -186,7 +208,21 @@ export default function AudioEngine({ children }) {
       setError(ERRORES[e.currentTarget.error?.code] || 'No se pudo reproducir esta fuente.');
     },
   };
+  function mezclar(lista=seleccionDj,indice=0,desde=0){
+    if(!lista[indice])return;
+    turno.current++;
+    presentando.current=null;
+    el.current.pause();
+    el.current.removeAttribute('src');
+    el.current.load();
+    setStatus('idle');setCola({items:[],index:-1});setTime(0);setDuration(0);setError('');setLocucion(null);
+    pararDj();
+    elegirDj(lista);
+    motorDj.current=crearDj(verDj,data.volume/100,undefined,id=>escucharBanco({data:{id}}));
+    motorDj.current.iniciar(lista,indice,desde);
+  }
   const value = {
+    dj,seleccionDj,elegirDj,mezclar,pararDj,
     current, cola, status, time, duration, error, estacion, toggle, step, locucion, refrescarEstacion,
     pausar: () => { el.current?.pause(); },
     seek: s => { if (current?.kind === 'archivo' && !presentando.current) { el.current.currentTime = s; setTime(s); } },
@@ -204,7 +240,16 @@ export default function AudioEngine({ children }) {
     reintentar: () => iniciar(cola.items, cola.index, current?.kind === 'archivo' ? time : 0),
     analyser: () => graph.current?.analyser ?? null,
   };
-  return <Engine.Provider value={value}>{children}<audio ref={el} crossOrigin="anonymous" preload="none" hidden {...handlers} /></Engine.Provider>;
+  if(dj) Object.assign(value,{
+    current:{...dj.lista[dj.indice],kind:'dj',autoria:'DJ Astroturista · Mezcla privada'},
+    cola:{items:dj.lista,index:dj.indice},status:dj.estado,time:dj.tiempo,duration:dj.duracion,
+    error:dj.estado==='error'?'No se pudo reproducir la mezcla. Prueba otra pista.':'',
+    toggle:()=>motorDj.current?.toggle(),step:dir=>motorDj.current?.mover(dir),
+    pausar:()=>motorDj.current?.pausa(),seek:s=>motorDj.current?.buscar(s),
+    reintentar:()=>motorDj.current?.toggle(),analyser:()=>dj.analyser,
+    repetirDj:()=>motorDj.current?.repetir(),irDj:i=>motorDj.current?.saltar(i),
+  });
+  return <Engine.Provider value={value}>{children}<audio ref={el} crossOrigin="anonymous" preload="none" hidden {...(dj?{}:handlers)} /></Engine.Provider>;
 }
 
 export const useAudio = () => useContext(Engine);

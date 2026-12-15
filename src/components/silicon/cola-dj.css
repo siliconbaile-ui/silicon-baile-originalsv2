@@ -1,0 +1,21 @@
+.sb-set,.sb-set-grid>div,.sb-set-list{display:grid;gap:9px;min-width:0;align-content:start}
+.sb-set header,.sb-set footer,.sb-set-track,.sb-set-modos,.sb-set label,.sb-set button{display:flex;align-items:center;gap:8px;min-width:0}
+.sb-set header{padding:12px;background:linear-gradient(110deg,#482e29,#211e31);border-radius:16px}
+.sb-set header div,.sb-set-track button:first-child{flex:1;min-width:0}
+.sb-set small{display:block;color:#c9bec3;font-size:12px;line-height:1.4}
+.sb-set header strong,.sb-set button span{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.sb-set header>svg,.sb-set b,.sb-set-track[data-current=true],.sb-set label{color:#ffbd88}
+.sb-set-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sb-set-list{max-height:min(26vh,250px);overflow:auto}
+.sb-set-track{gap:2px;border-bottom:1px solid #ffffff1f}
+.sb-set button,.sb-set label,.sb-set-modos button,.sb-set input{border-radius:12px;padding:8px 12px;font-size:14px;cursor:pointer;min-height:38px;border:1px solid #ffffff24;background:#151521}
+.sb-set button svg,.sb-set label svg{width:17px;height:17px;flex-shrink:0}
+.sb-set .sb-set-list button{justify-content:flex-start;text-align:left;border:none;border-radius:9px;padding:8px;background:#ffffff07}
+.sb-set label{display:flex!important;position:relative;justify-content:center}
+.sb-set label:focus-within{outline:2px solid}
+.sb-set label input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.sb-set footer,.sb-set-modos{flex-wrap:wrap;justify-content:center}
+.sb-set-modos{margin-bottom:10px}
+.sb-set button:disabled{opacity:.5}
+.sb-set .sbo-primary,.sb-set-modos button[aria-pressed=true],.sbo .sb-set-modos button[aria-pressed=true]{background:#ffbf8c;color:#23160f}
+@media(max-width:650px){.sb-set-grid{grid-template-columns:minmax(0,1fr);gap:8px}.sb-set-list{max-height:15dvh}.sb-set,.sb-set-grid>div{gap:6px}.sb-set header{padding:8px}.sb-set header>svg{display:none}.sb-set footer button{font-size:12px;padding:6px 10px}}
