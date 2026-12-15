@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import ColaDj from './ColaDj';
+import { bancoDj, escucharBanco } from '@/lib/banco-dj.functions';
+import { pistasLocales, unirPistas } from '@/lib/dj-auto';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { AudioLines, Disc3, Loader2, Pause, Play, Radio, RotateCcw, Square } from 'lucide-react';
 import { useRouter } from '@tanstack/react-router';
@@ -28,7 +31,7 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
       </div>
       <div className="grid min-w-0 flex-1 gap-3">
         <div className="grid gap-1">
-          <label className="sb-eyebrow" htmlFor={id}>Pista autorizada</label>
+          <label className="sb-eyebrow" htmlFor={id}>Seleccionar pista</label>
           <select id={id} className="sb-input w-full" value={pista?.local ? '' : pista?.id || ''} onChange={e => onElegir(e.target.value)} disabled={!pistas.length}>
             {(!pistas.length || !pista || pista.local) && <option value="" disabled>{pistas.length ? 'Selecciona del catálogo' : 'Catálogo vacío'}</option>}
             {pistas.map(item => <option key={item.id} value={item.id}>{item.titulo}{item.autoria ? ` · ${item.autoria}` : ''}</option>)}
@@ -58,9 +61,17 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
   </article>;
 }
 
-export default function DjBooth({ catalogo = [], programaActual = null, local = false }) {
+export default function DjBooth({ catalogo = [], programaActual = null, local = false, bailar }) {
   const { user } = useAuth();
-  const { refrescarEstacion, pausar: pausarRadio } = useAudio();
+  const { refrescarEstacion, pausar: pausarRadio, mezclar, dj } = useAudio();
+  const [modo,cambiar]=useState(local?'auto':'manual');
+  const banco=useQuery({queryKey:['dj-privado',user?.id],queryFn:()=>bancoDj(),enabled:user?.role==='admin' && (local||modo==='auto'),retry:false,gcTime:0});
+  const opciones=local?unirPistas(catalogo,banco.data||[]):catalogo;
+  function entregar(lista,indice=0,desde=0,salir=false){
+    pausar('a');pausar('b');
+    mezclar(lista,indice,desde);
+    if(salir)bailar?.();
+  }
   const router = useRouter();
   const agregarSet = useServerFn(agregarSetDjAParrilla);
   const audioA = useRef(null);
@@ -85,14 +96,14 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
   useEffect(() => {
     if (!catalogo.length) return;
     setSeleccion(actual => {
-      const existe = id => Object.values(archivos.current).some(archivo => archivo.id === id) || catalogo.some(pista => pista.id === id);
+      const existe = id => Object.values(archivos.current).some(archivo => archivo.id === id) || banco.data?.some(p=>p.id===id) || catalogo.some(pista => pista.id === id);
       const siguiente = {
         a: existe(actual.a) ? actual.a : catalogo[0]?.id || '',
         b: existe(actual.b) ? actual.b : catalogo[1]?.id || catalogo[0]?.id || '',
       };
       return siguiente.a === actual.a && siguiente.b === actual.b ? actual : siguiente;
     });
-  }, [catalogo]);
+  }, [catalogo,banco.data]);
 
   useEffect(() => {
     const elementos = [audioA.current, audioB.current];
@@ -106,14 +117,24 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
     };
   }, []);
 
-  const pistaA = seleccion.a === 'archivo:a' ? archivos.current.a : catalogo.find(pista => pista.id === seleccion.a);
-  const pistaB = seleccion.b === 'archivo:b' ? archivos.current.b : catalogo.find(pista => pista.id === seleccion.b);
+  const pistaA = seleccion.a === 'archivo:a' ? archivos.current.a : opciones.find(pista => pista.id === seleccion.a);
+  const pistaB = seleccion.b === 'archivo:b' ? archivos.current.b : opciones.find(pista => pista.id === seleccion.b);
 
   useEffect(() => {
+    if(modo!=='manual')return;
+    let cancelado=false;
     for (const lado of ['a', 'b']) {
       const audio = (lado === 'a' ? audioA : audioB).current;
       const pista = lado === 'a' ? pistaA : pistaB;
       if (!audio) continue;
+      if(pista?.privada){
+        audio.pause();audio.removeAttribute('src');audio.load();
+        actualizar(lado,{estado:'cargando',actual:0,duracion:0});
+        escucharBanco({data:{id:pista.id}}).then(url=>{
+          if(!cancelado){audio.src=url;actualizar(lado,{estado:'lista'});}
+        }).catch(()=>{if(!cancelado)actualizar(lado,{estado:'error'});});
+        continue;
+      }
       const src = pista?.local ? pista.src : pista ? `/api/audio/${encodeURIComponent(pista.id)}` : null;
       if (audio.getAttribute('src') === src) continue;
       audio.pause();
@@ -122,7 +143,8 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
       audio.load();
       setDecks(actual => ({ ...actual, [lado]: { estado: 'lista', actual: 0, duracion: 0 } }));
     }
-  }, [pistaA, pistaB]);
+    return ()=>{cancelado=true;};
+  }, [pistaA, pistaB,modo]);
 
   function actualizarMezcla(valor) {
     setMezcla(valor);
@@ -188,7 +210,7 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
   function elegirArchivo(lado, archivo) {
     const anterior = archivos.current[lado];
     const id = 'archivo:' + lado;
-    archivos.current[lado] = { id, titulo: archivo.name, local: true, src: URL.createObjectURL(archivo) };
+    archivos.current[lado] = { id, titulo: archivo.name, file: archivo, local: true, src: URL.createObjectURL(archivo) };
     if (anterior) URL.revokeObjectURL(anterior.src);
     elegir(lado, id);
   }
@@ -206,6 +228,11 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
   const admin = user?.role === 'admin';
   const puedePublicar = admin && programaActual?.id && pistaA?.id && pistaB?.id && pistaA.id !== pistaB.id;
   return <section id="cabina-dj" className={local ? 'sb-dj-local grid gap-3' : 'sb-surface grid scroll-mt-24 gap-5 p-4 md:p-6'} aria-labelledby="cabina-dj-titulo">
+    <div className="sb-set-modos">
+      <button aria-pressed={modo==='auto'} onClick={()=>{pausar('a');pausar('b');cambiar('auto');}}>DJ automático</button>
+      <button aria-pressed={modo==='manual'} onClick={()=>cambiar('manual')}>Mezclar a mano</button>
+    </div>
+    {modo==='auto'?<ColaDj catalogo={catalogo} banco={banco} entregar={entregar} bailar={bailar}/>:<>
     <header className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-start">
       <div className="grid gap-2">
         <p className="sb-eyebrow flex items-center gap-2"><AudioLines className="h-4 w-4" />DJ Astroturista · Cabina A/B</p>
@@ -222,11 +249,11 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
             aria-pressed={deckActivo === lado} onClick={() => setDeckActivo(lado)}>Deck {lado}</button>)}
         </div>
         <div className="sb-dj-decks grid gap-4" data-activo={deckActivo}>
-          <Deck lado="A" pista={pistaA} pistas={catalogo} estado={decks.a.estado} tiempoActual={decks.a.actual} duracion={decks.a.duracion}
+          <Deck lado="A" pista={pistaA} pistas={opciones} estado={decks.a.estado} tiempoActual={decks.a.actual} duracion={decks.a.duracion}
             onArchivo={local ? archivo => elegirArchivo('a', archivo) : undefined}
             onElegir={id => elegir('a', id)} onPlay={() => reproducir('a')} onPausa={() => pausar('a')} onDetener={() => detener('a')}
             onSeek={valor => { if (audioA.current) audioA.current.currentTime = valor; }} />
-          <Deck lado="B" pista={pistaB} pistas={catalogo} estado={decks.b.estado} tiempoActual={decks.b.actual} duracion={decks.b.duracion}
+          <Deck lado="B" pista={pistaB} pistas={opciones} estado={decks.b.estado} tiempoActual={decks.b.actual} duracion={decks.b.duracion}
             onArchivo={local ? archivo => elegirArchivo('b', archivo) : undefined}
             onElegir={id => elegir('b', id)} onPlay={() => reproducir('b')} onPausa={() => pausar('b')} onDetener={() => detener('b')}
             onSeek={valor => { if (audioB.current) audioB.current.currentTime = valor; }} />
@@ -244,7 +271,15 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
           {publicacion.error && <p className="text-sm text-destructive" role="alert">{publicacion.error.message || 'No se pudo agregar el set a la parrilla.'}</p>}
         </div>}
       </>}
-    <audio ref={audioA} preload="none" hidden onLoadedMetadata={e => actualizar('a', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('a', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('a', { estado: 'reproduciendo' })} onPause={e => actualizar('a', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('a')} onError={() => actualizar('a', { estado: 'error' })} />
-    <audio ref={audioB} preload="none" hidden onLoadedMetadata={e => actualizar('b', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('b', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('b', { estado: 'reproduciendo' })} onPause={e => actualizar('b', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('b')} onError={() => actualizar('b', { estado: 'error' })} />
+    {local && (pistaA||pistaB) && <button className="sbo-primary" onClick={()=>{
+      const primeroB=pistaB && (!pistaA || (audioA.current.paused && !audioB.current.paused) || (!audioB.current.paused && mezcla>0));
+      const pares=primeroB?[pistaB,pistaA]:[pistaA,pistaB];
+      const pistas=pares.filter(Boolean).map(p=>p.file?pistasLocales([p.file])[0]:p).filter(Boolean);
+      entregar(unirPistas([],pistas),0,(primeroB?audioB:audioA).current.currentTime,true);
+    }}>Dejar los platos al DJ y bailar</button>}
+    {dj && <small>La preescucha manual pausa la sesión automática.</small>}
+    </>}
+    <audio crossOrigin="anonymous" ref={audioA} preload="none" hidden onLoadedMetadata={e => actualizar('a', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('a', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('a', { estado: 'reproduciendo' })} onPause={e => actualizar('a', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('a')} onError={() => actualizar('a', { estado: 'error' })} />
+    <audio crossOrigin="anonymous" ref={audioB} preload="none" hidden onLoadedMetadata={e => actualizar('b', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('b', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('b', { estado: 'reproduciendo' })} onPause={e => actualizar('b', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('b')} onError={() => actualizar('b', { estado: 'error' })} />
   </section>;
 }

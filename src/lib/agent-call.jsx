@@ -17,7 +17,7 @@ export default function AgentCallProvider({ children }) {
   }, [activa]);
 
   const empezar = consentimiento => {
-    if (status === 'playing') { reanudar.current = true; toggle(); }
+    if (['playing','loading','buffering'].includes(status)) { reanudar.current = true; toggle(); }
     call.empezar(consentimiento);
   };
 

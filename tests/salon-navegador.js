@@ -52,6 +52,7 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
   await btn('Consola').click();
   await btn('Empezar a mezclar').click();
   const mezcla=p.getByRole('dialog',{name:'Mi mezcla privada'});
+  await btn('Mezclar a mano').click();
   const audio=mezcla.locator('audio');
   const pcm=new Uint8Array(32000*12);
   const wav=Buffer.from(crearWav(pcm));

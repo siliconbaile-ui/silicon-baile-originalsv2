@@ -180,3 +180,15 @@
 .sbo dialog .sbo-acta-panel label { grid-template-columns:auto 1fr; }
 .sbo .sbo-acta-panel .sb-subtitulos p + p { margin-top:6px; }
 .sbo .sbo-acta { color:var(--cobre); }
+.sbo button.sbo-girar {left:2cqw;right:auto}
+.sbo-pulso{display:flex;align-items:center;gap:4px;background:#10111be8;border:1px solid #ffce9361;padding:4px;border-radius:18px;max-width:min(90cqw,450px)}
+.sbo-pulso button{background:none;border:0;padding:5px 10px}
+.sbo-pulso button:first-child{justify-content:flex-start;min-width:0;text-align:left;flex:1}
+.sbo-pulso span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sbo-pulso small{color:var(--cobre);display:block;font-size:11px}
+.sbo-pulso button:first-child svg{color:#6fe7e2}
+.sbo .sb-set-grid>div{min-width:0}
+.sbo dialog .sb-set label{display:flex}
+@container salon (width < 450px){.sbo .sb-set-modos button{padding:6px 10px}.sbo .sb-set-list button{min-height:34px}.sbo-pulso small{font-size:10px}}
+.sbo button.sbo-bailar {left:50%;right:auto;transform:translateX(-50%);background:#ffbc89;color:#26150f}
+@container salon (width < 395px){.sbo button.sbo-bailar{left:41%;padding-inline:8px}.sbo button.sbo-lente{gap:4px;padding-inline:7px}}
