@@ -1,3 +1,4 @@
+import { transcribir } from '@/lib/acta-consentimiento';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import { Aperture, FileText, LockKeyhole } from 'lucide-react';
@@ -163,13 +164,14 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
   const [oculto, ocultar]=useState(document.hidden);
   const escena=useRef(null), motor=useRef(null), opciones=useRef({}), dialogo=useRef(null);
   const llamada=useAgentCall();
-  const finLya=!llamada.activa && llamada.voz==='lya' && llamada.mensajes.length>0;
+  const duo=llamada.voz==='duo';
+  const finVoz=!llamada.activa && (llamada.voz==='lya' || duo) && llamada.mensajes.length>0;
   useEffect(()=>{
-    if(!finLya){
+    if(!finVoz){
       revisar(false);
       abrir(p=>p==='acta'?'':p);
     }
-  },[finLya]);
+  },[finVoz]);
   const actual=useRef(llamada);
   actual.current=llamada;
   const sesionVista=useRef(llamada.inicio);
@@ -291,14 +293,14 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
         <Aperture/>{planos[lugar][siguiente][0]}
       </button>}
     <div className="sbo-base">
-      {finLya && <button className="sbo-acta" onClick={()=>{revisar(true);abrir('acta');}}><FileText/>Transcripción y acta</button>}
-      {(!plano || lugar==='mando') && !llamada.activa && !finLya && <div className="sbo-relato">
+      {finVoz && <button className="sbo-acta" onClick={()=>{revisar(true);abrir('acta');}}><FileText/>Transcripción y acta</button>}
+      {(!plano || lugar==='mando') && !llamada.activa && !finVoz && <div className="sbo-relato">
         <button onClick={()=>pasar(1-frase)} aria-label="Cambiar turno de la guía">
           <span><b>{quien}</b> · Guía escrita</span>{texto}<ChevronRight/>
         </button>
       </div>}
       {llamada.activa && !llamada.escuchaPrivada && ultimo && !panel && <p className="sbo-caption" aria-live="polite">
-        <b>{ultimo.quien==='tu'?'Tú':llamada.voz==='duo'?'Lya y Alfi':'Lya'}</b> · {ultimo.texto}
+        <b>{ultimo.quien==='tu'?'Tú':llamada.voz==='duo'?'Lya y Alfi':'Lya'}</b> · {duo && ultimo.quien==='agente'?ultimo.texto.replace(/<\/?alfi>/g,''):ultimo.texto}
       </p>}
       {llamada.activa && <div className="sbo-row sbo-call">
         <span role="status">{llamada.voz==='alfi'?'Alfi':llamada.voz==='duo'?'Lya y Alfi':'Lya'} · {llamada.estado!=='en_llamada'?'Conectando…':llamada.escuchaPrivada?'Escucha privada':habla?'Hablando':llamada.muted?'Micrófono silenciado':'En llamada'}</span>
@@ -334,13 +336,13 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
         </>}
         {(dialogoVoz || llamada.activa) && <Voces llamada={llamada} volver={()=>mostrarVoz(false)}/>}
       </div>}
-      {finLya && revisando && <div hidden={panel!=='acta'} className="sbo-acta-panel">
-        <p>Última llamada con Lya · {llamada.mensajes.length} intervenciones. Descarga la transcripción antes de iniciar otra llamada.</p>
+      {finVoz && revisando && <div hidden={panel!=='acta'} className="sbo-acta-panel">
+        <p>Última llamada con {duo?'Lya y Alfi':'Lya'} · {llamada.mensajes.length} intervenciones. Descarga la transcripción antes de iniciar otra llamada.</p>
         <details><summary>Leer conversación</summary>
-          <div className="sb-subtitulos">{llamada.mensajes.map((m,i)=><p key={i}><b>{m.quien==='agente'?'Lya':'Tú'}</b> · {m.texto}</p>)}</div>
+          <div className="sb-subtitulos whitespace-pre-wrap">{transcribir(llamada.mensajes,duo)}</div>
         </details>
         <Suspense fallback={<p role="status">Abriendo transcripción…</p>}>
-          <ActaLlamada mensajes={llamada.mensajes}/>
+          <ActaLlamada duo={duo} mensajes={llamada.mensajes}/>
         </Suspense>
       </div>}
       {panel==='mezcla' && <Suspense fallback={<p role="status">Abriendo la consola…</p>}>

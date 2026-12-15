@@ -1,21 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { consultarCabina, ALFI_AGENTE, NOMBRE_CABINA } from '../src/lib/cabina-inventario.js';
-import { VOZ_ALFI } from '../src/lib/salon-voz.js';
+import { resolverEnsayo, esAgenteCabina } from '../src/lib/duo-ensayo.server.js';
+import { transcribir } from '../src/lib/acta-consentimiento.js';
 
-test('Sin Grant se detiene antes de consultar voces y perfiles',async()=>{
-  const pedidos=[];
-  const r=await consultarCabina(async ruta=>{pedidos.push(ruta);return {workspace_id:'espacio1',subscription:{tier:'creator'}};});
-  assert.deepEqual(pedidos,['/v1/user']);
-  assert.deepEqual(r,{estado:'workspace'});
+test('Otro espacio Grant no habilita la cabina ni obtiene el listado de perfiles',async()=>{
+  for(const tier of ['creator','startup_grant']){
+    const r=await resolverEnsayo(()=>assert.fail('Consulta inesperada'),{workspace_id:'otro',subscription:{tier}});
+    assert.deepEqual(r,{estado:'workspace'});
+  }
+  assert.equal(await esAgenteCabina('perfil-distinto'),false);
 });
-test('No confunde al DJ con Alfi ni devuelve datos de terceros',async()=>{
-  const r=await consultarCabina(async ruta=>{
-    if(ruta==='/v1/user')return {workspace_id:'espacio1',subscription:{tier:'startup_grant'},email:'privado'};
-    if(ruta.endsWith(ALFI_AGENTE))throw Object.assign(new Error(),{status:404});
-    if(ruta.endsWith(VOZ_ALFI))throw Object.assign(new Error(),{status:403});
-    if(ruta.includes('agents?'))return {has_more:false,agents:[{name:NOMBRE_CABINA+' (Copied)'}]};
-    return {voice_id:ruta.split('/').at(-1)};
-  });
-  assert.deepEqual(r,{estado:'grant',espacio:'espacio1',lya:'disponible',alfi:'ausente',dj:'permiso',perfiles:0});
+
+test('El acta solo reparte las voces si hay marcas explícitas del agente',()=>{
+  const agente=texto=>({quien:'agente',texto});
+  const fragmento='Hola. <alfi>Yo soy Alfi.</alfi> Seguimos.';
+  assert.equal(transcribir([agente(fragmento),{quien:'tu',texto:'<alfi>hola</alfi>'}],true),
+    'Lya: Hola.\nAlfi: Yo soy Alfi.\nLya: Seguimos.\nParticipante: <alfi>hola</alfi>');
+  assert.equal(transcribir([agente('Hola')],true),'Dúo: Hola');
+  assert.equal(transcribir([agente('Hola')]),'Lya: Hola');
+  assert.equal(transcribir([agente('<alfi>Hola')],true),'Dúo: <alfi>Hola');
 });

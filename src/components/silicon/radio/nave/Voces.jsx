@@ -1,3 +1,4 @@
+import { transcribir } from '@/lib/acta-consentimiento';
 import { Mic, PhoneOff, Send } from 'lucide-react';
 import { TEXTO_CONSENTIMIENTO_LLAMADA, TEXTO_PRUEBA_LYA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
 import { useState } from 'react';
@@ -61,7 +62,7 @@ function Conversacion({llamada}) {
   return <div className="sb-voces">
     <p aria-live="polite">{nombre} · {llamada.estado==='en_llamada'?'Voz y texto':'Conectando…'}</p>
     <div className="sb-subtitulos" aria-live="polite">{llamada.mensajes.slice(-3).map((m,i)=>
-      <p key={i}><b>{m.quien==='tu'?'Tú':nombre}</b> · {m.texto}</p>)}</div>
+      <p key={i} className="whitespace-pre-wrap">{llamada.voz==='duo' && m.quien==='agente'?transcribir([m],true):<><b>{m.quien==='tu'?'Tú':nombre}</b> · {m.texto}</>}</p>)}</div>
     {llamada.estado==='en_llamada' && !llamada.escuchaPrivada && <>
       <textarea aria-label="Mensaje de la llamada" placeholder="Escribe mientras hablamos…" maxLength={20000} value={texto} onChange={e=>{escribir(e.target.value);llamada.avisarActividad();}}/>
       <button disabled={!texto.trim()} onClick={enviar}><Send/>Enviar a la llamada</button>
@@ -90,13 +91,13 @@ function Acceso({llamada,user,volver}) {
   const listo=admin && estado==='listo';
   return <div className="sb-voces">
     {llamada.error && <p role="alert">{llamada.error}</p>}
-    {listo && !individual ? <>
+    {estado==='pendiente'?<p role="status">Verificando el dúo…</p>:listo && !individual ? <>
       <p>El ensayo termina al salir del salón o cambiar de pestaña.</p>
       <label className="sbo-aceptar"><input type="checkbox" checked={aceptado} onChange={e=>aceptar(e.target.checked)}/>{AVISO_DUO}</label>
       <button disabled={!aceptado} className="sbo-primary" onClick={()=>llamada.empezar({accion:'llamar',aceptado:true,version:VERSION_DUO})}><Mic/>Llamar al dúo</button>
       <button onClick={()=>{aceptar(false);elegir(true);}}>Hablar solo con Lya</button>
     </> : <>
-      {!listo && <p role="status">{estado==='pendiente'?'Verificando el dúo…':'Alfi no está disponible en esta cabina.'}</p>}
+      {!listo && <p role="status">Alfi no está disponible en esta cabina.</p>}
       <AccesoLya llamada={llamada} user={user}/>
       {listo && <button onClick={()=>elegir(false)}>Volver al dúo</button>}
       {admin && !listo && estado!=='pendiente' && <details>

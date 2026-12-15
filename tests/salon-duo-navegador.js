@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 import { fromJSON } from 'seroval';
 import { resolverRpc } from './fixtures/rpc-local.js';
 import { abrirFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
-import { VERSION_CONSENTIMIENTO_ACTA } from '../src/lib/acta-consentimiento.js';
+import { VERSION_ACTA_DUO, VERSION_CONSENTIMIENTO_ACTA } from '../src/lib/acta-consentimiento.js';
 import { VERSION_CONSENTIMIENTO_LLAMADA } from '../src/lib/agente-consentimiento.js';
 import { VERSION_DUO } from '../src/lib/salon-voz.js';
 
@@ -113,7 +113,23 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   await btn('Hablar con Lya y Alfi').waitFor();
   assert.deepEqual(await pistas(),['ended']);
   assert.equal(cierres,1);
-  assert.equal(await btn('Transcripción y acta').count(),0);
+  await btn('Transcripción y acta').click();
+  await p.getByText(/Última llamada con Lya y Alfi/).waitFor();
+  const guardarDuo=btn('Generar y guardar acta');
+  assert.equal(await guardarDuo.isDisabled(),true);
+  assert.deepEqual(actas,[]);
+  await p.getByRole('checkbox',{name:/Autorizo el envío/}).check();
+  await guardarDuo.click();
+  await btn('Descargar acta').waitFor();
+  await btn('Cerrar').click();
+  await btn('Transcripción y acta').click();
+  await btn('Descargar acta').waitFor();
+  await btn('Cerrar').click();
+  assert.equal(actas.length,1);
+  const doble=actas.shift();
+  assert.equal(doble.duo,true);
+  assert.deepEqual(doble.consentimiento,{aceptado:true,version:VERSION_ACTA_DUO});
+  assert.equal(doble.mensajes.at(-1).texto,'Mi frase privada');
   assert.equal(await sala.locator('.sbo-caption').count(),0);
   assert.deepEqual(individuales,[]);
 
