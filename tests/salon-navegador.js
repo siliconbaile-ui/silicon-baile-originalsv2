@@ -37,6 +37,7 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
   assert.ok(!net.some(n=>n.includes('salon-3d')));
   await link('Entrar al salón de Silicon Baile').click();
   await p.locator('.sbo[data-vista="3d"]').waitFor();
+  await p.locator('canvas[data-tripulacion="b2bytes"]').waitFor();
   for(const [zona,planos] of [['Pista',['Balcón','Pista central']],['Mando',['Vista al club','Mirador']],
     ['Consola',['Mezclador','Escenario']],['Estudio',['Lya','Alfi','Mesa']]]) {
     await btn(zona).click();
@@ -89,7 +90,8 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
     await p.getByText('B2Bytes · Retratos locales').waitFor();
     await foto(p,'duo-privado');
     await btn('Ver corte local SB001').click();
-    await btn('Volver a personajes 3D').click();
+    await btn('Restaurar tripulación').click();
+    await p.locator('canvas[data-tripulacion="b2bytes"]').waitFor();
     await btn('Cerrar').click();
   }
   await btn('Lya y Alfi').click();

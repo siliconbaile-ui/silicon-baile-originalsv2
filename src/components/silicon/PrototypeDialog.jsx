@@ -18,7 +18,7 @@ export default function PrototypeDialog({ active }) {
     {modal && <DialogContent className="sb-dialog" onCloseAutoFocus={e => { e.preventDefault(); opener.current?.focus(); }}>
       <DialogHeader><DialogTitle>{modal.title}</DialogTitle><DialogDescription>{modal.description}</DialogDescription></DialogHeader>
       {modal.items && <ul className="sb-list">{modal.items.map(item => <li key={item}>{item}</li>)}</ul>}
-      {modal.kind === 'menu' && <Navigation active={active} />}
+      {modal.kind === 'menu' && <Navigation active={active} completo />}
       {modal.kind === 'draft' && <LocalDraft key={modal.title} item={modal} />}
       {modal.kind === 'tracks' && <TrackQueue />}
       {modal.kind === 'request' && <ConnectionConsent company={modal.company} />}

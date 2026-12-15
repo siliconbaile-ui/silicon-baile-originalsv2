@@ -26,12 +26,12 @@ export const sesionSalon = createServerFn({method:'POST'}).middleware([requireUs
   .handler(async({context,data})=>{
     assertAdmin(context);
     if(!esRamaConDatosDePrueba(getRequest()))return {estado:'entorno'};
-    const e=context.getBase44().asServiceRole.entities;
     const llamar=data.accion==='llamar';
-    const saldo=TOPE_AGENTE_SEG_MES-await usadoMes(e,'agente');
+    const entidades=()=>context.getBase44().asServiceRole.entities;
+    const saldo=async()=>TOPE_AGENTE_SEG_MES-await usadoMes(entidades(),'agente');
     const info=await verificarDuo(saldo,llamar).catch(()=>({estado:'consulta'}));
-    if(!llamar || !info.signed_url)return {estado:info.estado};
-    await e.ConsentimientoLlamada.create({
+    if(!llamar || !info.signed_url)return {estado:info.estado, ...(info.ajustes && { ajustes:info.ajustes })};
+    await entidades().ConsentimientoLlamada.create({
       user_id:context.user.id,finalidad:'llamada_privada_lya',version:VERSION_DUO,texto:AVISO_DUO,
       aceptado:true,incluyo_memoria_personal:false,incluyo_agent_connect:false,proveedor:'elevenlabs',momento:ahoraIso(),
     });

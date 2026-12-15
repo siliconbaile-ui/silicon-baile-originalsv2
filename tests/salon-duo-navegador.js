@@ -18,6 +18,7 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   const rpc=await resolverRpc('sesionSalon','cerrarAgente');
   const acciones=[],errores=[];
   let canal, cierres=0, conexiones=0;
+  let diagnostico={estado:'vinculo',ajustes:['ELEVENLABS_GRANT_WORKSPACE_ID','SB_DUO_AGENT_ID','SB_DUO_VERSION_ID','SB_DUO_VERSION_AUTORIZADA']};
   p.on('pageerror',e=>errores.push(e.message));
   await p.addInitScript(()=>{
     localStorage.setItem('base44_access_token','qa-local-emisor');
@@ -38,7 +39,7 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
       if(u.pathname===rpc.sesionSalon){
         const llamada=fromJSON(req.postDataJSON()).data;
         acciones.push(llamada);
-        return r.fulfill({json:{result:llamada.accion==='comprobar'?{estado:'listo'}:{disponible:true,signed_url:url,variables:{},voz:'duo'}}});
+        return r.fulfill({json:{result:llamada.accion==='comprobar'?diagnostico:{disponible:true,signed_url:url,variables:{},voz:'duo'}}});
       }
       if(u.pathname===rpc.cerrarAgente){cierres++;return r.fulfill({json:{result:{ok:true}}});}
       errores.push(u.pathname);
@@ -64,6 +65,13 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   await btn('Lya y Alfi').click();
   await btn('Voz con ElevenLabs').click();
   await btn('Comprobar dúo sin llamar').click();
+  await p.getByText('Ajustes por revisar en Base44 (4)',{exact:true}).click();
+  for(const nombre of diagnostico.ajustes) await p.getByText(nombre,{exact:true}).waitFor();
+  assert.equal(await btn('Llamar al dúo').count(),0);
+  assert.deepEqual(await pistas(),[]);
+  assert.equal(conexiones,0);
+  diagnostico={estado:'listo'};
+  await btn('Comprobar dúo sin llamar').click();
   const aceptar=p.getByRole('checkbox',{name:/Autorizo enviar mi voz/});
   await aceptar.waitFor();
   assert.equal(await btn('Llamar al dúo').isDisabled(),true);
@@ -73,7 +81,7 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   const sala=p.locator('.sbo[data-lugar=puente]');
   await sala.locator('.sbo-caption').getByText('Lya y Alfi').waitFor();
   assert.deepEqual(await pistas(),['live']);
-  assert.deepEqual(acciones,[{accion:'comprobar'},{accion:'llamar',aceptado:true,version:VERSION_DUO}]);
+  assert.deepEqual(acciones,[{accion:'comprobar'},{accion:'comprobar'},{accion:'llamar',aceptado:true,version:VERSION_DUO}]);
   assert.equal(conexiones,1);
   assert.equal(await p.locator('.sb-call-dock').isVisible(),false);
   await btn('Subtítulos').click();

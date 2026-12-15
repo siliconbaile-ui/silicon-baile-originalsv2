@@ -8,6 +8,7 @@
 @import './components/silicon/styles/brand.css';
 @import './components/silicon/styles/orbital.css';
 @import './components/silicon/styles/viewport.css';
+@import './components/silicon/styles/ventana.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

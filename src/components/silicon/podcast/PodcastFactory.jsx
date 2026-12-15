@@ -16,6 +16,7 @@ export default function PodcastFactory() {
   const refresh = () => client.invalidateQueries({ queryKey: ['mis-capitulos'] });
   const body = isLoadingAuth || (user && query.isPending) ? <p className="sb-note" role="status">Cargando tus capítulos…</p>
     : !user ? <div className="sb-empty"><p>Inicia sesión para pedir el capítulo de tu startup.</p><button type="button" className="sb-small-btn mt-3" onClick={() => navigateToLogin()}><LogIn />Iniciar sesión</button></div>
+    : query.isError || !query.data ? <div className="sb-empty" role="alert">No pudimos abrir tus capítulos. <button className="sb-small-btn" onClick={()=>query.refetch()}>Reintentar</button></div>
     : !query.data.passport ? <div className="sb-empty"><p>El capítulo se produce a partir de tu Startup Passport.</p><Link to="/mi-startup-passport" className="sb-small-btn mt-3">Crear mi Passport</Link></div>
     : <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <BriefForm startup={query.data.passport.nombre} onCreated={refresh} />
@@ -23,10 +24,9 @@ export default function PodcastFactory() {
         {query.data.capitulos.length ? query.data.capitulos.map(c => <CapituloCard key={c.id} capitulo={c} onChange={refresh} />) : <p className="sb-note">Aún no has enviado ningún brief.</p>}
       </section>
     </div>;
-  return <div className="mx-auto grid max-w-6xl gap-6 pb-12">
-    <header className="grid gap-2"><p className="sb-eyebrow">Podcast Factory</p><h1 className="sb-h1">La historia de tu empresa</h1>
-      <p className="sb-lead max-w-3xl">Envía un brief. Producción prepara el guion y una versión con un original autorizado. Tú la apruebas antes de que se publique en el directorio.</p>
-      <p className="sb-note max-w-3xl">El equipo puede producir el guion con voces de ElevenLabs o usar una grabación original con derechos verificados.</p>
+  return <div className="sb-fabrica mx-auto grid max-w-6xl gap-4">
+    <header className="grid gap-2"><h1 className="sb-h1">Crear un pódcast</h1>
+      <p className="sb-note max-w-3xl">Envía tu idea para preparar el guion y el audio. Tú apruebas la versión antes de publicarla.</p>
       <div className="flex flex-wrap items-center gap-3">
         <ElevenLabsCredit label="Producción de voz" />
         {user?.role === 'admin' && <Link className="sb-btn" to="/control/podcasts"><AudioLines />Producción de capítulos</Link>}
