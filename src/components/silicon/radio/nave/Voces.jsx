@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { sesionSalon } from '@/lib/agente.functions';
 import { AVISO_DUO, VERSION_DUO } from '@/lib/salon-voz';
@@ -21,19 +22,21 @@ const estados={
 };
 
 export default function Voces({llamada,volver}) {
-  const {user}=useAuth();
+  const {user,isLoadingAuth,navigateToLogin}=useAuth();
   const diagnostico=useServerFn(sesionSalon);
-  const [resultado,actualizar]=useState({ estado:'' });
-  const { estado, ajustes }=resultado;
+  const consulta=useQuery({
+    queryKey:['silicon-salon-duo',user?.id],
+    queryFn:()=>diagnostico({data:{accion:'comprobar'}}),
+    enabled:user?.role==='admin' && !llamada.activa,
+    retry:false,
+    gcTime:0,
+    refetchOnWindowFocus:false,
+  });
+  const { ajustes }=consulta.data || {};
+  const estado=consulta.isFetching?'pendiente':consulta.isError?'consulta':consulta.data?.estado;
   const [aceptado,aceptar]=useState(false);
   const [texto,escribir]=useState('');
   const [error,avisar]=useState('');
-  async function comprobar(){
-    aceptar(false);
-    actualizar({ estado:'pendiente' });
-    try { actualizar(await diagnostico({data:{accion:'comprobar'}})); }
-    catch { actualizar({ estado:'consulta' }); }
-  }
   async function enviar(){
     try { await llamada.enviar(texto,[]); escribir(''); avisar(''); }
     catch { avisar('No se pudo enviar. Revisa la llamada.'); }
@@ -50,18 +53,21 @@ export default function Voces({llamada,volver}) {
     </>:<>
       <p>Dos voces · Una sesión privada de ElevenAgents. El ensayo termina al salir del salón o cambiar de pestaña.</p>
       {user?.role==='admin'?<>
-        <button disabled={estado==='pendiente'} onClick={comprobar}>Comprobar dúo sin llamar</button>
         {estado==='listo'?<>
           <label className="sbo-aceptar"><input type="checkbox" checked={aceptado} onChange={e=>aceptar(e.target.checked)}/>{AVISO_DUO}</label>
           <button disabled={!aceptado} className="sbo-primary" onClick={()=>{aceptar(false);llamada.empezar({accion:'llamar',aceptado:true,version:VERSION_DUO});}}>Llamar al dúo</button>
         </>:<>
           <p role="status">{estado==='pendiente'?'Comprobando…':estados[estado]}</p>
+          {estado!=='pendiente' && <button onClick={()=>{aceptar(false);consulta.refetch();}}>Comprobar dúo sin llamar</button>}
           {!!ajustes?.length && <details>
             <summary>Ajustes por revisar en Base44 ({ajustes.length})</summary>
             <ul>{ajustes.map(nombre=><li key={nombre}><code>{nombre}</code></li>)}</ul>
           </details>}
         </>}
-      </>:<p>El dúo está en revisión privada. Puedes seguir con la guía escrita o consultar la voz de Lya en Agent Connect.</p>}
+      </>:isLoadingAuth?<p role="status">Comprobando acceso…</p>:<>
+        <p>La llamada del dúo está disponible en revisión para el equipo autorizado.</p>
+        {!user && <button onClick={navigateToLogin}>Iniciar sesión</button>}
+      </>}
       {llamada.error && <p role="status">{llamada.error}</p>}
       <button onClick={volver}>Guía escrita</button><Link to="/agent-connect">Abrir Agent Connect</Link>
     </>}

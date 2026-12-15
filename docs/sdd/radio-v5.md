@@ -22,3 +22,11 @@ La prueba retrasa la lectura de Solicitudes, entra a la segunda vista antes de q
 ## Continuidad de escucha durante el embarque
 
 RAD-02. A 390 × 844, iniciar un original del catálogo, entrar al observatorio, abrir el Salón 3D y el estudio, y regresar a la radio. El mismo elemento de audio debe seguir reproduciendo la misma fuente y avanzar durante el recorrido. La navegación no debe pedir el micrófono. Comprobar con un archivo de ensayo.
+
+## Cabina V6
+
+| Historia | Aceptación | Caso negativo |
+| --- | --- | --- |
+| AGT-03 · Hablar desde Radio | El botón de portada abre el estudio 3D y comprueba el dúo. Un perfil autorizado muestra el consentimiento y el inicio de una sola llamada. | Sin configuración válida se muestra el diagnóstico. Abrir la cabina no pide micrófono ni abre una llamada. La guía escrita permanece accesible. |
+| RAD-02 · Lado opuesto | Desde Pista se puede mirar por la galería de estribor y desde Mando se puede mirar desde popa hacia el puente. | El mando sigue siendo privado. Los planos no requieren sonido ni animación continua. |
+| POD-05 · Mezclar a bordo | En Consola se abre una mesa A/B dentro del salón. Cargar un audio local por lado, reproducir y cruzar el fader. Cerrar detiene ambas pistas. | Los archivos locales no se suben. Abrir la mesa no reproduce nada. La mezcla del salón no ofrece controles de emisión. |

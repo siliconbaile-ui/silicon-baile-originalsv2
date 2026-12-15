@@ -61,10 +61,8 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
     });
   });
   const btn=name=>p.getByRole('button',{name,exact:true});
-  await p.goto(origen+'/orbital-radio#salon-orbital');
-  await btn('Lya y Alfi').click();
-  await btn('Voz con ElevenLabs').click();
-  await btn('Comprobar dúo sin llamar').click();
+  await p.goto(origen+'/orbital-radio');
+  await p.getByRole('link',{name:'Hablar con Lya y Alfi',exact:true}).click();
   await p.getByText('Ajustes por revisar en Base44 (4)',{exact:true}).click();
   for(const nombre of diagnostico.ajustes) await p.getByText(nombre,{exact:true}).waitFor();
   assert.equal(await btn('Llamar al dúo').count(),0);
@@ -96,7 +94,7 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   await sala.getByRole('button',{name:'Silenciar',exact:true}).click();
   await sala.getByText(/Micrófono silenciado/).waitFor();
   await btn('Colgar').click();
-  await btn('Lya y Alfi').waitFor();
+  await btn('Hablar con Lya y Alfi').waitFor();
   assert.deepEqual(await pistas(),['ended']);
   assert.equal(cierres,1);
   assert.equal(await sala.locator('.sbo-caption').count(),0);

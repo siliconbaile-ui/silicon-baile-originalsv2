@@ -3,6 +3,7 @@ export const planos = {
   esclusa: [
     ['Pista central', [0, 3.05, 13.4], [0, 2.35, -3.5]],
     ['Balcón', [4.54, 5.4, 9.76], [-.46, 1.47, 2.33]],
+    ['Galería de estribor', [6.02, 4.93, 6.12], [9.25, 4.74, 12.12]],
   ],
   mesa: [
     ['Escenario', [.52, 2.46, 2.28], [0, 1.93, -2.4]],
@@ -16,6 +17,7 @@ export const planos = {
   mando: [
     ['Mirador', [0, 5.65, .45], [0, 5.48, -8.15]],
     ['Vista al club', [0, 6.14, -5.85], [0, 1.52, 5.34]],
+    ['Contraplano desde popa', [1.15, 5.22, 15.65], [0, 3.56, -7.18]],
   ],
 };
 

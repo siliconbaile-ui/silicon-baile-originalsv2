@@ -25,6 +25,8 @@
 .sb-voces { display:grid; gap:10px; }
 .sb-subtitulos { max-height:24dvh; overflow:auto; }
 .sb-voces textarea { background:#101018; padding:10px; border-radius:12px; }
+.sb-voces summary { cursor:pointer; }
+.sb-voces details ul { padding:8px 0 0; list-style:none; }
 .sbo::after {
   content:''; pointer-events:none; z-index:-1;
   background:linear-gradient(#0b0914bd,transparent 23%,transparent 60%,#090711ea);
@@ -87,6 +89,12 @@
 .sbo dialog input { padding:10px; border-radius:10px; background:#12121b; border:1px solid #ffffff36; }
 .sbo dialog input::file-selector-button { color:var(--cobre); margin-right:12px; cursor:pointer; }
 .sbo dialog [role=status] { color:var(--cobre); }
+.sbo dialog[data-panel=mezcla] { width:min(840px,96vw); }
+.sbo .sb-dj-local .sb-dj-vinilo { display:none; }
+.sbo .sb-dj-local .sb-dj-deck-body { align-items:stretch; }
+.sbo .sb-dj-local .sb-dj-deck { min-width:0; padding:12px; gap:10px; }
+.sbo .sb-dj-local .sb-dj-archivo { color:var(--cobre); font-size:.86rem; }
+.sbo .sb-dj-local input[type=range] { padding:0; border:0; }
 @container salon (width < 760px) {
   .sbo-top a span,.sbo-top button[aria-label="Centrar vista"] { display:none; }
   .sbo-top a { padding:9px; min-width:40px; }
