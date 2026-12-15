@@ -1,4 +1,5 @@
 import { identificarLya, inspeccionarLya, NOMBRE_ENSAYO, VOZ_ENSAYO } from '@/lib/lya-perfil-qa';
+import { resolverEnsayo } from './duo-ensayo.server.js';
 import { configuracionDuo, estadoDuo, VOZ_ALFI } from './salon-voz.js';
 import { secrets } from 'base44:runtime';
 import { ahoraChile, programaEn, siguientePrograma } from '@/lib/radio-constantes';
@@ -32,15 +33,21 @@ export function perfilDuo() {
 }
 
 export async function verificarDuo(leerSaldo, iniciar=false) {
-  const { agente,version,esperada,derechos }=perfilDuo();
-  const falta=configuracionDuo({ clave: Boolean(secrets.get('ELEVENLABS_API_KEY')), esperada, agente, version, derechos });
+  if(!secrets.get('ELEVENLABS_API_KEY'))return {estado:'clave'};
+  const leer=path=>el(path,{signal:AbortSignal.timeout(8500),redirect:'manual'});
+  const config=perfilDuo();
+  const cuenta=await leer('/v1/user');
+  // El llamador exige admin y rama con datos de prueba. Una configuración parcial bloquea la reserva.
+  const perfil=config.agente || config.version || config.esperada || secrets.get('SB_DUO_VERSION_AUTORIZADA')
+    ? config : await resolverEnsayo(leer,cuenta);
+  if(perfil.estado)return perfil;
+  const { agente,version,esperada,derechos }=perfil;
+  const falta=configuracionDuo({clave:true,esperada,agente,version,derechos});
   if(falta)return falta;
   const segundos=await leerSaldo();
-  const leer=path=>el(path,{signal:AbortSignal.timeout(7000)});
-  const cuenta=await leer('/v1/user');
   if(!esperada || cuenta?.workspace_id!==esperada || !/^(startup[_ -])?grant$/i.test(cuenta?.subscription?.tier||''))return { estado:'workspace' };
   const [ficha,...voces]=await Promise.all([
-    leer('/v1/convai/agents/'+encodeURIComponent(agente)+'?version_id='+encodeURIComponent(version)),
+    perfil.ficha || leer('/v1/convai/agents/'+encodeURIComponent(agente)+'?version_id='+encodeURIComponent(version)),
     ...[VOZ_ENSAYO,VOZ_ALFI].map(id=>leer('/v1/voices/'+id).catch(()=>null)),
   ]);
   const estado=estadoDuo({cuenta,esperada,agente,version,ficha,voces,segundos,derechos});
