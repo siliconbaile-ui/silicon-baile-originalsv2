@@ -174,3 +174,9 @@
   .sbo dialog[data-voz=true] { padding:12px 14px; }
   .sbo dialog[data-voz=true] .sbo-row { margin-bottom:4px; }
 }
+.sbo dialog .sbo-acta-panel[hidden] { display:none; }
+.sbo .sbo-acta-panel summary { color:var(--cobre); cursor:pointer; }
+.sbo .sbo-acta-panel .sb-subtitulos { padding-top:8px; white-space:pre-wrap; }
+.sbo dialog .sbo-acta-panel label { grid-template-columns:auto 1fr; }
+.sbo .sbo-acta-panel .sb-subtitulos p + p { margin-top:6px; }
+.sbo .sbo-acta { color:var(--cobre); }

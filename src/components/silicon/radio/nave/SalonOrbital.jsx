@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useBlocker } from '@tanstack/react-router';
-import { Aperture, LockKeyhole } from 'lucide-react';
+import { Aperture, FileText, LockKeyhole } from 'lucide-react';
 import { planos } from './planos';
 import { ArrowLeft, AudioLines, ChevronRight, Crosshair, Disc3, Film, Headphones, Map, Mic, Orbit, Pause, PhoneOff, Play, X } from 'lucide-react';
 import { useAgentCall } from '@/lib/agent-call';
@@ -10,6 +10,7 @@ import Voces from './Voces';
 import './salon.css';
 import tripulacion from '../../art/tripulacion.webp?no-inline';
 
+const ActaLlamada = lazy(() => import('../../agent/ActaLlamada'));
 const DjBooth = lazy(() => import('../../DjBooth'));
 
 const zonas = [
@@ -130,6 +131,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
   const [vista, elegir]=useState('pendiente');
   const [mapa, verMapa]=useState(false);
   const [panel, abrir]=useState(entradaVoz?'guia':'');
+  const [revisando,revisar]=useState(false);
   const [cargado, indicar]=useState(false);
   const [pendiente, cuidar]=useState(false);
   const [objetivo, escribir]=useState('');
@@ -161,6 +163,13 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
   const [oculto, ocultar]=useState(document.hidden);
   const escena=useRef(null), motor=useRef(null), opciones=useRef({}), dialogo=useRef(null);
   const llamada=useAgentCall();
+  const finLya=!llamada.activa && llamada.voz==='lya' && llamada.mensajes.length>0;
+  useEffect(()=>{
+    if(!finLya){
+      revisar(false);
+      abrir(p=>p==='acta'?'':p);
+    }
+  },[finLya]);
   const actual=useRef(llamada);
   actual.current=llamada;
   const sesionVista=useRef(llamada.inicio);
@@ -250,7 +259,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
   },[panel,lugar,vista,llamada.activa]);
   const [quien,texto]=zona.guia[frase];
   const ultimo=llamada.mensajes.at(-1);
-  const tituloPanel=panel==='guia'?(llamada.activa && llamada.voz==='lya'?'Lya':'Lya y Alfi'):panel==='corte'?'SB001 · Revisión local':panel==='mezcla'?'Mi mezcla privada':'Mi toma privada';
+  const tituloPanel=panel==='acta'?'Transcripción y acta':panel==='guia'?(llamada.activa && llamada.voz==='lya'?'Lya':'Lya y Alfi'):panel==='corte'?'SB001 · Revisión local':panel==='mezcla'?'Mi mezcla privada':'Mi toma privada';
   return <section className="sbo" aria-label="Salón de Silicon Baile" data-vista={plano?'plano':vista} data-lugar={lugar} data-plano={encuadre}>
     <canvas ref={escena} tabIndex={0} className="sbo-lienzo" aria-label="Interior 3D. Arrastra para mirar. Flechas para recorrer."/>
     {plano && <div className="sbo-mapa" aria-label="Mapa de la nave">
@@ -282,7 +291,8 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
         <Aperture/>{planos[lugar][siguiente][0]}
       </button>}
     <div className="sbo-base">
-      {(!plano || lugar==='mando') && !llamada.activa && <div className="sbo-relato">
+      {finLya && <button className="sbo-acta" onClick={()=>{revisar(true);abrir('acta');}}><FileText/>Transcripción y acta</button>}
+      {(!plano || lugar==='mando') && !llamada.activa && !finLya && <div className="sbo-relato">
         <button onClick={()=>pasar(1-frase)} aria-label="Cambiar turno de la guía">
           <span><b>{quien}</b> · Guía escrita</span>{texto}<ChevronRight/>
         </button>
@@ -323,6 +333,15 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
           <button onClick={()=>mostrarVoz(true)}>Voz con ElevenLabs</button>
         </>}
         {(dialogoVoz || llamada.activa) && <Voces llamada={llamada} volver={()=>mostrarVoz(false)}/>}
+      </div>}
+      {finLya && revisando && <div hidden={panel!=='acta'} className="sbo-acta-panel">
+        <p>Última llamada con Lya · {llamada.mensajes.length} intervenciones. Descarga la transcripción antes de iniciar otra llamada.</p>
+        <details><summary>Leer conversación</summary>
+          <div className="sb-subtitulos">{llamada.mensajes.map((m,i)=><p key={i}><b>{m.quien==='agente'?'Lya':'Tú'}</b> · {m.texto}</p>)}</div>
+        </details>
+        <Suspense fallback={<p role="status">Abriendo transcripción…</p>}>
+          <ActaLlamada mensajes={llamada.mensajes}/>
+        </Suspense>
       </div>}
       {panel==='mezcla' && <Suspense fallback={<p role="status">Abriendo la consola…</p>}>
         <DjBooth catalogo={catalogo} local />

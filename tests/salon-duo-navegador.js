@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import { fromJSON } from 'seroval';
 import { resolverRpc } from './fixtures/rpc-local.js';
 import { abrirFixture, cuentasStartupFixture } from './fixtures/base44-local.js';
+import { VERSION_CONSENTIMIENTO_ACTA } from '../src/lib/acta-consentimiento.js';
 import { VERSION_CONSENTIMIENTO_LLAMADA } from '../src/lib/agente-consentimiento.js';
 import { VERSION_DUO } from '../src/lib/salon-voz.js';
 
@@ -16,8 +17,8 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   t.after(()=>b.close());
   const p=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
   p.setDefaultTimeout(12000);
-  const rpc=await resolverRpc('sesionSalon','cerrarAgente','iniciarAgente','estadoVozPruebaLya');
-  const acciones=[],errores=[],individuales=[];
+  const rpc=await resolverRpc('actaLlamada','sesionSalon','cerrarAgente','iniciarAgente','estadoVozPruebaLya');
+  const acciones=[],errores=[],individuales=[],actas=[];
   const lya='wss://lya.invalid/cabina';
   let canal, cierres=0, conexiones=0;
   let diagnostico={estado:'vinculo',ajustes:['ELEVENLABS_GRANT_WORKSPACE_ID','SB_DUO_AGENT_ID','SB_DUO_VERSION_ID','SB_DUO_VERSION_AUTORIZADA']};
@@ -37,6 +38,10 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
     if(u.origin!==origen)return r.abort();
     if(u.pathname.endsWith('/entities/User/me'))return r.fulfill({json:{...cuentasStartupFixture.emisor,role:'admin'}});
     if(u.pathname===rpc.estadoVozPruebaLya)return r.fulfill({json:{result:{enPruebas:true,configurada:true,vozHabitual:false,perfil:{listo:true}}}});
+    if(u.pathname===rpc.actaLlamada){
+      actas.push(fromJSON(req.postDataJSON()).data);
+      return r.fulfill({json:{result:{acta:'# Acta sintética',tareas:[]}}});
+    }
     if(u.pathname===rpc.iniciarAgente){
       individuales.push(fromJSON(req.postDataJSON()).data);
       return r.fulfill({json:{result:individuales.length===1?{disponible:false,motivo:'Ensayo sin autorización.'}:
@@ -108,6 +113,7 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   await btn('Hablar con Lya y Alfi').waitFor();
   assert.deepEqual(await pistas(),['ended']);
   assert.equal(cierres,1);
+  assert.equal(await btn('Transcripción y acta').count(),0);
   assert.equal(await sala.locator('.sbo-caption').count(),0);
   assert.deepEqual(individuales,[]);
 
@@ -151,5 +157,23 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   await btn('Hablar con Lya y Alfi').waitFor();
   assert.deepEqual(await pistas(),['ended','ended']);
   assert.equal(acciones.filter(a=>a.accion==='llamar').length,1);
+  await btn('Transcripción y acta').click();
+  const guardar=btn('Generar y guardar acta');
+  await guardar.waitFor();
+  assert.ok(await guardar.isDisabled());
+  const descarga=p.waitForEvent('download');
+  await btn('Solo transcripción').click();
+  assert.match((await descarga).suggestedFilename(),/^transcripcion-.*md$/);
+  assert.deepEqual(actas,[]);
+  await p.getByRole('checkbox',{name:/Al solicitar el acta/}).check();
+  await guardar.click();
+  await btn('Descargar acta').waitFor();
+  await btn('Cerrar').click();
+  await btn('Transcripción y acta').click();
+  await btn('Descargar acta').waitFor();
+  assert.equal(actas.length,1);
+  assert.deepEqual(actas[0].consentimiento,{aceptado:true,version:VERSION_CONSENTIMIENTO_ACTA});
+  assert.deepEqual(actas[0].mensajes.map(m=>m.texto),['Entramos al estudio de prueba.','Conversamos aquí']);
+  assert.equal(p.url(),original);
   assert.deepEqual(errores,[]);
 });

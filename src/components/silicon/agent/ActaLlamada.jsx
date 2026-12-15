@@ -28,6 +28,11 @@ export default function ActaLlamada({ mensajes }) {
     },
   });
   const nombre = `acta-siliconbaile-${new Date().toISOString().slice(0, 10)}.md`;
+  const completa=mensajes.map(m=>(m.quien==='agente'?'Lya':'Participante')+': '+m.texto).join('\n');
+  if(mensajes.length>600 || completa.length>60000 || mensajes.some(m=>m.texto.length>40000))return <>
+    <p>La conversación supera el límite del acta. Puedes descargarla completa en este dispositivo.</p>
+    <button type="button" className="sb-btn" onClick={()=>descargarTexto(completa,'transcripcion-'+nombre)}>Solo transcripción</button>
+  </>;
   return <div className="grid gap-3 border-t border-border pt-3">
     {!m.data && <label className="flex items-start gap-2 rounded-md border border-border p-3 text-sm leading-relaxed" htmlFor="acepto-consentimiento-acta">
       <input id="acepto-consentimiento-acta" type="checkbox" checked={aceptaActa} onChange={e => setAceptaActa(e.target.checked)} aria-describedby="consentimiento-acta" />
