@@ -15,7 +15,7 @@ export default function SiliconShell({ children }) {
   const room = path.startsWith('/agent-connect') || path === '/the-club';
   const station = path === '/orbital-radio';
   const radio = station || path === '/a-la-carta' || path.startsWith('/episodios/');
-  const active = path.startsWith('/control') ? 'Control interno' : path === '/podcast-factory' ? 'Podcast Factory' : path === '/meeting-studio' ? 'Meeting Studio' : path === '/continuidad' ? 'Continuidad' : path.startsWith('/radio-ops') ? 'Radio Ops'
+  const active = path === '/servicios' ? 'Servicios' : path.startsWith('/control') ? 'Control interno' : path === '/podcast-factory' ? 'Podcast Factory' : path === '/meeting-studio' ? 'Meeting Studio' : path === '/continuidad' ? 'Continuidad' : path.startsWith('/radio-ops') ? 'Radio Ops'
     : room ? (path === '/the-club' ? 'The Club' : 'Agent Connect') : radio ? 'Orbital Radio' : 'Startup Connect';
   return <SiliconSession><AudioEngine><AgentCallProvider><div className={`sb-shell ${room ? 'sb-room-mode' : station ? 'sb-radio-mode' : ''}`}>
     <a href="#contenido" className="sb-skip">Ir al contenido</a><Header mode={room ? 'room' : radio ? 'radio' : 'network'} roomName={room || !radio ? active : undefined} station={station} />
@@ -29,3 +29,4 @@ export default function SiliconShell({ children }) {
     <PlayerBar room={room} station={station} /><PrototypeDialog active={active} /><AgentCallDock />
   </div></AgentCallProvider></AudioEngine></SiliconSession>;
 }
+
