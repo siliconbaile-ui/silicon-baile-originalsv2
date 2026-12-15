@@ -104,10 +104,21 @@ test('SB-S3-03 · conflicto, límite, pérdida de la relectura y copia ambigua',
 });
 
 test('SB-S3-04 · separar una configuración incompleta de una comprobación con el proveedor', () => {
-  const base = { esperada: 'equipo-qa', agente: 'agente-qa', version: 'version-qa', derechos: true };
-  assert.equal(configuracionDuo({}), 'vinculo');
-  assert.equal(configuracionDuo({ ...base, version: '' }), 'version');
-  assert.equal(configuracionDuo({ ...base, derechos: false }), 'autorizacion');
+  const base = { clave: true, esperada: 'equipo-qa', agente: 'agente-qa', version: 'version-qa', derechos: true };
+  assert.deepEqual(configuracionDuo({}), {
+    estado: 'clave',
+    ajustes: ['ELEVENLABS_API_KEY', 'ELEVENLABS_GRANT_WORKSPACE_ID', 'SB_DUO_AGENT_ID', 'SB_DUO_VERSION_ID', 'SB_DUO_VERSION_AUTORIZADA'],
+  });
+  assert.deepEqual(configuracionDuo({ clave: true }), {
+    estado: 'vinculo',
+    ajustes: ['ELEVENLABS_GRANT_WORKSPACE_ID', 'SB_DUO_AGENT_ID', 'SB_DUO_VERSION_ID', 'SB_DUO_VERSION_AUTORIZADA'],
+  });
+  assert.deepEqual(configuracionDuo({ ...base, agente: 'valor privado', version: '' }), {
+    estado: 'version', ajustes: ['SB_DUO_AGENT_ID', 'SB_DUO_VERSION_ID'],
+  });
+  assert.deepEqual(configuracionDuo({ ...base, derechos: false }), {
+    estado: 'autorizacion', ajustes: ['SB_DUO_VERSION_AUTORIZADA'],
+  });
   assert.equal(configuracionDuo(base), null);
 });
 

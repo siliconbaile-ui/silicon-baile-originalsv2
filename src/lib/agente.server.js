@@ -31,11 +31,11 @@ export function perfilDuo() {
   return { agente, version, esperada, derechos };
 }
 
-export async function verificarDuo(segundos, iniciar=false) {
+export async function verificarDuo(leerSaldo, iniciar=false) {
   const { agente,version,esperada,derechos }=perfilDuo();
-  if(!secrets.get('ELEVENLABS_API_KEY'))return { estado:'clave' };
-  const falta=configuracionDuo({ esperada,agente,version,derechos });
-  if(falta)return { estado:falta };
+  const falta=configuracionDuo({ clave: Boolean(secrets.get('ELEVENLABS_API_KEY')), esperada, agente, version, derechos });
+  if(falta)return falta;
+  const segundos=await leerSaldo();
   const leer=path=>el(path,{signal:AbortSignal.timeout(7000)});
   const cuenta=await leer('/v1/user');
   if(!esperada || cuenta?.workspace_id!==esperada || !/^(startup[_ -])?grant$/i.test(cuenta?.subscription?.tier||''))return { estado:'workspace' };

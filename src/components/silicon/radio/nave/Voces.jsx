@@ -23,15 +23,16 @@ const estados={
 export default function Voces({llamada,volver}) {
   const {user}=useAuth();
   const diagnostico=useServerFn(sesionSalon);
-  const [estado,actualizar]=useState('');
+  const [resultado,actualizar]=useState({ estado:'' });
+  const { estado, ajustes }=resultado;
   const [aceptado,aceptar]=useState(false);
   const [texto,escribir]=useState('');
   const [error,avisar]=useState('');
   async function comprobar(){
     aceptar(false);
-    actualizar('pendiente');
-    try { actualizar((await diagnostico({data:{accion:'comprobar'}})).estado); }
-    catch { actualizar('consulta'); }
+    actualizar({ estado:'pendiente' });
+    try { actualizar(await diagnostico({data:{accion:'comprobar'}})); }
+    catch { actualizar({ estado:'consulta' }); }
   }
   async function enviar(){
     try { await llamada.enviar(texto,[]); escribir(''); avisar(''); }
@@ -53,7 +54,13 @@ export default function Voces({llamada,volver}) {
         {estado==='listo'?<>
           <label className="sbo-aceptar"><input type="checkbox" checked={aceptado} onChange={e=>aceptar(e.target.checked)}/>{AVISO_DUO}</label>
           <button disabled={!aceptado} className="sbo-primary" onClick={()=>{aceptar(false);llamada.empezar({accion:'llamar',aceptado:true,version:VERSION_DUO});}}>Llamar al dúo</button>
-        </>:<p role="status">{estado==='pendiente'?'Comprobando…':estados[estado]}</p>}
+        </>:<>
+          <p role="status">{estado==='pendiente'?'Comprobando…':estados[estado]}</p>
+          {!!ajustes?.length && <details>
+            <summary>Ajustes por revisar en Base44 ({ajustes.length})</summary>
+            <ul>{ajustes.map(nombre=><li key={nombre}><code>{nombre}</code></li>)}</ul>
+          </details>}
+        </>}
       </>:<p>El dúo está en revisión privada. Puedes seguir con la guía escrita o consultar la voz de Lya en Agent Connect.</p>}
       {llamada.error && <p role="status">{llamada.error}</p>}
       <button onClick={volver}>Guía escrita</button><Link to="/agent-connect">Abrir Agent Connect</Link>
