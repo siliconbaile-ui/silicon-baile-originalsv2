@@ -23,4 +23,9 @@ test('Una temporada conserva minutos y rechaza cantidades o tarifas inválidas',
  assert.ok(calcularLinea({...nuevaLinea('avisos'),dias:0}).error);
  assert.ok(paquetes.every(p=>servicios.some(s=>s.id===p.id)));
 });
+test('Piezas creativas se miden por segundos y no por minutos de programa',()=>{
+ const l={...nuevaLinea('creativos'),cantidad:2,duracion:60};
+ assert.equal(calcularLinea(l).minutos,2);
+ assert.match(resumenSolicitud([l],'CLP').texto,/de 60 s/);
+});
 
