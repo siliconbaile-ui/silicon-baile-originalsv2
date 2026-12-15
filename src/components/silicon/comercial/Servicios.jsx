@@ -11,10 +11,11 @@ export default function Servicios(){
  const [paso,ir]=useState(0),[pagina,ver]=useState(0),[lineas,elegir]=useState([]),[actual,seleccionar]=useState(0);
  const [moneda,cambiarMoneda]=useState('CLP'),[aviso,avisar]=useState(''),[detalle,describir]=useState(null);
  const titulo=useRef(null),dialogo=useRef(null);
+ const paginas=paso===1?Math.ceil(paquetes.length/4):Math.ceil(servicios.length/3);
  const resumen=resumenSolicitud(lineas,moneda);
  const l=lineas[actual],s=servicios.find(s=>s.id===l?.id),r=l&&calcularLinea(l);
  const cambiar=(campo,valor)=>{elegir(lista=>lista.map((v,i)=>i===actual?{...v,[campo]:valor}:v));avisar('');};
- function navegar(i){ir(i);avisar('');requestAnimationFrame(()=>titulo.current?.focus());}
+ function navegar(i){ir(i);ver(0);avisar('');requestAnimationFrame(()=>titulo.current?.focus());}
  function agregar(id,paquete){
   elegir(prev=>{
    const index=prev.findIndex(l=>l.id===id);
@@ -44,11 +45,11 @@ export default function Servicios(){
       <span className="sc-ceja">{s.area}</span><h2>{s.nombre}</h2><p>{s.descripcion}</p><small>{s.estado}</small>
       <div className="sc-acciones"><button className="sc-principal" onClick={()=>agregar(s.id)}><Plus size={15}/>Elegir</button><button aria-label={'Detalles de '+s.nombre} onClick={()=>abrirDetalles(s)}>Detalles</button></div>
      </article>)}</div>
-     <div className="sc-paginacion"><button disabled={!pagina} onClick={()=>ver(0)}><ArrowLeft size={16}/>Anterior</button><span>{pagina+1} / 2</span><button disabled={pagina===1} onClick={()=>ver(1)}>Más servicios<ArrowRight size={16}/></button></div>
+     <div className="sc-paginacion"><button disabled={!pagina} onClick={()=>ver(p=>Math.max(0,p-1))}><ArrowLeft size={16}/>Anterior</button><span>{pagina+1} / {paginas}</span><button disabled={pagina===paginas-1} onClick={()=>ver(p=>Math.min(paginas-1,p+1))}>Más servicios<ArrowRight size={16}/></button></div>
     </div>}
     {paso===1 && <div className="sc-paquetes"><div className="sc-etiqueta"><p>Composiciones sugeridas, sujetas a cotización</p><span>{pagina+1} / 2</span></div>
       <div className="sc-paquetes-lista">{paquetes.slice(pagina*4,pagina*4+4).map(p=><article key={p.nombre}><div><h2>{p.nombre}</h2><p>{p.descripcion}</p></div><button aria-label={'Configurar '+p.nombre} onClick={()=>agregar(p.id,p)}>Configurar<ArrowRight size={15}/></button></article>)}</div>
-      <div className="sc-paginacion"><button disabled={!pagina} onClick={()=>ver(0)}>Anterior</button><button disabled={pagina===1} onClick={()=>ver(1)}>Otros paquetes</button></div>
+      <div className="sc-paginacion"><button disabled={!pagina} onClick={()=>ver(p=>Math.max(0,p-1))}>Anterior</button><button disabled={pagina===paginas-1} onClick={()=>ver(p=>Math.min(paginas-1,p+1))}>Otros paquetes</button></div>
     </div>}
     {paso===2 && (l?<div className="sc-configurar">
       <div className="sc-etiqueta"><label>Servicio seleccionado<select value={actual} onChange={e=>seleccionar(Number(e.target.value))}>{lineas.map((l,i)=><option key={l.id} value={i}>{servicios.find(s=>s.id===l.id).nombre}</option>)}</select></label><button aria-label="Quitar servicio" onClick={quitar}><Trash2 size={16}/></button></div>
@@ -56,7 +57,7 @@ export default function Servicios(){
       {l.detalle && <p className="sc-detalle-paquete">{l.detalle} Los campos calculan el servicio principal. Los complementos requieren confirmación.</p>}
       <div className="sc-campos">
        {entrada(s.id==='avisos'?'Piezas distintas':s.id==='agentes'?'Minutos de conversación':s.id==='musica'?'Horas de servicio':'Cantidad de '+s.unidad+'s','cantidad',999)}
-       {s.duraciones.length>0 && <label>{s.id==='avisos'?'Duración del aviso':'Duración por '+s.unidad}<select value={l.duracion} onChange={e=>cambiar('duracion',Number(e.target.value))}>{s.duraciones.map(d=><option key={d} value={d}>{d} {s.id==='avisos'?'segundos':'minutos'}</option>)}</select></label>}
+       {s.duraciones.length>0 && <label>{s.id==='avisos'?'Duración del aviso':'Duración por '+s.unidad}<select value={l.duracion} onChange={e=>cambiar('duracion',Number(e.target.value))}>{s.duraciones.map(d=><option key={d} value={d}>{d} {['avisos','creativos'].includes(s.id)?'segundos':'minutos'}</option>)}</select></label>}
        {s.id==='avisos' && <>{entrada('Inserciones diarias en total','diarias',100)}{entrada('Días de campaña','dias',366)}</>}
       </div>
       <details className="sc-tarifas"><summary>Simular con un precio recibido</summary><p>Introduce los valores de tu propuesta. No son tarifas oficiales y no se envían.</p><div className="sc-campos">{precio('Precio por '+s.unidad,'precio')}{s.id==='avisos' && precio('Producción por pieza','produccion')}</div></details>
