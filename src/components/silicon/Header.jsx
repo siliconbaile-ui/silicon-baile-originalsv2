@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { CircleUserRound, Menu, Orbit } from 'lucide-react';
 import { useSilicon } from '@/lib/silicon-session';
+import { ThemeToggle } from './AstraTheme';
 import ElevenLabsLogo from '@/components/silicon/elevenlabs/ElevenLabsLogo';
 const captions = { network: ['Startup Network 2027', 'Radio · Startups · Agentes · Comunidad'], radio: ['Orbital Radio', 'Radio · Podcasts · Música · Startups'] };
 export default function Header({ mode, roomName, station = false }) {
@@ -14,6 +15,7 @@ export default function Header({ mode, roomName, station = false }) {
     </div>
     <div className="sb-head-end">{!roomName && !station && <span className="sb-demo-note">Concepto de diseño · datos de ejemplo</span>}
       <button type="button" className="sb-policy sb-el-chip" aria-label="Acerca de ElevenLabs" onClick={() => open({ title: 'Voz y agentes: ElevenLabs', description: 'ElevenLabs es el proveedor exclusivo de voz, agentes, música y transcripción de SiliconBaile. El nombre y el logotipo se usan según su kit de marca.' })}><span className="sb-el-plate" aria-hidden="true"><ElevenLabsLogo variant="symbol" /></span><ElevenLabsLogo /></button>
+      <ThemeToggle />
       <Link to="/mi-startup-passport" className="sb-profile" aria-label="Abrir mi Startup Passport"><CircleUserRound /></Link>
     </div>
   </header>;

@@ -1,3 +1,5 @@
+:root[data-theme='dark'] .sb-mirador { --mirador-glass-filter: blur(16px) saturate(130%); }
+:root[data-theme='light'] .sb-mirador { --mirador-glass-filter: blur(16px); }
 .sb-mirador {
   position: relative;
   isolation: isolate;
@@ -8,8 +10,9 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  color: #fff8f0;
-  border: 1px solid #b8c6f246;
+  /* El relato se lee sobre la fotografía oscura en ambos temas. */
+  color: #f4f4f5;
+  border: 1px solid var(--border-hairline);
   border-radius: clamp(14px, 2vw, 28px);
   background: #080a15;
   --margen: clamp(14px, 3.2cqw, 52px);
@@ -37,8 +40,7 @@
   font-weight: 580;
 }
 .sb-mirador svg { width: 1.24em; height: 1.24em; stroke-width: 1.7; }
-.sb-mirador header > span svg { color: #ffb77e; }
-.sb-mirador header .sb-salon-puerta { color: #ffd4ad; border-color: #f4ae7890; background: #38241fde; padding-inline: .78em; }
+.sb-mirador header .sb-salon-puerta { color: var(--accent-champagne); border-color: var(--border-active); padding-inline: .78em; }
 @container observatorio (width < 365px) {
   .sb-mirador header { font-size: 12px; }
   .sb-mirador header a { padding-inline: .65em; }
@@ -50,28 +52,32 @@
   min-height: 42px;
   padding: .62em 1.15em;
   border-radius: 99px;
-  background: #0a0e1ab8;
-  border: 1px solid #e1eaff3b;
+  background: var(--bg-hud-glass);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-primary);
+  text-shadow: none;
 }
-.sb-mirador :is(a,button):focus-visible { outline: 2px solid #f9b07b; outline-offset: 2px; }
-.sb-mirador :is(a,button):hover { background-color: #272b3e; border-color: #ffdab9; }
+.sb-mirador header :is(a,button), .sb-mirador-acciones a { backdrop-filter: var(--mirador-glass-filter); }
+.sb-mirador :is(a,button):focus-visible { outline: 2px solid var(--accent-champagne); outline-offset: 2px; box-shadow: 0 0 0 4px var(--bg-surface-1); }
+.sb-mirador :is(a,button):hover { border-color: var(--border-active); }
+.sb-mirador :is(a,header button,nav button):hover { background: var(--bg-surface-2); }
 .sb-mirador-relato { margin: auto var(--margen); padding-block: 1.4cqh; }
-.sb-mirador-id { font-size: clamp(11px,1cqw,16px); color: #ffc699; text-transform: uppercase; font-weight: 650; letter-spacing: .16em; }
-.sb-mirador-id i { width: .52em; height: .52em; background: #ffad74; border-radius: 50%; box-shadow: 0 0 12px #ff9853; }
-.sb-mirador-id b { width: 3.4em; height: 1px; background: #ffa86baa; }
+.sb-mirador-id { font-size: clamp(11px,1cqw,16px); color: #e8d5b5; text-transform: uppercase; font-weight: 650; letter-spacing: .16em; }
+.sb-mirador-id i { width: .52em; height: .52em; background: currentColor; border-radius: 50%; box-shadow: 0 0 12px currentColor; }
+.sb-mirador-id b { width: 3.4em; height: 1px; background: currentColor; }
 .sb-mirador h1 { font-size: clamp(32px,min(7.4cqw,11cqh),116px); font-weight: 660; line-height: 1; letter-spacing: -.055em; margin: .22em 0; text-shadow: 0 3px 30px #0907149c; }
 .sb-mirador-relato p { color: #e4e5f3; max-width: 35ch; text-wrap: pretty; font-size: clamp(15px,min(1.7cqw,3.3cqh),24px); line-height: 1.45; }
 .sb-mirador-acciones { margin-top: clamp(14px,4cqh,38px); font-size: clamp(13px,1.24cqw,18px); }
-.sb-mirador-acciones button { background: linear-gradient(120deg,#ffd2aa,#ef9f71); color: #27160b; border-color: #ffddb8; min-height: 46px; }
+.sb-mirador-acciones button { background: var(--accent-champagne); color: var(--accent-champagne-text); border-color: var(--accent-champagne); min-height: 46px; }
 .sb-mirador-acciones button:hover { filter: brightness(1.08); }
 .sb-mirador-nota { margin: 0 var(--margen) 1.5cqh; font-size: 13px; color: #d7daea; }
 .sb-mirador nav {
   margin: 0 var(--margen) min(4cqh,var(--margen));
   padding: 6px;
   font-size: clamp(13px,1.2cqw,18px);
-  background: #0b0e1dc9;
-  backdrop-filter: blur(14px);
-  border: 1px solid #c0d4ff33;
+  background: var(--bg-hud-glass);
+  backdrop-filter: var(--mirador-glass-filter);
+  border: 1px solid var(--border-hairline);
   border-radius: 22px;
 }
 .sb-mirador nav button {
@@ -81,10 +87,10 @@
   border-radius: 16px;
   padding: min(2.4cqh,1.15em) .2em;
   background: none;
-  color: #cccee0;
+  color: var(--text-primary);
   border-color: transparent;
 }
-.sb-mirador nav [aria-current] { background: linear-gradient(120deg,#422b24,#231e24); border-color: #ffc8a065; color: #ffdbc0; }
+.sb-mirador nav [aria-current] { background: var(--bg-surface-2); border-color: var(--border-active); color: var(--accent-champagne); }
 .sb-mirador [data-astro] {
   position: relative;
   width: 1.5em;
@@ -99,7 +105,7 @@
 .sb-mirador [data-astro=voyager] { background: radial-gradient(ellipse at center,#f6ecff,#7158b5 22%,#242035 58%,#121221 70%); }
 @media (prefers-reduced-motion: no-preference) {
   .sb-mirador nav [aria-current]::after {
-    content: ""; position: absolute; inset: auto 10% 0; height: 2px; background: #f5b282;
+    content: ""; position: absolute; inset: auto 10% 0; height: 2px; background: var(--accent-champagne-muted);
     transform-origin: left; animation: sb-tramo 25s linear forwards;
   }
   .sb-mirador[data-pausa=true] nav [aria-current]::after { animation-play-state: paused; }

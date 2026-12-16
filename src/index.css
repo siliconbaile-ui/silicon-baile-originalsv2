@@ -1,3 +1,6 @@
+@import '@fontsource-variable/geist/index.css';
+@import '@fontsource-variable/geist-mono/index.css';
+@import './styles/tokens.css';
 @import './components/silicon/styles/shell.css';
 @import './components/silicon/styles/network.css';
 @import './components/silicon/styles/radio.css';
@@ -9,37 +12,12 @@
 @import './components/silicon/styles/orbital.css';
 @import './components/silicon/styles/viewport.css';
 @import './components/silicon/styles/ventana.css';
+@import './styles/editorial.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  :root, .dark {
-    color-scheme: dark;
-    --background: 270 7% 11%; --foreground: 35 31% 93%;
-    --card: 270 6% 14%; --card-foreground: 35 31% 93%;
-    --popover: 272 8% 13%; --popover-foreground: 35 31% 93%;
-    --primary: 23 76% 72%; --primary-foreground: 20 27% 11%;
-    --secondary: 275 6% 18%; --secondary-foreground: 34 30% 92%;
-    --muted: 271 5% 19%; --muted-foreground: 29 11% 75%;
-    --accent: 23 35% 32%; --accent-foreground: 35 42% 95%;
-    --destructive: 4 59% 60%; --destructive-foreground: 0 0% 100%;
-    --border: 25 9% 28%; --input: 25 9% 34%; --ring: 24 83% 75%;
-    --radius: .55rem;
-    --font-heading: Georgia, 'Times New Roman', serif; --font-display: var(--font-heading);
-    --font-body: 'Segoe UI', Arial, sans-serif; --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
-    --sidebar-background: 273 7% 10%; --sidebar-foreground: 35 31% 93%;
-    --sidebar-primary: 23 40% 37%; --sidebar-primary-foreground: 35 50% 95%;
-    --sidebar-accent: 271 6% 18%; --sidebar-accent-foreground: 35 31% 93%;
-    --sidebar-border: 25 9% 25%; --sidebar-ring: 24 83% 75%;
-    --chart-1: 24 61% 68%; --chart-2: 164 25% 63%; --chart-3: 260 24% 66%;
-    --chart-4: 212 30% 65%; --chart-5: 339 31% 64%;
-    --sb-deep: 270 9% 9%; --sb-stroke: 24 10% 40%; --sb-copper: 23 38% 40%;
-    --sb-mint: 153 31% 75%; --sb-lilac: 274 36% 74%; --sb-amber: 36 68% 75%;
-    --sb-disc: 250 6% 7%; --sb-vinyl-light: 31 13% 67%;
-    --sb-sched-deep: 248 16% 32%; --sb-sched-morning: 23 39% 38%; --sb-sched-founders: 165 16% 29%;
-    --sb-sched-sessions: 265 22% 37%; --sb-sched-business: 212 20% 36%; --sb-sched-club: 337 20% 35%; --sb-sched-night: 30 39% 37%;
-  }
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground font-body; margin: 0; }
   :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 3px; }
