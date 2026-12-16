@@ -97,6 +97,13 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
         ['.sb-palanca','.sb-gravedad>button','.sbo-pulso button','.sbo-top a'].every(dentro);
     });
     assert.ok(await controlesVisibles(),'El título largo debe caber sin desplazar el mando');
+    if(!mobile){
+      for (const w of [1024,844,681,1346]){
+        await p.setViewportSize({width:w,height:906});
+        await frame.waitForFunction(v=>innerWidth===v,w);
+        assert.ok(await controlesVisibles(),'Barra y mandos visibles a '+w+' px');
+      }
+    }
     await shot('bailando');
     await btn('Ir al fundido').click();
     await frame.waitForFunction(()=>window.platos.filter(a=>!a.paused&&a.currentTime>0).length===2);
