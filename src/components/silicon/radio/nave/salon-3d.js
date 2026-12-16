@@ -7,6 +7,7 @@ import { crearPublico } from './figuracion';
 import { anfitrion } from './anfitriones';
 import { arquitectura } from './arquitectura';
 import { planos, actividadVocal } from './planos';
+import { montarPaseo } from './paseo-3d';
 
 // Metros. La esclusa mira hacia -Z. El puente lateral queda a 3,6 m del salón.
 const pi = Math.PI;
@@ -120,7 +121,7 @@ export function montarSalon(canvas, opciones, perder) {
     if (reflejo) m.rotation.x = -pi/2;
     return m;
   }
-  function rotulo(x,y,z,w,titulo,subtitulo) {
+  function rotulo(x,y,z,w,titulo,subtitulo,giro=0) {
     const map = dibujo(1024,200,(c,a,b) => {
       c.textAlign = 'center';
       c.font = 'bold 93px Arial';
@@ -130,7 +131,9 @@ export function montarSalon(canvas, opciones, perder) {
       c.fillStyle = '#ffb66e';
       c.fillText(subtitulo,a/2,b-26,940);
     });
-    objeto(cara,new T.MeshBasicMaterial({ map, transparent:true, depthWrite:false }),x,y,z).scale.set(w,w/5,1);
+    const cartel=objeto(cara,new T.MeshBasicMaterial({ map, transparent:true, depthWrite:false }),x,y,z);
+    cartel.scale.set(w,w/5,1);
+    cartel.rotation.y=giro;
   }
   mundo.background = new T.Color(0x060918);
   mundo.add(new T.HemisphereLight(0xffefe6,0xabbaff,1.22));
@@ -168,6 +171,47 @@ export function montarSalon(canvas, opciones, perder) {
   caja(negro,0,10.64,3,19,.2,28);
   lampara(0,5,6,0xffb26c,32,10);
   const posar=crearPublico(mundo);
+  const paseo=montarPaseo(mundo,canvas,opciones,invalidar,brillo);
+  // La esclusa conserva el código de color de los dos atraques.
+  // El anillo central deja libre el ojo de cámara hacia la tarima.
+  for (const [x,z,r,tono] of [[0,11.94,1.69,ambar],[6.19,10.86,1.21,azul]]) {
+    for(const radio of [r,r+.11])aro(radio===r?tono:cobre,x,.014,z,radio,.017);
+    halo(x,.018,z,r*3.4,r*2.14,x?0x39b8fc:0xff9858,.42,true);
+  }
+  for (const lado of [-1,1]) {
+    caja(cobre,lado*1.08,.015,13.38,.04,.025,5.45);
+    for(let i=0;i<8;i++) caja(ambar,lado*.82,.019,10.11+i*.78,.045,.018,.22);
+    for(let i=0;i<8;i++) caja(lado>0?azul:ambar,lado*6.19,.019,5.13+i*.62,.048,.015,.24);
+    const x=lado*6.78;
+    caja(negro,4.63*lado,4.06,6.42,.073,.63,2.45);
+    caja(lado<0?ambar:azul,4.63*lado,3.74,6.42,.074,.021,2.45);
+    rotulo(4.58*lado,4.06,6.42,2.32,lado<0?'ESTUDIO':'MIRADOR',lado<0?'03   /   CREAR':'01   /   EXTERIOR',-lado*pi/2);
+    // Iluminación empotrada en la cara inferior de cada galería de llegada.
+    for(const dx of [-1,1]) {
+      const carril=lado*(6.19+dx*.86);
+      caja(cobre,carril,3.182,9.86,.095,.036,10.08);
+      caja(lado>0?azul:ambar,carril,3.158,9.86,.041,.014,10.06);
+    }
+    for(let i=0;i<12;i++) {
+      caja(pared,x,3.181,5.07+i*.85,4.21,.032,.06);
+      caja(blanco,lado*6.19,3.159,5.07+i*.85,.33,.022,.042);
+    }
+  }
+  for(const [x,w,rotuloPuerta,cinta] of [[0,4.2,'RECEPCIÓN',ambar],[6.43,3.32,'COWORK',azul]]) {
+    caja(negro,x,2.56,16.39,w,.91,.08);
+    caja(cinta,x,2.08,16.39,w,.034,.085);
+    rotulo(x,2.56,16.34,w-.19,rotuloPuerta,'05   /   EMBARQUE',pi);
+  }
+  // El mirador tiene una baranda ante el ventanal. Su indicador es escénico.
+  caja(cristal,6.94,4.06,-8.99,4.07,.9,.056);
+  caja(cobre,6.94,4.53,-8.99,4.07,.06,.06);
+  caja(azul,6.94,3.65,-8.99,4.07,.04,.08);
+  for(const x of [5.42,6.96,8.5]) caja(negro,x,4.04,-8.995,.04,.93,.075);
+  for(const x of [5.64,7.8]) caja(azul,x,3.613,-5.34,.024,.018,6.88);
+  caja(negro,6.69,4.21,-8.51,2.71,1.22,.33);
+  caja(cobre,6.69,4.83,-8.51,2.75,.042,.42);
+  caja(azul,6.69,4.76,-8.327,2.67,.028,.04);
+  rotulo(6.69,4.35,-8.332,2.31,'MIRADOR','B2BYTES    /    MANDO PRIVADO');
   // Líneas ópticas de la pista y la galería suspendida.
   for(const r of [3.68,4.28,4.48,4.72,5.04]) {
     aro(r===4.48?blanco:cobre,0,.012,5,r,.016);
@@ -186,8 +230,8 @@ export function montarSalon(canvas, opciones, perder) {
       caja(cuero,lado*8.12,.74,z,.168,.922,1.4);
       caja(ambar,lado*7.34,.18,z,.04,.022,1.4);
     }
-    cilindro(nogal,lado*6.76,.591,7.05,.42,.074,.42);
-    cilindro(cobre,lado*6.76,.29,7.05,.097,.58,.097);
+    cilindro(nogal,lado*7.14,.591,7.05,.42,.074,.42);
+    cilindro(cobre,lado*7.14,.29,7.05,.097,.58,.097);
     for(let j=0;j<11;j++) {
       const z=-6+j*1.91;
       caja(ambar,lado*8.6,9.2,z,.024,1.9,.12);
@@ -444,14 +488,15 @@ export function montarSalon(canvas, opciones, perder) {
   function pintar(ahora) {
     fotograma=null;
     if (fuera || document.hidden) return;
-    const { lugar, encuadre=0, quieto, bailando }=opciones.current;
+    const { lugar, encuadre=0, quieto, bailando, paseo:caminando }=opciones.current;
     if (!quieto && ahora-ultimo<32) { invalidar(); return; }
     const dt=Math.min(.067,(ahora-ultimo)/1000);
     ultimo=ahora;
     if (!quieto) segundos+=dt;
-    const clave=bailando?'baile':lugar+encuadre;
+    const clave=caminando?'paseo-'+caminando:bailando?'baile':lugar+encuadre;
     const cambio=estacion!==clave;
     if (cambio) {
+      if(!caminando)paseo.limpiar();
       const [,pos,fijar]=bailando?['Pista',[0,1.66,4.17],[0,1.92,-2.1]]:planos[lugar][encuadre];
       destino.fromArray(pos);
       objetivo.fromArray(fijar);
@@ -484,11 +529,12 @@ export function montarSalon(canvas, opciones, perder) {
     });
     if (dj.cuerpo.visible) dj.posar(segundos,0);
     anfitriones.forEach((a,i)=>{if(a.cuerpo.visible)a.posar(segundos,niveles[i],detalle && i!==encuadre-1);});
-    salon.reflejar((lugar==='esclusa' || clave==='mando1') && ancho>=800 && alto>=430);
+    salon.reflejar(!caminando && (lugar==='esclusa' || clave==='mando1') && ancho>=800 && alto>=430);
     const avance=quieto?1:1-Math.exp(-dt*4.6);
     punto.lerp(destino,avance);
     rumbo.lerp(objetivo,avance);
     camara.position.copy(punto);
+    if(caminando)paseo.pintar(camara,paneo,altura,dt,segundos);
     retratos.forEach((r,i)=>{
       if(!r.visible)return;
       const fase=segundos*1.65+i*2.6;
@@ -501,19 +547,21 @@ export function montarSalon(canvas, opciones, perder) {
         r.position.y=4.85+.013*Math.sin(fase)+niveles[i]*.012;
         r.rotation.z=.019*Math.cos(fase*.59)+.014*niveles[i];
         r.rotation.x=.015*Math.sin(fase)+.025*niveles[i];
-        r.rotation.y=Math.atan2(punto.x-r.position.x,punto.z-r.position.z)+.07*Math.cos(fase*.43);
+        r.rotation.y=Math.atan2(camara.position.x-r.position.x,camara.position.z-r.position.z)+.07*Math.cos(fase*.43);
       }
     });
     moverDj(baile,ritmo,sonando);
-    camara.position.x+=(detalle?.012:.04)*Math.sin(segundos*.43);
-    if(bailando && sonando && !quieto){
-      camara.position.x+=.115*Math.sin(baile*3.1);
-      camara.position.y+=.047*ritmo;
+    if(!caminando){
+      camara.position.x+=(detalle?.012:.04)*Math.sin(segundos*.43);
+      if(bailando && sonando && !quieto){
+        camara.position.x+=.115*Math.sin(baile*3.1);
+        camara.position.y+=.047*ritmo;
+      }
+      foco.subVectors(rumbo,camara.position);
+      const azimut=Math.atan2(foco.x,-foco.z)-paneo;
+      const elevacion=T.MathUtils.clamp(Math.atan2(foco.y,Math.hypot(foco.x,foco.z))+altura,-1.4,1.4);
+      camara.rotation.set(elevacion,-azimut,0,'YXZ');
     }
-    foco.subVectors(rumbo,camara.position);
-    const azimut=Math.atan2(foco.x,-foco.z)-paneo;
-    const elevacion=T.MathUtils.clamp(Math.atan2(foco.y,Math.hypot(foco.x,foco.z))+altura,-1.4,1.4);
-    camara.rotation.set(elevacion,-azimut,0,'YXZ');
     const giro=String((360+Math.round(paneo*180/pi))%360);
     if(canvas.dataset.giro!==giro)canvas.dataset.giro=giro;
     matriz.rotation.set(0,0,0);
@@ -559,6 +607,7 @@ export function montarSalon(canvas, opciones, perder) {
   },undefined,()=>{if(!fuera)canvas.dataset.tripulacion='geometria';});
   return {
     invalidar,
+    caminar:paseo.caminar, flotar:paseo.flotar, altura:paseo.altura, frenar:paseo.frenar,
     monitores(fotos,atlas=false) {
       pantallas.forEach((m,i)=>{
         m.material.map?.dispose();
@@ -587,6 +636,7 @@ export function montarSalon(canvas, opciones, perder) {
       canvas.removeEventListener('webglcontextlost',perder);
       canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null;
       cancelAnimationFrame(fotograma);
+      paseo.eliminar();
       salon.liberar();
       mundo.traverse(m=>{
         if (m.isInstancedMesh) vistos.add(m);
