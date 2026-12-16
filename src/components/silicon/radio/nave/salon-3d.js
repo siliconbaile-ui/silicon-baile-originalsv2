@@ -534,7 +534,7 @@ export function montarSalon(canvas, opciones, perder) {
     punto.lerp(destino,avance);
     rumbo.lerp(objetivo,avance);
     camara.position.copy(punto);
-    if(caminando)paseo.pintar(camara,paneo,altura,dt,segundos);
+    if(caminando)paseo.pintar(camara,paneo,altura,dt,segundos,baile,ritmo);
     retratos.forEach((r,i)=>{
       if(!r.visible)return;
       const fase=segundos*1.65+i*2.6;

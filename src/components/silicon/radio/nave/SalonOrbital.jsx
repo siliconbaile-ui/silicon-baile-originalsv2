@@ -211,7 +211,13 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
   }
   function entrar() {
     if (!cerca || (cerca==='mesa' && llamada.activa)) return;
-    ir(cerca,cerca==='esclusa');
+    if (cerca==='esclusa') {
+      if (flota) motor.current?.flotar();
+      bailar(anterior=>!anterior);
+      escena.current?.focus({preventScroll:true});
+      return;
+    }
+    ir(cerca);
     if (cerca==='mesa') abrir('mezcla');
   }
   function ir(id,baile=false) { recorrer(null); acercar(null); bailar(baile); situar(id); encuadrar(0); pasar(0); verMapa(false); motor.current?.centrar(); }
@@ -222,7 +228,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     if (fotos) { abrir(''); verMapa(false); }
   }
   useEffect(()=>{
-    opciones.current={paseo, alPiso:nivelar, alAcercar:acercar, alFlotar:flotar,
+    opciones.current={paseo, alPiso:nivelar, alAcercar:acercar, alFlotar:flotar, alMover:bailar,
       bloquearPaseo:pausa || oculto || plano || Boolean(panel), lugar,encuadre,bailando,quieto,habla,nivel:llamada.nivel,voz:llamada.voz,musica:status==='playing'?analyser():null,sonando:status==='playing'};
     motor.current?.invalidar();
   },[paseo,pausa,oculto,plano,panel,lugar,encuadre,bailando,quieto,habla,llamada.nivel,llamada.voz,status,analyser]);
@@ -283,7 +289,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     };
     window.addEventListener('keydown',tecla);
     return ()=>window.removeEventListener('keydown',tecla);
-  },[panel,lugar,vista,llamada.activa,plano,paseo,pausa,cerca]);
+  },[panel,lugar,vista,llamada.activa,plano,paseo,pausa,cerca,flota]);
   const [quien,texto]=zona.guia[frase];
   const ultimo=llamada.mensajes.at(-1);
   const tituloPanel=panel==='acta'?'Transcripción y acta':panel==='guia'?(llamada.activa && llamada.voz==='lya'?'Lya':'Lya y Alfi'):panel==='corte'?'SB001 · Revisión local':panel==='mezcla'?'Mi mezcla privada':'Mi toma privada';
@@ -348,7 +354,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
         <p role="alert" className="sbo-caption">{llamada.error}</p>}
       {paseo && !plano && vista==='3d'
         ? (pausa ? <button onClick={()=>pausar(false)}>Continuar paseo</button> :
-          <MandoPaseo motor={motor} cerca={cerca} flota={flota} entrar={entrar} volver={()=>ir('esclusa')} ocupado={llamada.activa}/>)
+          <MandoPaseo motor={motor} cerca={cerca} flota={flota} bailando={bailando} entrar={entrar} volver={()=>ir('esclusa')} ocupado={llamada.activa}/>)
         : <div className="sbo-destinos">
         <nav aria-label="Recorrer el salón">{zonas.map(({id,nombre,icono:Icon})=>
           <button key={id} aria-current={lugar===id?'step':undefined} onClick={()=>ir(id)}><Icon/>{nombre}</button>)}</nav>

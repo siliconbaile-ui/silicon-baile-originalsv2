@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Move, Orbit, Footprints, ChevronRight } from 'lucid
 
 const cercania = {esclusa:'Bailar', mesa:'Mezclar', puente:'Entrar al estudio', mando:'Ver mirador'};
 
-export default function MandoPaseo({ motor, cerca, flota, entrar, volver, ocupado }) {
+export default function MandoPaseo({ motor, cerca, flota, bailando, entrar, volver, ocupado }) {
   const puntero=useRef(null);
   function desplazar(e) {
     if (puntero.current !== e.pointerId) return;
@@ -38,7 +38,7 @@ export default function MandoPaseo({ motor, cerca, flota, entrar, volver, ocupad
       <div className="sb-acciones-paseo">
         <button onClick={volver}>Ver salón</button>
         {cerca && <button className="sbo-primary" disabled={cerca==='mesa' && ocupado} onClick={entrar}>
-          <kbd>E</kbd>{cercania[cerca]}<ChevronRight/>
+          <kbd>E</kbd>{cerca==='esclusa' && bailando?'Parar':cercania[cerca]}<ChevronRight/>
         </button>}
       </div>
     </div>

@@ -82,3 +82,20 @@ test('ASC-03 · Una bota queda apoyada en cada fase del paso. La flotación libe
   caja.setFromObject(grupo,true);
   assert.ok(caja.min.y>0);
 });
+
+test('ASC-05 · el visitante baila sin deslizarse, alterna el apoyo y vuelve a su postura',()=>{
+  const {grupo,posar}=crearTraje();
+  const caja=new Box3();
+  const reposo=caja.setFromObject(grupo,true).clone();
+  let izquierda=false,derecha=false;
+  for(let i=0;i<48;i++){
+    posar({danza:1,reloj:i*Math.PI/24/3.1,ritmo:1});
+    caja.setFromObject(grupo,true);
+    assert.ok(Math.abs(caja.min.y)<.001);
+    izquierda ||= caja.min.x < reposo.min.x-.1;
+    derecha ||= caja.max.x > reposo.max.x+.1;
+  }
+  assert.ok(izquierda && derecha);
+  posar();
+  assert.deepEqual(caja.setFromObject(grupo,true),reposo);
+});

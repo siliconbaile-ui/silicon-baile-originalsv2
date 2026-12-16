@@ -9,7 +9,7 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
   const teclas=new Set(), trajes=new Map();
   let anterior=null;
   let puerta, p, traje, cerca, piso, marca=0, nivel=.55, flota=false, elevacion=0, mezcla=0;
-  let mandoX=0,mandoY=0,mandoAltura=0;
+  let mandoX=0,mandoY=0,mandoAltura=0,danza=0;
   const bloqueado=()=>!opciones.current.paseo || opciones.current.bloquearPaseo || document.hidden;
   const sombra=new T.Mesh(new T.PlaneGeometry(1.64,1.18),
     new T.MeshBasicMaterial({map:brillo,transparent:true,color:0x070617,opacity:.89,depthWrite:false}));
@@ -51,7 +51,7 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     anterior={puerta,p};
     puerta=null;
     flota=false;
-    for(const nombre of ['paseo','x','z','piso','cerca','flotando','altura'])delete canvas.dataset[nombre];
+    for(const nombre of ['paseo','x','z','piso','cerca','flotando','altura','baile'])delete canvas.dataset[nombre];
   }
   function iniciar(nueva) {
     if(nueva===puerta)return;
@@ -66,15 +66,15 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     traje=trajes.get(puerta);
     // El cambio de cámara para mezclar o bailar no devuelve al visitante al muelle.
     p=anterior?.puerta===puerta?anterior.p:desembarcar(puerta);
-    elevacion=mezcla=0;
+    elevacion=mezcla=danza=0;
     opciones.current.alFlotar?.(false);
   }
   function dato(nombre,valor) {
     if(canvas.dataset[nombre]!==valor)canvas.dataset[nombre]=valor;
   }
   function tecla(a,b) { return Number(teclas.has(a) || teclas.has(b)); }
-  function pintar(camara, paneo, inclinacion, dt, tiempo) {
-    const {paseo,quieto,alAcercar,alPiso}=opciones.current;
+  function pintar(camara, paneo, inclinacion, dt, tiempo, reloj, ritmo) {
+    const {paseo,quieto,alAcercar,alPiso,bailando,alMover}=opciones.current;
     const bloqueadoAhora=bloqueado();
     iniciar(paseo);
     if(bloqueadoAhora){
@@ -96,7 +96,11 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     traje.grupo.position.set(p.x,alto,p.z);
     traje.grupo.rotation.y=p.rumbo;
     const apoyo=(x,z)=>cota(p.x,p.z+z*Math.cos(p.rumbo)-x*Math.sin(p.rumbo))-base;
-    traje.posar({tiempo,paso:p.paso,marcha:marca,flotando:mezcla,apoyo});
+    const enPista=bailando && !flota && !x && !y && cercaDe(p)==='esclusa';
+    if(bailando && !enPista && !bloqueadoAhora)alMover(false);
+    danza+=((enPista?1:0)-danza)*rapidez;
+    traje.posar({tiempo,paso:p.paso,marcha:marca,flotando:mezcla,apoyo,danza,reloj,ritmo});
+    dato('baile',String(enPista));
     sombra.position.set(p.x,base+.033,p.z);
     sombra.material.opacity=.92/(1+elevacion);
     const foco=alto+1.29;

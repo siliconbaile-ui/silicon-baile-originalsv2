@@ -88,6 +88,16 @@ test('ASC-01/02/03 · dos cápsulas, pausa, movimiento, altura y regreso', {time
       await p.keyboard.down('w');
       await p.locator('canvas[data-cerca=esclusa]').waitFor();
       await p.keyboard.up('w');
+      const pista=await canvas.getAttribute('data-z');
+      await p.keyboard.press('e');
+      await p.locator('canvas[data-baile=true]').waitFor();
+      await p.getByRole('button',{name:/Parar/}).waitFor();
+      await foto('baile');
+      assert.equal(await canvas.getAttribute('data-z'),pista);
+      await p.getByRole('button',{name:/Parar/}).click();
+      await p.locator('canvas[data-baile=false]').waitFor();
+      await p.getByRole('button',{name:/Bailar/}).click();
+      await p.locator('canvas[data-baile=true]').waitFor();
       await btn('Pausar sala').click();
       const fijo=await canvas.getAttribute('data-z');
       await p.keyboard.down('w');
@@ -97,6 +107,7 @@ test('ASC-01/02/03 · dos cápsulas, pausa, movimiento, altura y regreso', {time
       await btn('Continuar paseo').click();
       await canvas.focus();
       await p.keyboard.down('w');
+      await p.locator('canvas[data-baile=false]').waitFor();
       await p.locator('canvas[data-cerca=mesa]').waitFor();
       await p.keyboard.up('w');
       await foto('consola');

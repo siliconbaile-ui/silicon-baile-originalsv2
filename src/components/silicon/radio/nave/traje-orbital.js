@@ -113,23 +113,28 @@ export function crearTraje(capsula='recepcion') {
   cilindro.dispose();
   // La bota en apoyo recorre la misma distancia que avanza la pelvis. Las dos
   // barras de igual longitud se cierran por el ángulo de la rodilla.
-  function posar({tiempo=0,paso=0,marcha=0,flotando=0,ascenso=0,apoyo}={}) {
+  function posar({tiempo=0,paso=0,marcha=0,flotando=0,ascenso=0,apoyo,danza=0,reloj=0,ritmo=0}={}) {
     const vuelo=Math.max(flotando,ascenso);
     const caminar=marcha*(1-vuelo);
     // En el tramo inclinado cada bota se apoya a una cota diferente. Ajustar
     // la pelvis antes de resolver las rodillas mantiene el apoyo más bajo.
-    let h=.848-.019*Math.cos(2*paso)*caminar;
+    // Mismo reloj que el DJ. Rodillas a contratiempo y una bota en apoyo.
+    const baile=danza*(1-vuelo)*(1-marcha);
+    const lado=Math.sin(reloj*3.1), pulso=Math.cos(reloj*6.2);
+    let h=.848-.019*Math.cos(2*paso)*caminar-baile*(.046+.034*pulso+.021*ritmo);
     for(const m of miembros) {
       const ciclo=(paso/(2*Math.PI)+(m.s>0?.5:0))%1;
-      const z=(ciclo<.5?1.2*ciclo-.30:.30*Math.cos(2*Math.PI*(ciclo-.5)))*caminar+vuelo*(.22+m.s*.065);
-      const alza=ciclo<.5?0:Math.sin(2*Math.PI*(ciclo-.5))*.137*caminar;
+      const punta=baile*Math.max(0,lado*m.s)**2;
+      const z=(ciclo<.5?1.2*ciclo-.30:.30*Math.cos(2*Math.PI*(ciclo-.5)))*caminar+vuelo*(.22+m.s*.065)-.14*punta;
+      const alza=(ciclo<.5?0:Math.sin(2*Math.PI*(ciclo-.5))*.137*caminar)+.084*punta;
       m.ciclo=ciclo;
       m.z=z;
       m.pie=.093+alza+vuelo*(.152+m.s*.067)+(apoyo?.(m.s*.109,z)??0)*(1-vuelo);
       h=Math.min(h,m.pie+Math.sqrt((2*largo)**2-z*z));
     }
     tronco.position.y=h+.004*Math.sin(2.1*tiempo);
-    tronco.rotation.set(-.05*caminar-.24*ascenso,.093*Math.cos(paso)*caminar,-.028*Math.sin(paso)*caminar);
+    tronco.rotation.set(-.05*caminar-.24*ascenso-baile*(.09+.04*pulso),.093*Math.cos(paso)*caminar+.26*baile*Math.cos(reloj*3.1),-.028*Math.sin(paso)*caminar+.15*baile*lado);
+    casco.rotation.x=-.107*baile*pulso;
     casco.rotation.y=.066*Math.sin(.94*tiempo)-tronco.rotation.y*.74;
     for (const {s,muslo,tibia,bota,brazo,antebrazo,ciclo,z,pie} of miembros) {
       const dy=h-pie;
@@ -140,7 +145,10 @@ export function crearTraje(capsula='recepcion') {
       bota.rotation.x=-muslo.rotation.x-tibia.rotation.x-vuelo*.49;
       brazo.rotation.z=s*(.104+.02*Math.sin(tiempo)+vuelo*(1.03+.094*Math.cos(tiempo*1.4)));
       brazo.rotation.x=-.112-.47*Math.cos(ciclo*2*Math.PI)*caminar+.25*flotando-.44*ascenso;
-      antebrazo.rotation.x=.235+.27*caminar+vuelo*.13;
+      const arriba=baile*(.5+.5*s*lado);
+      brazo.rotation.z+=s*(.29*baile+.88*arriba);
+      brazo.rotation.x+=.54*baile+.46*arriba;
+      antebrazo.rotation.x=.235+.27*caminar+vuelo*.13+baile*(.86+.22*pulso)+.28*arriba;
     }
   }
   posar();
