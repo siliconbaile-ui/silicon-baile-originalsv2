@@ -46,6 +46,17 @@ test('RAD-02 · la radio sigue sonando durante el recorrido por la nave', { time
     }));
     assert.deepEqual(estado, { mismo: true, fuente: inicial.fuente, pausado: false });
   };
+  // ASC-04 · el vuelo usa la misma sesión. Probar salida anticipada con audio real de fixture.
+  await link('Embarcar desde Valparaíso').click();
+  await page.getByLabel('Entrar sin animación').uncheck();
+  await page.getByRole('button',{name:/Azul.*Cowork/}).click();
+  await page.locator('.sb-ascenso[data-estado=listo]').waitFor();
+  await confirmarReproductor();
+  await page.getByRole('button',{name:'Saltar viaje'}).click();
+  await page.locator('canvas[data-paseo=cowork]').waitFor();
+  await confirmarReproductor();
+  await link('Volver al observatorio').click();
+  await link('Volver a Orbital Radio').click();
   await link('Entrar a la nave').click();
   await page.getByRole('region', { name: 'Observatorio orbital' }).waitFor();
   await confirmarReproductor();

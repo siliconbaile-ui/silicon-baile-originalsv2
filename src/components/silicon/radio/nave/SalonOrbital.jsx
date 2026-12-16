@@ -1,7 +1,8 @@
 import { transcribir } from '@/lib/acta-consentimiento';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useBlocker } from '@tanstack/react-router';
-import { Aperture, FileText, LockKeyhole } from 'lucide-react';
+import MandoPaseo from './MandoPaseo';
+import { Footprints, Aperture, FileText, LockKeyhole } from 'lucide-react';
 import { planos } from './planos';
 import { ArrowLeft, AudioLines, ChevronRight, Crosshair, Disc3, Film, Headphones, Map, Mic, Orbit, Pause, PhoneOff, Play, X } from 'lucide-react';
 import { useAgentCall } from '@/lib/agent-call';
@@ -124,7 +125,11 @@ function Referencia({ visible, ocupado, mostrarFotos, cargado, disponible }) {
   </div>;
 }
 
-export default function SalonOrbital({ catalogo, entradaVoz=false }) {
+export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null }) {
+  const [paseo, recorrer]=useState(llegada);
+  const [piso, nivelar]=useState('01');
+  const [cerca, acercar]=useState(null);
+  const [flota, flotar]=useState(false);
   const [lugar, situar]=useState(entradaVoz?'puente':'esclusa');
   const [encuadre, encuadrar]=useState(0);
   const siguiente=(encuadre+1)%planos[lugar].length;
@@ -196,7 +201,26 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
   const habla=llamada.estado==='en_llamada' && llamada.hablando && !llamada.escuchaPrivada;
 
   function conversar(){ mostrarVoz(true); abrir('guia'); }
-  function ir(id,baile=false) { bailar(baile); situar(id); encuadrar(0); pasar(0); verMapa(false); motor.current?.centrar(); }
+  function caminar() {
+    bailar(false);
+    acercar(null);
+    recorrer(llegada||'recepcion');
+    motor.current?.centrar();
+    escena.current?.focus({preventScroll:true});
+    pausar(false);
+  }
+  function entrar() {
+    if (!cerca || (cerca==='mesa' && llamada.activa)) return;
+    if (cerca==='esclusa') {
+      if (flota) motor.current?.flotar();
+      bailar(anterior=>!anterior);
+      escena.current?.focus({preventScroll:true});
+      return;
+    }
+    ir(cerca);
+    if (cerca==='mesa') abrir('mezcla');
+  }
+  function ir(id,baile=false) { recorrer(null); acercar(null); bailar(baile); situar(id); encuadrar(0); pasar(0); verMapa(false); motor.current?.centrar(); }
   function mostrarFotos(fotos,atlas=false) {
     encuadrar(0);
     motor.current?.monitores(fotos,atlas);
@@ -204,9 +228,10 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
     if (fotos) { abrir(''); verMapa(false); }
   }
   useEffect(()=>{
-    opciones.current={lugar,encuadre,bailando,quieto,habla,nivel:llamada.nivel,voz:llamada.voz,musica:status==='playing'?analyser():null,sonando:status==='playing'};
+    opciones.current={paseo, alPiso:nivelar, alAcercar:acercar, alFlotar:flotar, alMover:bailar,
+      bloquearPaseo:pausa || oculto || plano || Boolean(panel), lugar,encuadre,bailando,quieto,habla,nivel:llamada.nivel,voz:llamada.voz,musica:status==='playing'?analyser():null,sonando:status==='playing'};
     motor.current?.invalidar();
-  },[lugar,encuadre,bailando,quieto,habla,llamada.nivel,llamada.voz,status,analyser]);
+  },[paseo,pausa,oculto,plano,panel,lugar,encuadre,bailando,quieto,habla,llamada.nivel,llamada.voz,status,analyser]);
   useEffect(()=>{
     const m=matchMedia('(prefers-reduced-motion: reduce)');
     const movimiento=()=>reducir(m.matches);
@@ -245,9 +270,13 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
   },[quieto,lugar,frase,llamada.activa]);
   useEffect(()=>{
     const tecla=e=>{
-      if (panel || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || !e.target.closest?.('.sbo-lienzo,.sbo nav') || e.target.closest('input,textarea,select,[contenteditable]')) return;
+      if (panel || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || !e.target.closest?.(paseo?'.sbo':'.sbo-lienzo,.sbo nav') || e.target.closest('input,textarea,select,[contenteditable]')) return;
       const i=zonas.findIndex(z=>z.id===lugar);
       const k=e.key.toLowerCase();
+      if (paseo && !plano) {
+        if (k==='e' && !pausa && !e.repeat) { e.preventDefault(); entrar(); return; }
+        if (!['1','2','3','4','r'].includes(k)) return;
+      }
       if (['1','2','3','4'].includes(k)) ir(zonas[Number(k)-1].id);
       else if (['arrowup','w','arrowright','d'].includes(k)) ir(zonas[(i+1)%zonas.length].id);
       else if (['arrowdown','s','arrowleft','a'].includes(k)) ir(zonas[(i+zonas.length-1)%zonas.length].id);
@@ -260,11 +289,11 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
     };
     window.addEventListener('keydown',tecla);
     return ()=>window.removeEventListener('keydown',tecla);
-  },[panel,lugar,vista,llamada.activa,plano]);
+  },[panel,lugar,vista,llamada.activa,plano,paseo,pausa,cerca,flota]);
   const [quien,texto]=zona.guia[frase];
   const ultimo=llamada.mensajes.at(-1);
   const tituloPanel=panel==='acta'?'Transcripción y acta':panel==='guia'?(llamada.activa && llamada.voz==='lya'?'Lya':'Lya y Alfi'):panel==='corte'?'SB001 · Revisión local':panel==='mezcla'?'Mi mezcla privada':'Mi toma privada';
-  return <section className="sbo" aria-label="Salón de Silicon Baile" data-vista={plano?'plano':vista} data-lugar={lugar} data-plano={encuadre}>
+  return <section className="sbo" aria-label="Salón de Silicon Baile" data-vista={plano?'plano':vista} data-lugar={lugar} data-paseo={paseo || ''} data-plano={encuadre}>
     <canvas ref={escena} tabIndex={0} className="sbo-lienzo" aria-label="Interior 3D. Arrastra 360°. R para dar media vuelta. Flechas para recorrer."/>
     {plano && <div className="sbo-mapa" aria-label="Mapa de la nave">
       <button onClick={()=>ir('mando')}><LockKeyhole/>01 · Mando privado · Exterior</button>
@@ -275,7 +304,8 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
     </div>}
     <div className="sbo-top">
       <a href="#observatorio" onClick={salir} aria-label="Volver al observatorio"><ArrowLeft/><span>Observatorio</span></a>
-      <div className="sbo-title"><small>{zona.area} · Piso {zona.piso}</small><h1>{zona.titulo}</h1>
+      <div className="sbo-title"><small>{paseo?'A bordo':zona.area} · Piso {paseo?piso:zona.piso}</small>
+        <h1>{paseo ? (zonas.find(z=>z.id===cerca)?.titulo || (paseo==='cowork'?'Cowork':'Recepción')) : zona.titulo}</h1>
         {cargado && !plano && <small>{cargado}</small>}
         {lugar==='esclusa' && !plano && <small>Figurantes digitales</small>}
         {lugar==='mando' && <small>{plano?'Volver a la pestaña de B2Bytes':'Exterior · Acceso privado'}</small>}</div>
@@ -289,13 +319,15 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
       </div>
     </div>
     {vista==='pendiente' && <p role="status" className="sbo-load">Abriendo el salón…</p>}
-    {vista==='3d' && !plano && !(cargado && lugar==='puente') &&
+    {vista==='3d' && !plano && !paseo && !(cargado && lugar==='puente') &&
       <button className="sbo-lente" onClick={()=>{bailar(false);encuadrar(siguiente);}}
         aria-label={'Cambiar plano a '+planos[lugar][siguiente][0]} title={'Ver '+planos[lugar][siguiente][0]}>
         <Aperture/>{planos[lugar][siguiente][0]}
       </button>}
     {vista==='3d' && !plano && <button className="sbo-lente sbo-girar" onClick={()=>motor.current?.girar()} aria-label="Mirar atrás" title="Media vuelta · R"><Orbit/>360° · Girar</button>}
-    {vista==='3d' && !plano && lugar==='esclusa' && <button className="sbo-lente sbo-bailar" aria-pressed={bailando} onClick={()=>ir('esclusa',!bailando)}>{bailando?'Ver salón':'Bailar'}</button>}
+    {vista==='3d' && !plano && !paseo && lugar==='esclusa' && <button className="sbo-lente sbo-bailar" aria-pressed={bailando} onClick={()=>ir('esclusa',!bailando)}>{bailando?'Ver salón':'Bailar'}</button>}
+    {vista==='3d' && !plano && !paseo && <button className="sbo-lente sbo-andar" title="Explorar a pie" onClick={caminar}><Footprints/>Caminar</button>}
+    {vista==='3d' && !plano && paseo && <button className="sbo-lente" onClick={conversar}><AudioLines/>{llamada.activa?'Subtítulos':'Lya y Alfi'}</button>}
     <div className="sbo-base">
       {dj && !llamada.activa && !finVoz && <div className="sbo-pulso">
         <button aria-label="Abrir mi sesión DJ" onClick={()=>abrir('mezcla')}><Disc3/><span><small>DJ Astroturista · {dj.cruce?'Fundido':status==='playing'?'Mezclando':status==='error'?'Error de audio':status==='loading'?'Cargando':'En pausa'}</small>{current.titulo}</span></button>
@@ -303,7 +335,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
         <button aria-label="Siguiente tema" onClick={()=>step(1)}><ChevronRight/></button>
       </div>}
       {finVoz && <button className="sbo-acta" onClick={()=>{revisar(true);abrir('acta');}}><FileText/>Transcripción y acta</button>}
-      {(!plano || lugar==='mando') && !llamada.activa && !finVoz && !dj && <div className="sbo-relato">
+      {!paseo && (!plano || lugar==='mando') && !llamada.activa && !finVoz && !dj && <div className="sbo-relato">
         <button onClick={()=>pasar(1-frase)} aria-label="Cambiar turno de la guía">
           <span><b>{quien}</b> · Guía escrita</span>{texto}<ChevronRight/>
         </button>
@@ -320,7 +352,10 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
       </div>}
       {!llamada.activa && !panel && llamada.error &&
         <p role="alert" className="sbo-caption">{llamada.error}</p>}
-      <div className="sbo-destinos">
+      {paseo && !plano && vista==='3d'
+        ? (pausa ? <button onClick={()=>pausar(false)}>Continuar paseo</button> :
+          <MandoPaseo motor={motor} cerca={cerca} flota={flota} bailando={bailando} entrar={entrar} volver={()=>ir('esclusa')} ocupado={llamada.activa}/>)
+        : <div className="sbo-destinos">
         <nav aria-label="Recorrer el salón">{zonas.map(({id,nombre,icono:Icon})=>
           <button key={id} aria-current={lugar===id?'step':undefined} onClick={()=>ir(id)}><Icon/>{nombre}</button>)}</nav>
         <div className="sbo-row">
@@ -328,7 +363,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false }) {
           {lugar==='puente'&&<button onClick={()=>abrir('toma')}><Mic/>Mi toma</button>}
           {(lugar==='mesa'||lugar==='esclusa')&&<button onClick={()=>abrir('mezcla')} disabled={llamada.activa}><Headphones/>{lugar==='mesa'?'Empezar a mezclar':'Mezclar'}</button>}
         </div>
-      </div>
+      </div>}
     </div>
     <dialog ref={dialogo} onCancel={()=>abrir('')} aria-label={tituloPanel} data-panel={panel} data-voz={panel==='guia' && (dialogoVoz || llamada.activa)}>
       <div className="sbo-row"><h2>{tituloPanel}</h2>

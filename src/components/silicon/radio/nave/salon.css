@@ -192,3 +192,51 @@
 @container salon (width < 450px){.sbo .sb-set-modos button{padding:6px 10px}.sbo .sb-set-list button{min-height:34px}.sbo-pulso small{font-size:10px}}
 .sbo button.sbo-bailar {left:50%;right:auto;transform:translateX(-50%);background:#ffbc89;color:#26150f}
 @container salon (width < 395px){.sbo button.sbo-bailar{left:41%;padding-inline:8px}.sbo button.sbo-lente{gap:4px;padding-inline:7px}}
+.sbo button.sbo-andar {top:calc(min(3cqh,24px) + 99px);right:auto;left:2cqw;color:#c1eef2;border-color:#75d9fca8}
+.sb-pilotaje {display:flex;justify-content:space-between;align-items:flex-end;width:100%;--palanca:clamp(90px,14cqh,130px);gap:5px}
+.sb-palanca,.sb-gravedad {pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.sb-palanca {border-radius:50%;border:1px solid #ffdcc680;background:radial-gradient(#141822bb,#05081add),#27294050;
+  box-shadow:0 0 0 5px #11142050, inset 0 0 14px #ffcd9624;cursor:move;display:grid;place-items:center;
+  width:var(--palanca);height:var(--palanca);position:relative;flex:none}
+.sb-palanca:before {content:'';position:absolute;inset:11%;border:2px dashed #fddfba45;border-radius:50%}
+.sb-palanca i {position:relative;display:grid;place-items:center;width:45%;height:45%;border-radius:50%;color:#ffcca6;background:linear-gradient(135deg,#664538,#241b24);border:1px solid #ffc28b99}
+.sb-palanca i svg {width:55%;height:55%}
+.sb-gravedad {display:grid;gap:8px;justify-items:end;width:var(--palanca);flex:none}
+.sb-gravedad>div,.sb-acciones-paseo {display:flex;gap:6px}
+.sb-gravedad>div button {min-width:40px;padding:5px}
+.sb-gravedad button {touch-action:none}
+.sb-gravedad button[aria-pressed=true] {color:#b3f7ff;border-color:#80e4fa99}
+.sb-pasos-paseo {display:grid;justify-items:center;gap:8px;padding-bottom:1cqh}
+.sb-instruccion {padding:7px 14px;text-align:center;font-size:13px;border-radius:18px;background:#080d19b8;color:#f3ece6}
+.sb-pilotaje kbd {font:600 11px/1.3 monospace;border:1px solid currentColor;border-radius:5px;padding:2px 4px}
+.sb-instruccion small {display:none}
+.sb-acciones-paseo {justify-content:center}
+@container salon (width < 760px) {
+  .sb-pilotaje {--palanca:clamp(72px,22cqw,102px);width:98%}
+  .sb-gravedad>div {flex-direction:column}
+  .sb-instruccion span,.sb-pilotaje kbd {display:none}
+  .sb-instruccion {padding:5px 8px}
+  .sb-instruccion small {display:block;font-size:11px}
+  .sb-acciones-paseo {flex-direction:column-reverse;gap:4px}
+  .sb-acciones-paseo button {min-height:36px;padding:5px 10px}
+  .sb-pasos-paseo:has(.sbo-primary) .sb-instruccion {display:none}
+}
+@container salon (height < 430px) {
+  .sbo button.sbo-andar {top:92px}
+  .sb-instruccion {display:none}
+  .sb-pilotaje {--palanca:70px}
+  .sb-gravedad>div {flex-direction:row}
+  .sb-gravedad>div button {min-width:32px}
+}
+@container salon (width < 355px) {
+  .sb-gravedad>button {flex-direction:column;font-size:11px;padding:7px;gap:2px}
+  .sb-acciones-paseo svg {display:none}
+}
+.sbo[data-paseo]:not([data-paseo=""]) .sbo-title {text-shadow:0 2px 5px #020913}
+@container salon (width < 380px) {
+  .sbo[data-paseo]:not([data-paseo=""]) .sbo-top [aria-label="Ver corte local SB001"] {display:none}
+}
+@container salon (height < 360px) {
+  .sbo .sb-pasos-paseo {padding-bottom:0}
+  .sbo[data-paseo]:not([data-paseo=""]) .sbo-pulso {position:absolute;left:50%;bottom:65px;transform:translateX(-50%);max-width:50cqw}
+}

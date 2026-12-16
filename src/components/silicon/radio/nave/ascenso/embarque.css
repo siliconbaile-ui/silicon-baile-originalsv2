@@ -1,0 +1,117 @@
+.sb-ascenso {
+  position:relative; flex:1; min-width:0; min-height:0; isolation:isolate;
+  container: vuelo / size; overflow:hidden; color:#fff5e8; border-radius:20px;
+  background:#091423; border:1px solid #ffdcac42;
+}
+.sb-ascenso :is(.sb-puerto,canvas,.sb-halo),.sb-ascenso:before {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+}
+.sb-ascenso .sb-puerto {z-index:-3;object-fit:cover;object-position:50% 43%}
+.sb-ascenso:before {content:"";z-index:-2;background:linear-gradient(#060c1e55,transparent 30%,#04091914 43%,#06101fba 69%,#040b16f5)}
+.sb-ascenso canvas {z-index:-1;visibility:hidden}
+.sb-ascenso[data-estado=listo] canvas {visibility:visible}
+.sb-ascenso .sb-halo {background:#ffddae;opacity:0;z-index:-1}
+.sb-ascenso[data-estado=fallo] .sb-halo {display:none}
+.sb-ascenso header,.sb-ascenso :is(button,a),.sb-ascenso header span,.sb-ascenso small,.sb-ascenso label,.sb-telemetria,.sb-mandos-vuelo {
+  display:flex;align-items:center;gap:9px;
+}
+.sb-ascenso :is(button,a) {
+  appearance:none;min-height:42px;justify-content:center;padding:8px 15px;border-radius:40px;
+  background:#091522cc;backdrop-filter:blur(12px);color:#fff6ec;font-size:14px;
+  font-weight:580;line-height:1.25;cursor:pointer;border:1px solid #fff5e754;text-decoration:none;
+}
+.sb-ascenso :is(button,a):hover,.sb-ascenso button[aria-pressed=true] {border-color:#ffb281;color:#ffdab7}
+.sb-ascenso :focus-visible {outline:2px solid #fff;outline-offset:3px}
+.sb-ascenso svg {height:18px;width:18px;stroke-width:1.75;flex-shrink:0}
+.sb-ascenso header {display:grid;grid-template-columns:1fr auto 1fr;position:relative;padding:min(3.2cqh,26px) 2.4cqw}
+.sb-ascenso header a:first-child {justify-self:start}
+.sb-ascenso header a:last-child {justify-self:end}
+.sb-ascenso header span,.sb-ascenso small,.sb-telemetria {
+  font:650 clamp(11px,1cqw,13px)/1.35 ui-monospace,Consolas,monospace;
+  text-transform:uppercase;letter-spacing:.12em;text-shadow:0 1px 10px #000a;
+}
+.sb-terminal {position:absolute;inset:auto 0 4cqh;display:grid;justify-items:center;gap:min(1.6cqh,16px)}
+.sb-terminal>small {color:#ffcb9d}
+.sb-terminal>small:before,.sb-terminal>small:after {content:"";width:36px;height:1px;background:#ffc189aa}
+.sb-ascenso h1 {font:660 clamp(33px,min(6cqw,8cqh),76px)/1.05 var(--sb-sans,system-ui);letter-spacing:-.055em;text-shadow:0 3px 20px #060a17cc}
+.sb-terminal label {min-height:36px;font-size:14px;color:#e7e7ee;cursor:pointer}
+.sb-terminal input {width:17px;height:17px;accent-color:#ffba8a}
+.sb-capsulas {display:grid;grid-template-columns:1fr 1fr;gap:16px;width:min(800px,92cqw);margin-top:min(1.5cqh,16px)}
+.sb-capsulas button {
+  --tinta:#ff7064;--luz:#ffc9bf;--sombra:#80201f;
+  background:radial-gradient(ellipse at 16% 116%,color-mix(in srgb,var(--tinta) 21%,transparent),transparent 72%),#091320de;
+  padding:clamp(12px,2.8cqh,24px) clamp(16px,2.5cqw,34px);border-radius:22px;
+  gap:clamp(14px,2.5cqw,32px);border-color:color-mix(in srgb,var(--tinta) 65%,transparent);
+  text-align:left;justify-content:flex-start;box-shadow:0 12px 25px #02091b3b;
+}
+.sb-capsulas [data-color=blue]{--tinta:#63bbff;--luz:#c7eeff;--sombra:#144583}
+.sb-capsulas button:hover {border-color:var(--luz);color:#fff;box-shadow:inset 0 0 26px #ffe7cf12}
+.sb-capsulas button>svg {margin-left:auto}
+.sb-capsulas small {color:var(--luz);gap:6px;font-size:clamp(11px,1.3cqw,14px)}
+.sb-capsulas strong {display:block;font-size:clamp(19px,2.4cqw,26px);letter-spacing:-.03em;margin-top:4px}
+.sb-ampolla {
+  position:relative;display:flex;align-items:center;justify-content:flex-start;flex-shrink:0;
+  font:750 11px ui-monospace,monospace;letter-spacing:.02em;color:#fff;
+  width:6em;height:2.6em;padding-left:.85em;border-radius:4em;transform:rotate(-28deg);
+  border:1px solid var(--luz);
+  background:linear-gradient(90deg,#fff5,transparent 17%,#0002 43%,#fff4 55%,transparent 68%,#fff3),
+             linear-gradient(var(--tinta),var(--luz) 14%,var(--tinta) 37%,var(--sombra) 77%,var(--tinta));
+  box-shadow:inset 0 2px 5px #fffc,inset 0 -2px 5px #0006,0 0 25px color-mix(in srgb,var(--tinta) 35%,transparent);
+}
+.sb-ampolla:after {content:'';position:absolute;left:47%;width:10%;height:108%;border-radius:25%;background:linear-gradient(#596a7a,#fff,#dbd3be 45%,#444a52 70%,#fff);box-shadow:0 0 3px black}
+[data-color=blue] .sb-ampolla {transform:rotate(28deg)}
+.sb-panel-vuelo {
+  position:absolute;bottom:4cqh;left:3cqw;width:min(405px,94cqw);padding:clamp(14px,2.5cqh,26px);
+  background:linear-gradient(135deg,#101e2ced,#060e1ad9);border:1px solid #ffe3ca4d;
+  border-radius:22px;backdrop-filter:blur(16px);--rumbo:#ff9373;
+}
+.sb-ascenso[data-ruta=blue] .sb-panel-vuelo {--rumbo:#70d3ff}
+.sb-panel-vuelo h1 {font-size:clamp(18px,3cqw,25px);margin:10px 0}
+.sb-telemetria {justify-content:space-between;font-size:11px;letter-spacing:.05em}
+.sb-telemetria small {color:var(--rumbo);letter-spacing:.05em}
+.sb-traza {height:3px;background:#ffffff29;margin:16px 0;border-radius:6px}
+.sb-traza i {background:var(--rumbo);height:100%;display:block;transform-origin:left;transform:scaleX(0);box-shadow:0 0 12px var(--rumbo)}
+.sb-mandos-vuelo button {padding:8px 11px;font-size:13px;gap:6px}
+.sb-mandos-vuelo button:last-child {margin-left:auto}
+@container vuelo (aspect-ratio < 13/10) {
+  .sb-ascenso .sb-puerto {object-fit:fill;left:50%;transform:translateX(-50%);width:min(157cqw,max(145cqw,83cqh));max-width:none;height:auto;top:12cqh;mask-image:linear-gradient(transparent,black 17%,black 66%,transparent)}
+  .sb-ascenso:before {background:linear-gradient(transparent 32%,#06101f66 55%,#060c17)}
+  .sb-terminal {bottom:6cqh}
+}
+@container vuelo (width < 650px) {
+  .sb-capsulas {grid-template-columns:1fr;gap:10px;width:min(92cqw,380px)}
+  .sb-capsulas button {padding:clamp(10px,2.1cqh,18px) 24px;gap:22px;border-radius:16px}
+  .sb-ampolla {font-size:10px}
+  .sb-capsulas strong {margin-top:1px}
+  .sb-ascenso header {gap:4px;padding-inline:3cqw}
+  .sb-ascenso header span {letter-spacing:.03em;font-size:11px}
+  .sb-ascenso header :is(a,button) {padding:7px 10px;font-size:12px;gap:5px;min-height:36px}
+  .sb-ascenso header span svg {display:none}
+  .sb-ascenso h1 {font-size:clamp(28px,8.9cqw,41px)}
+  .sb-ascenso .sb-panel-vuelo h1 {font-size:21px}
+  .sb-mandos-vuelo {gap:5px}
+  .sb-mandos-vuelo button {font-size:12px;padding:8px}
+}
+@container vuelo (height < 520px) {
+  .sb-terminal {bottom:1cqh;gap:1cqh}
+  .sb-terminal>small {display:none}
+  .sb-capsulas button {padding:7px 15px}
+  .sb-capsulas strong {font-size:17px}
+  .sb-ascenso h1 {font-size:clamp(21px,6cqh,34px)}
+  .sb-panel-vuelo {width:min(330px,94cqw);padding:10px;bottom:2cqh}
+  .sb-traza {margin:8px 0}
+  .sb-mandos-vuelo button {min-height:33px}
+  .sb-ascenso .sb-puerto {object-position:50% 36%}
+  .sb-ascenso .sb-puerto {max-height:unset}
+}
+@container vuelo (height < 345px) {
+  .sb-terminal h1,.sb-telemetria {display:none}
+  .sb-ascenso header {padding-block:5px}
+  .sb-ascenso .sb-puerto {object-position:50% 31%}
+}
+@container vuelo (width < 360px) {
+  .sb-ascenso header span {max-width:92px;text-align:center}
+  .sb-ascenso header a:last-child svg {display:none}
+  .sb-ascenso header a {white-space:nowrap}
+  .sb-telemetria small,.sb-telemetria {font-size:10px}
+}

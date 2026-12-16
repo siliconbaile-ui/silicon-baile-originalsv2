@@ -12,6 +12,7 @@ import { MoveUpRight, Orbit } from 'lucide-react';
 import tripulacion from './art/tripulacion.webp?no-inline';
 import Vistas from './Vistas';
 
+const Embarque = lazy(() => import('./radio/nave/ascenso/Embarque'));
 const Observatorio = lazy(() => import('./radio/nave/Observatorio'));
 const SalonOrbital = lazy(() => import('./radio/nave/SalonOrbital'));
 const VistaOrbital = lazy(() => import('./radio/nave/VistaOrbital'));
@@ -42,6 +43,7 @@ class EntradaNave extends Component {
 
 export default function RadioStation({ data }) {
   const [pestanas, setPestanas] = useState({ actual: 'radio', visitadas: ['radio'] });
+  const [llegada, situar] = useState(null);
   const [viaje, setViaje] = useState('');
   const { escucharSenal, current, status, toggle } = useAudio();
   const programaActual = programaEn(data.programas, ahoraChile().minuto);
@@ -69,6 +71,7 @@ export default function RadioStation({ data }) {
 
   useEffect(() => {
     const abrirCabina = () => {
+      if (window.location.hash !== '#salon-orbital') situar(null);
       setViaje(window.location.hash);
       if (window.location.hash === '#cabina-dj') setPanel('cabina');
       else if (window.location.hash === '#radio' || !window.location.hash) setPanel('radio');
@@ -94,8 +97,14 @@ export default function RadioStation({ data }) {
   }
 
   const piloto = viaje === '#vista-orbital';
+  if (viaje === '#ascenso') return <EntradaNave key={viaje}>
+    <Embarque alLlegar={destino => {
+      situar(destino);
+      window.location.hash = 'salon-orbital';
+    }} />
+  </EntradaNave>;
   if (viaje === '#salon-orbital' || viaje === '#hablar') return <EntradaNave key={viaje}>
-    <SalonOrbital catalogo={data.catalogo} entradaVoz={viaje === '#hablar'} />
+    <SalonOrbital llegada={llegada} catalogo={data.catalogo} entradaVoz={viaje === '#hablar'} />
   </EntradaNave>;
   if (piloto || viaje === '#observatorio') return <EntradaNave key={viaje}>
     {piloto && data.ensayoOrbital ? <VistaOrbital />
@@ -132,6 +141,7 @@ export default function RadioStation({ data }) {
 
       {activo==='radio' && <section className="sb-embarcar" aria-label="Nave de Silicon Baile">
         <img src={tripulacion} alt="Lya y Alfi, agentes de la nave" width="1254" height="1254" fetchPriority="high" />
+        <a className="sb-vuelo" href="#ascenso" aria-label="Embarcar desde Valparaíso"><Orbit/>Embarcar</a>
         <div>
           <small><Orbit aria-hidden="true"/> A bordo</small>
           <h2>Lya y Alfi</h2>
