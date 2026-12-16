@@ -16,8 +16,8 @@ import { contextoAgentConnectParaLya } from '@/lib/agent-connect.server';
 import { esRamaConDatosDePrueba, titularMemoriaAura } from '@/lib/silicon-entorno.server';
 import { emitirPermisoAdjuntoLya, verificarPermisoAdjuntoLya } from '@/lib/lya-adjunto-permiso.server';
 import { formatoAdjuntoLya } from '@/lib/lya-chat';
-import { AVISO_DUO, VERSION_DUO } from '@/lib/salon-voz';
-import { verificarDuo, perfilDuo } from '@/lib/agente.server';
+import { AVISO_DUO, VERSION_DUO, VOZ_LYA } from '@/lib/salon-voz';
+import { verificarDuo, perfilDuo, verificarLyaHabitual } from '@/lib/agente.server';
 
 export const sesionSalon = createServerFn({method:'POST'}).middleware([requireUser])
   .inputValidator(z.discriminatedUnion('accion',[
@@ -46,7 +46,7 @@ const alcanceAdjuntos = request => esRamaConDatosDePrueba(request) ? 'datos-prue
 export const estadoVozPruebaLya = createServerFn({ method: 'GET' }).middleware([requireUser])
   .handler(async ({ context }) => {
     const habitual = await config(context.getBase44().asServiceRole);
-    const vozHabitual = Boolean(habitual?.activo && habitual.agent_id && claveElevenLabs());
+    const vozHabitual = Boolean(habitual?.activo && habitual.agent_id && habitual.voice_id===VOZ_LYA && claveElevenLabs());
     if (context.user.role !== 'admin') return { enPruebas: false, vozHabitual };
     if (!esRamaConDatosDePrueba(getRequest())) return { enPruebas: false, vozHabitual, configurada: Boolean(claveElevenLabs()) };
     return {
@@ -105,6 +105,9 @@ export const iniciarAgente = createServerFn({ method: 'POST' }).middleware([requ
   if (!claveElevenLabs()) return { disponible: false, motivo: 'La conexión de voz con ElevenLabs está sin configurar.' };
   if (!pruebaEnRama && (!c?.activo || !c.agent_id)) {
     return { disponible: false, motivo: 'El agente de voz está apagado por ahora.' };
+  }
+  if (!data.probar_herramientas && !await verificarLyaHabitual(c).catch(()=>false)) {
+    return { disponible: false, motivo: 'No pude verificar la voz individual de Lya. Revisa su perfil en Radio Ops. Alfi participa en la cabina del dúo.' };
   }
   if (await usadoMes(sr.entities, 'agente') >= TOPE_AGENTE_SEG_MES) return { disponible: false, motivo: 'Se usaron todos los minutos del agente de este mes.' };
   const agente = data.probar_herramientas ? await comprobarEnsayoLya().then(r => r.id).catch(() => null) : c?.agent_id;

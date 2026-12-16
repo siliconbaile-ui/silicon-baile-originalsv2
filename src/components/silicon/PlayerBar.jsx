@@ -11,7 +11,7 @@ export default function PlayerBar({ room = false, station = false }) {
   const { current, status, error, reintentar, locucion } = useAudio();
   const linea = status === 'error' ? error : locucion ? `Locución · ${locucion}` : current ? [current.titulo, current.autoria].filter(Boolean).join(' · ') : station ? 'Sin audio' : 'Sin audio en reproducción';
   return <footer className="sb-player" data-seekable={station && !!current && current.kind !== 'senal'} aria-label="Reproductor de SiliconBaile Originals">
-    <div className="sb-now"><VinylScene /><div className="min-w-0"><strong>{current?.titulo || 'Silicon Baile Originals'}</strong>
+    <div className="sb-now"><VinylScene /><div className="min-w-0"><strong title={current?.titulo}>{current?.titulo || 'Silicon Baile Originals'}</strong>
       <small aria-live="polite" className={status === 'error' ? '!text-destructive' : ''}>{current && !locucion && status !== 'error' ? current.autoria || (current.kind==='senal'?'Orbital Radio':'A la carta') : linea}</small>
       {status === 'error' && <button type="button" className="sb-ctl-link inline-flex items-center gap-1" onClick={reintentar}><RotateCcw className="h-3 w-3" />Reintentar</button>}
     </div></div>

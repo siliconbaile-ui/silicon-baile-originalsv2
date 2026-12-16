@@ -1,4 +1,5 @@
-import { Component, lazy, Suspense, useEffect, useState } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { enlaceInterno, esVista, marcarVista, recuperarVista } from './radio/nave/ruta-nave';
 import { Link } from '@tanstack/react-router';
 import { AudioLines, CalendarDays, Disc3, LibraryBig, Mic, Pause, Play, Radio, TvMinimal } from 'lucide-react';
 import { useAudio } from '@/lib/audio-engine';
@@ -69,17 +70,42 @@ export default function RadioStation({ data }) {
     });
   }
 
-  useEffect(() => {
-    const abrirCabina = () => {
-      if (window.location.hash !== '#salon-orbital') situar(null);
-      setViaje(window.location.hash);
-      if (window.location.hash === '#cabina-dj') setPanel('cabina');
-      else if (window.location.hash === '#radio' || !window.location.hash) setPanel('radio');
-    };
-    abrirCabina();
-    window.addEventListener('hashchange', abrirCabina);
-    return () => window.removeEventListener('hashchange', abrirCabina);
+  const cambiarVista = useCallback((hash, puerta) => {
+    if (!esVista(hash)) return;
+    if (hash !== '#salon-orbital') situar(null);
+    else if (puerta !== undefined) situar(puerta);
+    setViaje(hash);
+    if (hash === '#cabina-dj') setPanel('cabina');
+    if (hash === '#radio') setPanel('radio');
+    marcarVista(window,hash,puerta);
   }, []);
+
+  useEffect(() => {
+    const marco = window.self !== window.top;
+    const hash = window.location.hash;
+    const previa = !hash && recuperarVista(window);
+    if (previa) cambiarVista(previa.sala,previa.llegada);
+    else if (hash) cambiarVista(hash);
+
+    function leerEnlace() {
+      const destino = window.location.hash;
+      if (!destino && marco) return;
+      cambiarVista(destino || '#radio');
+    }
+    // El evento ya pasó por la confirmación de salida de la toma privada.
+    function abrirEnMarco(evento) {
+      const destino = enlaceInterno(evento);
+      if (!destino) return;
+      evento.preventDefault();
+      cambiarVista(destino, null);
+    }
+    if (marco) document.addEventListener('click', abrirEnMarco);
+    window.addEventListener('hashchange', leerEnlace);
+    return () => {
+      document.removeEventListener('click', abrirEnMarco);
+      window.removeEventListener('hashchange', leerEnlace);
+    };
+  }, [cambiarVista]);
 
   function navegar(event) {
     const indice = opciones.findIndex(modo => modo.id === activo);
@@ -99,8 +125,11 @@ export default function RadioStation({ data }) {
   const piloto = viaje === '#vista-orbital';
   if (viaje === '#ascenso') return <EntradaNave key={viaje}>
     <Embarque alLlegar={destino => {
-      situar(destino);
-      window.location.hash = 'salon-orbital';
+      if (window.self !== window.top) cambiarVista('#salon-orbital',destino);
+      else {
+        situar(destino);
+        window.location.hash = 'salon-orbital';
+      }
     }} />
   </EntradaNave>;
   if (viaje === '#salon-orbital' || viaje === '#hablar') return <EntradaNave key={viaje}>

@@ -90,6 +90,11 @@
 .sbo dialog input::file-selector-button { color:var(--cobre); margin-right:12px; cursor:pointer; }
 .sbo dialog [role=status] { color:var(--cobre); }
 .sbo dialog[data-panel=mezcla] { width:min(840px,96vw); }
+.sbo dialog[data-panel=mezcla] > .sbo-row {
+  position:sticky; top:calc(-1 * clamp(13px,3vw,24px)); z-index:2;
+  padding-block:5px; background:#211e24; border-bottom:1px solid #ffbb8826;
+}
+.sbo dialog[data-panel=mezcla] button[aria-label=Cerrar] {width:auto;padding-inline:12px}
 .sbo .sb-dj-local .sb-dj-vinilo { display:none; }
 .sbo .sb-dj-local .sb-dj-deck-body { align-items:stretch; }
 .sbo .sb-dj-local .sb-dj-deck { min-width:0; padding:12px; gap:10px; }
@@ -191,6 +196,10 @@
 .sbo dialog .sb-set label{display:flex}
 @container salon (width < 450px){.sbo .sb-set-modos button{padding:6px 10px}.sbo .sb-set-list button{min-height:34px}.sbo-pulso small{font-size:10px}}
 .sbo button.sbo-bailar {left:50%;right:auto;transform:translateX(-50%);background:#ffbc89;color:#26150f}
+.sbo button.sbo-mezclar {left:50%;right:auto;transform:translateX(-50%);background:#ffbc89;color:#26150f;font-weight:700}
+@container salon (width < 365px) {
+  .sbo button.sbo-mezclar {top:99px}
+}
 @container salon (width < 395px){.sbo button.sbo-bailar{left:41%;padding-inline:8px}.sbo button.sbo-lente{gap:4px;padding-inline:7px}}
 .sbo button.sbo-andar {top:calc(min(3cqh,24px) + 99px);right:auto;left:2cqw;color:#c1eef2;border-color:#75d9fca8}
 .sb-pilotaje {display:flex;justify-content:space-between;align-items:flex-end;width:100%;--palanca:clamp(90px,14cqh,130px);gap:5px}
@@ -236,7 +245,57 @@
 @container salon (width < 380px) {
   .sbo[data-paseo]:not([data-paseo=""]) .sbo-top [aria-label="Ver corte local SB001"] {display:none}
 }
+/* El transporte comparte la rejilla con el mando. Evita superponerlo sobre
+   las acciones de proximidad, que a veces ocupan dos filas. */
+.sbo[data-vista="3d"]:not([data-paseo=""]) .sbo-base:has(.sbo-pulso) {
+  grid-template-columns:minmax(0,1fr);gap:clamp(4px,1.1cqh,10px);
+}
+.sbo-pulso span,.sb-pasos-paseo {min-width:0}
+@container salon (height < 540px) or (width < 400px) {
+  .sbo-pulso + .sb-pilotaje .sb-instruccion {display:none}
+  .sbo-pulso + .sb-pilotaje .sb-gravedad>div {flex-direction:row;gap:3px}
+  .sbo-pulso + .sb-pilotaje .sb-gravedad>div button {min-width:35px;padding-inline:4px}
+  .sbo-pulso + .sb-pilotaje .sb-gravedad {gap:4px}
+  .sbo-pulso + .sb-pilotaje .sb-pasos-paseo {padding-bottom:0}
+  .sbo-pulso + .sb-pilotaje .sb-acciones-paseo button {padding-inline:6px;min-height:36px}
+}
 @container salon (height < 360px) {
   .sbo .sb-pasos-paseo {padding-bottom:0}
-  .sbo[data-paseo]:not([data-paseo=""]) .sbo-pulso {position:absolute;left:50%;bottom:65px;transform:translateX(-50%);max-width:50cqw}
+  .sbo-pulso {padding:2px}
+  .sbo-pulso button {padding:3px 7px}
+  .sbo-pulso + .sb-pilotaje {--palanca:64px}
+}
+@container salon (height < 280px) and (width >= 500px) {
+  .sbo[data-vista="3d"]:not([data-paseo=""]) .sbo-pulso {
+    position:absolute;left:50%;top:50px;transform:translateX(-50%);max-width:min(45cqw,370px);
+  }
+}
+.sbo[data-suspension=true] .sbo-title small:first-child {color:#9df6ff}
+.sbo[data-suspension=true] .sb-palanca {border-color:#86edffb3;box-shadow:0 0 0 5px #59cde519,0 0 25px #52cbff29}
+.sbo[data-suspension=true] .sb-palanca i {color:#c5faff;background:linear-gradient(145deg,#265367,#101d32);border-color:#86edff9e}
+.sbo .sb-gravedad button:active {background:#285a69;color:#d5ffff}
+.sbo .sbo-caption span + span {display:block}
+@container salon (width < 760px) and (height >= 430px) {
+  .sbo .sb-gravedad>div button,.sbo .sbo-pulso + .sb-pilotaje .sb-gravedad>div button {min-width:42px;min-height:44px}
+  .sbo .sb-gravedad>button,.sbo .sb-acciones-paseo button,.sbo .sbo-pulso + .sb-pilotaje .sb-acciones-paseo button {min-height:43px}
+  .sbo .sb-gravedad {width:max(88px,var(--palanca))}
+  .sbo .sb-gravedad>div {flex-direction:row;gap:4px}
+  .sbo .sb-gravedad>button {justify-self:stretch;justify-content:center;padding-inline:5px}
+  .sbo .sb-pilotaje {--palanca:clamp(76px,23cqw,102px)}
+  .sbo .sb-acciones-paseo button {white-space:normal;line-height:1.12}
+}
+@container salon (width < 355px) {
+  .sbo .sb-gravedad>button {flex-direction:row}
+  .sbo .sb-acciones-paseo button {padding-inline:4px;font-size:11px}
+}
+/* En apaisado el mando es más pequeño que el botón de aterrizaje. */
+.sbo .sb-gravedad {grid-template-columns:minmax(0,1fr)}
+@container salon (height < 430px) {
+  .sbo .sb-gravedad {width:98px}
+  .sbo .sb-gravedad button {padding-inline:7px;min-height:40px}
+  .sbo .sb-gravedad>div button,.sbo .sbo-pulso + .sb-pilotaje .sb-gravedad>div button {min-width:42px}
+}
+@container salon (height < 280px) and (width >= 500px) {
+  .sbo[data-paseo]:not([data-paseo=""]):has(.sbo-pulso) button.sbo-mezclar {top:98px;left:2cqw;transform:none}
+  .sbo[data-paseo]:not([data-paseo=""]) .sbo-title small + h1 + small {display:none}
 }

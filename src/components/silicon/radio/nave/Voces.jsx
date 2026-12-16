@@ -16,7 +16,7 @@ const estados={
   workspace:'No se ha podido confirmar el espacio Grant de Silicon Baile.',
   version:'Falta la versión autorizada del agente de dos voces.',
   voces:'No se verificaron las dos voces originales.',
-  reparto:'El perfil no coincide con el reparto de Lya y Alfi.',
+  reparto:'Revisa las voces y el saludo de la versión autorizada. Lya guía la cabina y Alfi es el DJ Astroturista.',
   audio:'Revisa español, PCM a 16 kHz y el límite de dos minutos.',
   privacidad:'Este perfil no cumple la configuración de privacidad del salón.',
   presupuesto:'No hay dos minutos disponibles para el ensayo.',
@@ -64,7 +64,7 @@ function Conversacion({llamada}) {
     <div className="sb-subtitulos" aria-live="polite">{llamada.mensajes.slice(-3).map((m,i)=>
       <p key={i} className="whitespace-pre-wrap">{llamada.voz==='duo' && m.quien==='agente'?transcribir([m],true):<><b>{m.quien==='tu'?'Tú':nombre}</b> · {m.texto}</>}</p>)}</div>
     {llamada.estado==='en_llamada' && !llamada.escuchaPrivada && <>
-      <textarea aria-label="Mensaje de la llamada" placeholder="Escribe mientras hablamos…" maxLength={20000} value={texto} onChange={e=>{escribir(e.target.value);llamada.avisarActividad();}}/>
+      <textarea aria-label="Mensaje de la llamada" placeholder={llamada.voz==='duo'?'Alfi, ¿qué mezclarías hoy?':'Escribe mientras hablamos…'} maxLength={20000} value={texto} onChange={e=>{escribir(e.target.value);llamada.avisarActividad();}}/>
       <button disabled={!texto.trim()} onClick={enviar}><Send/>Enviar a la llamada</button>
     </>}
     <div className="sbo-row">
@@ -92,7 +92,7 @@ function Acceso({llamada,user,volver}) {
   return <div className="sb-voces">
     {llamada.error && <p role="alert">{llamada.error}</p>}
     {estado==='pendiente'?<p role="status">Verificando el dúo…</p>:listo && !individual ? <>
-      <p>El ensayo termina al salir del salón o cambiar de pestaña.</p>
+      <p>Lya es la agente de a bordo. Alfi es el DJ Astroturista. Di su nombre para darle la palabra. El ensayo termina al salir del salón o cambiar de pestaña.</p>
       <label className="sbo-aceptar"><input type="checkbox" checked={aceptado} onChange={e=>aceptar(e.target.checked)}/>{AVISO_DUO}</label>
       <button disabled={!aceptado} className="sbo-primary" onClick={()=>llamada.empezar({accion:'llamar',aceptado:true,version:VERSION_DUO})}><Mic/>Llamar al dúo</button>
       <button onClick={()=>{aceptar(false);elegir(true);}}>Hablar solo con Lya</button>

@@ -45,8 +45,8 @@ export function enviarMuestraVoz(s, chunk) {
   s.ws.send(JSON.stringify({ user_audio_chunk: aBase64(pcm) }));
 }
 
-export function reproducirVoz(s, audio) {
-  if (conectada(s) && !s.escucha) s.altavoz.reproducir(audio);
+export function reproducirVoz(s, audio, evento) {
+  if (conectada(s) && !s.escucha) s.altavoz.reproducir(audio,evento);
 }
 
 export async function abrirMicrofono(onChunk) {
@@ -70,7 +70,7 @@ export async function abrirMicrofono(onChunk) {
 
 export function crearAltavoz(ctx) {
   let siguiente = 0;
-  const fuentes = new Set();
+  const fuentes = new Map();
   const salida=ctx.createAnalyser?.();
   const muestras=new Float32Array(512);
   if(salida){salida.fftSize=muestras.length;salida.connect(ctx.destination);}
@@ -82,7 +82,13 @@ export function crearAltavoz(ctx) {
       for(const a of muestras)suma+=a*a;
       return Math.sqrt(suma/muestras.length);
     },
-    reproducir(b64) {
+    evento() {
+      for(const tramo of fuentes.values()) {
+        if(tramo.inicio <= ctx.currentTime && ctx.currentTime < tramo.fin) return tramo.evento;
+      }
+      return null;
+    },
+    reproducir(b64,evento) {
       const bin = atob(b64);
       const pcm = new Int16Array(bin.length >> 1);
       for (let i = 0; i < pcm.length; i++) pcm[i] = (bin.charCodeAt(i * 2 + 1) << 8) | bin.charCodeAt(i * 2);
@@ -92,10 +98,11 @@ export function crearAltavoz(ctx) {
       const src = ctx.createBufferSource();
       src.buffer = buf; src.connect(salida||ctx.destination);
       siguiente = Math.max(siguiente, ctx.currentTime + 0.05);
-      src.start(siguiente); siguiente += buf.duration;
-      fuentes.add(src); src.onended = () => fuentes.delete(src);
+      const inicio=siguiente;
+      src.start(inicio); siguiente += buf.duration;
+      fuentes.set(src,{inicio,fin:siguiente,evento}); src.onended = () => fuentes.delete(src);
     },
-    callar() { fuentes.forEach(s => { try { s.stop(); } catch { /* already ended */ } }); fuentes.clear(); siguiente = 0; },
+    callar() { for(const s of fuentes.keys()) { try { s.stop(); } catch { /* already ended */ } } fuentes.clear(); siguiente = 0; },
     hablando: () => ctx.currentTime < siguiente,
   };
 }

@@ -1,6 +1,6 @@
 import { identificarLya, inspeccionarLya, NOMBRE_ENSAYO, VOZ_ENSAYO } from '@/lib/lya-perfil-qa';
 import { resolverEnsayo } from './duo-ensayo.server.js';
-import { configuracionDuo, estadoDuo, VOZ_ALFI } from './salon-voz.js';
+import { configuracionDuo, estadoDuo, VOZ_ALFI, VOZ_LYA, perfilIndividualLya } from './salon-voz.js';
 import { secrets } from 'base44:runtime';
 import { ahoraChile, programaEn, siguientePrograma } from '@/lib/radio-constantes';
 import { horaSantiago } from '@/lib/fechas';
@@ -61,12 +61,21 @@ export async function verificarDuo(leerSaldo, iniciar=false) {
 
 // Creates the ElevenAgents agent the first time, then keeps its voice and prompt in sync.
 function configConversacion(voiceId, prompt, toolIds = []) {
+  if (voiceId !== VOZ_LYA) throw new Error('La llamada individual de Lya requiere su propia voz. Alfi participa en la cabina del dúo.');
   return {
     agent: { first_message: PRIMER_MENSAJE_LYA, language: 'es', prompt: { prompt, llm: 'gemini-2.5-flash', temperature: 0.6, ...(toolIds.length && { tool_ids: toolIds }) },
       dynamic_variables: { dynamic_variable_placeholders: { nombre: 'oyente', hora: '12:00', contexto: 'Sin datos.' } } },
     tts: { voice_id: voiceId, model_id: 'eleven_flash_v2_5', speed: 0.85, stability: 0.6 },
     conversation: { max_duration_seconds: MAX_LLAMADA_SEG, file_input: ARCHIVOS_LYA },
   };
+}
+
+export async function verificarLyaHabitual(config) {
+  if (!config?.activo || !config.agent_id || config.voice_id !== VOZ_LYA) return false;
+  const ficha=await el('/v1/convai/agents/'+encodeURIComponent(config.agent_id), {
+    signal:AbortSignal.timeout(8500),redirect:'manual',
+  });
+  return perfilIndividualLya(ficha,config.agent_id);
 }
 
 export async function sincronizarAgente({ agentId, voiceId }) {

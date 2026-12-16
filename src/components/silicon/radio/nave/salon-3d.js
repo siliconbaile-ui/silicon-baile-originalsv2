@@ -4,6 +4,7 @@ import tierra from './cabina.webp';
 import saturno from './saturno.webp';
 import tripulacion from '../../art/tripulacion.webp?no-inline';
 import { crearPublico } from './figuracion';
+import { transicionGravedad, elevacionCabina } from './gravedad.js';
 import { anfitrion } from './anfitriones';
 import { arquitectura } from './arquitectura';
 import { planos, actividadVocal } from './planos';
@@ -68,7 +69,7 @@ export function montarSalon(canvas, opciones, perder) {
   const rumbo = new T.Vector3();
   const foco = new T.Vector3();
   const espectro=new Uint8Array(64);
-  let bajos=0,baile=0;
+  let bajos=0,baile=0,gravedad=0;
   const platillos=[];
   const vistos = new Set();
   const geometria = new T.BoxGeometry();
@@ -432,6 +433,8 @@ export function montarSalon(canvas, opciones, perder) {
   // Los tres retratos comparten la misma descarga. SB001, si se abre, tiene prioridad.
   // Una ilustración nunca indica quién habla. Eso se reserva a las luces de la mesa.
   const figuras = [...anfitriones, dj];
+  const bases=figuras.map(f=>f.cuerpo.position.y);
+  const elevaciones=[0,0,0];
   const retratos = figuras.map((_,i)=>{
     const m = objeto(i===2?trajeDj():cara,new T.MeshBasicMaterial({alphaTest:.32,side:T.DoubleSide}),
       i===2?0:centro+(i?1:-1)*.876, i===2?1.29:4.85, i===2?-2.88:-5.43);
@@ -520,7 +523,15 @@ export function montarSalon(canvas, opciones, perder) {
       baile+=dt*(1+bajos*.62);
     }
     const ritmo=(.5+.5*Math.cos(baile*6.2))*(sonando?.56+bajos:.12);
-    posar(baile);
+    gravedad=transicionGravedad(gravedad,paseo.flotando,dt,opciones.current.bloquearPaseo,quieto);
+    const flotantes=String(posar(baile,gravedad,segundos));
+    const progreso=gravedad.toFixed(2);
+    if(canvas.dataset.gravedad!==progreso)canvas.dataset.gravedad=progreso;
+    if(canvas.dataset.flotantes!==flotantes)canvas.dataset.flotantes=flotantes;
+    figuras.forEach(({cuerpo},i)=>{
+      elevaciones[i]=elevacionCabina(i,segundos,gravedad);
+      cuerpo.position.y=bases[i]+elevaciones[i];
+    });
     platillos.forEach((marca,i)=>{
       const angulo=baile*(sonando?3.49:.22)+i*pi;
       marca.position.x=(i?.93:-.93)+.27*Math.sin(angulo);
@@ -540,17 +551,17 @@ export function montarSalon(canvas, opciones, perder) {
       const fase=segundos*1.65+i*2.6;
       if(i===2){
         r.position.x=.058*Math.sin(baile*2.2)+.034*Math.sin(baile*.8);
-        r.position.y=1.29+.032*ritmo;
+        r.position.y=1.29+.032*ritmo+elevaciones[i];
         r.rotation.z=.045*Math.sin(baile*2.2);
         r.rotation.x=.015+.034*ritmo;
       }else{
-        r.position.y=4.85+.013*Math.sin(fase)+niveles[i]*.012;
+        r.position.y=4.85+.013*Math.sin(fase)+niveles[i]*.012+elevaciones[i];
         r.rotation.z=.019*Math.cos(fase*.59)+.014*niveles[i];
         r.rotation.x=.015*Math.sin(fase)+.025*niveles[i];
         r.rotation.y=Math.atan2(camara.position.x-r.position.x,camara.position.z-r.position.z)+.07*Math.cos(fase*.43);
       }
     });
-    moverDj(baile,ritmo,sonando);
+    moverDj(baile,ritmo,sonando,elevaciones[2]);
     if(!caminando){
       camara.position.x+=(detalle?.012:.04)*Math.sin(segundos*.43);
       if(bailando && sonando && !quieto){
@@ -608,6 +619,7 @@ export function montarSalon(canvas, opciones, perder) {
   return {
     invalidar,
     caminar:paseo.caminar, flotar:paseo.flotar, altura:paseo.altura, frenar:paseo.frenar,
+    aPista(){arrastre=null;paneo=altura=0;paseo.aPista();},
     monitores(fotos,atlas=false) {
       pantallas.forEach((m,i)=>{
         m.material.map?.dispose();

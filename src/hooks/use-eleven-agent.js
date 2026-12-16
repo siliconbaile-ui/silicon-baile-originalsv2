@@ -6,6 +6,7 @@ import { ejecutarHerramientaLya } from '@/lib/lya-tools.functions';
 import { useAuth } from '@/lib/AuthContext';
 import { responderHerramientaLya } from '@/lib/lya-turno-herramienta';
 import { MAX_LYA_ARCHIVOS_LLAMADA, MAX_LYA_ARCHIVOS_TURNO, turnoLya } from '@/lib/lya-chat';
+import { contextualizarDuo, vozDeEvento } from '@/lib/salon-voz';
 
 export function useElevenAgent() {
   const { user } = useAuth();
@@ -23,6 +24,7 @@ export function useElevenAgent() {
   const [muted, setMuted] = useState(false);
   const [escucha, setEscucha] = useState(null);
   const [hablando, setHablando] = useState(false);
+  const [eventoAudible, setEventoAudible] = useState(null);
   const [fuentes, setFuentes] = useState([]);
   const [lecturaPodcast, setLecturaPodcast] = useState(null);
   const [herramienta, setHerramienta] = useState(null);
@@ -32,6 +34,7 @@ export function useElevenAgent() {
   const terminar = (final = 'terminada') => {
     const s = sesion.current; if (!s) return;
     sesion.current = null;
+    setEventoAudible(null);
     s.abort.abort();
     clearTimeout(s.maximo); clearInterval(s.timer); s.altavoz?.callar(); s.mic?.cerrar(); s.ws?.close(); s.mic?.ctx.close();
     if (s.conversationId) cerrar({ data: { conversation_id: s.conversationId } }).catch(() => {});
@@ -50,10 +53,12 @@ export function useElevenAgent() {
     sesion.current = s;
     try {
       const doble=consentimiento.accion==='llamar';
-      elegirVoz(doble?'duo':'lya');
+      s.voz=doble?'duo':'lya';
+      elegirVoz(s.voz);
       const r = await (doble?duo:iniciar)({ data: consentimiento });
       if (sesion.current !== s) return;
       if (!r.disponible) { sesion.current = null; setError(r.motivo || 'La sesión de voz no está verificada. Vuelve a comprobar la configuración.'); return setEstado('error'); }
+      if(doble && r.voz!=='duo') throw new Error('No se verificó la sesión del dúo.');
       if(doble)s.maximo=setTimeout(()=>{if(sesion.current===s)terminar();},120000);
       s.herramientas = r.herramientas && consentimiento.probar_herramientas;
       s.lecturaDiferida = r.lecturaDiferida;
@@ -61,7 +66,10 @@ export function useElevenAgent() {
       s.mic = await abrirMicrofono(chunk => enviarMuestraVoz(s, chunk));
       if (sesion.current !== s) { s.mic.cerrar(); void s.mic.ctx.close(); return; }
       s.altavoz = crearAltavoz(s.mic.ctx);
-      s.timer = setInterval(() => setHablando(s.altavoz.hablando()), 200);
+      s.timer = setInterval(() => {
+        setHablando(s.altavoz.hablando());
+        if (doble) setEventoAudible(s.altavoz.evento());
+      }, 100);
       s.ws = new WebSocket(r.signed_url);
       s.ws.onopen = () => s.ws.send(JSON.stringify({ type: 'conversation_initiation_client_data', dynamic_variables: r.variables }));
       s.ws.onmessage = e => {
@@ -70,14 +78,21 @@ export function useElevenAgent() {
         try { m = JSON.parse(e.data); } catch { return; }
         if (!m || typeof m.type !== 'string') return;
         if (m.type === 'conversation_initiation_metadata') {
+          if (s.listo) return;
           s.conversationId = m.conversation_initiation_metadata_event?.conversation_id;
           s.listo = true;
+          try { contextualizarDuo(s); }
+          catch {
+            setError('No se pudo confirmar el reparto de Lya y Alfi. Vuelve a llamar.');
+            terminar('error');
+            return;
+          }
           setInicio(Date.now());
           setArchivosDisponibles(Boolean(s.adjuntos && s.adjuntos.id === s.conversationId));
           setEstado('en_llamada');
         }
-        else if (m.type === 'audio') reproducirVoz(s, m.audio_event.audio_base_64);
-        else if (m.type === 'interruption') { s.altavoz.callar(); setHablando(false); }
+        else if (m.type === 'audio') reproducirVoz(s, m.audio_event.audio_base_64, m.audio_event.event_id);
+        else if (m.type === 'interruption') { s.altavoz.callar(); setHablando(false); setEventoAudible(null); }
         else if (m.type === 'ping') s.ws.send(JSON.stringify({ type: 'pong', event_id: m.ping_event.event_id }));
         else if (m.type === 'agent_response') {
           const respuesta = m.agent_response_event;
@@ -97,7 +112,8 @@ export function useElevenAgent() {
       };
       s.ws.onerror = () => {
         if (sesion.current !== s) return;
-        setError(s.listo ? 'Se interrumpió la conexión con Lya.' : 'No se pudo conectar con Lya.');
+        const nombre=doble?'Lya y Alfi':'Lya';
+        setError((s.listo ? 'Se interrumpió la conexión con ' : 'No se pudo conectar con ')+nombre+'.');
       };
       s.ws.onclose = evento => {
         if (sesion.current !== s) return;
@@ -138,7 +154,7 @@ export function useElevenAgent() {
   const enviar = async (texto, archivos) => {
     const s = sesion.current;
     const disponible = () => sesion.current === s && s?.listo && s.ws.readyState === WebSocket.OPEN;
-    if (!disponible()) throw new Error('Entra en la llamada con Lya para enviar.');
+    if (!disponible()) throw new Error('Entra en la llamada para enviar.');
     if (s.enviando) throw new Error('Ya hay un envío en curso.');
     if (archivos.length > MAX_LYA_ARCHIVOS_TURNO) throw new Error('Puedes adjuntar hasta tres archivos por mensaje.');
     turnoLya(texto, archivos.map(() => 'pendiente'));
@@ -196,6 +212,6 @@ export function useElevenAgent() {
   }, [user?.id]);
 
   return { estado, inicio, error, mensajes, muted, hablando, fuentes, lecturaPodcast, herramienta, archivosDisponibles,
-    empezar, voz, nivel:nivel.current, colgar: () => terminar(), alternarMicro, enviar, avisarActividad, valorar,
+    empezar, voz, vozAudible:vozDeEvento(voz,mensajes,eventoAudible), nivel:nivel.current, colgar: () => terminar(), alternarMicro, enviar, avisarActividad, valorar,
     escuchaPrivada: Boolean(escucha), aislarEscucha, volverAVoz };
 }

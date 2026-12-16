@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planos, actividadVocal } from '../src/components/silicon/radio/nave/planos.js';
 
-test('SB-S4-01/02/03 · nueve planos públicos, sin entrar al mando ni cruzar la mesa', () => {
-  assert.equal(Object.values(planos).flat().length,9);
+test('SB-S4-01/02/03 · once planos públicos, sin entrar al mando ni cruzar la mesa', () => {
+  assert.equal(Object.values(planos).flat().length,11);
   for(const [nombre,camara,foco] of Object.values(planos).flat()) {
     assert.ok(Math.hypot(...camara.map((v,i)=>v-foco[i]))>1.5,nombre);
     assert.ok(camara[2]>-6.5 && camara[1]>1.6 && camara[1]<8,nombre);
@@ -11,6 +11,8 @@ test('SB-S4-01/02/03 · nueve planos públicos, sin entrar al mando ni cruzar la
   for(const [,camara] of planos.puente) {
     assert.ok(camara[0]<-4.8 && camara[1]>4.6 && camara[2]>-4);
   }
+  assert.ok(planos.mando[2][1][2]>14 && planos.mando[2][2][2]<0);
+  assert.ok(planos.esclusa[2][2][2]>planos.esclusa[2][1][2]);
   assert.ok(planos.mando[1][2][2]>0);
 });
 

@@ -6,7 +6,7 @@ import { useAgentCall } from '@/lib/agent-call';
 export default function AgentCallDock() {
   const call = useAgentCall();
   const path = useRouterState({ select: s => s.location.pathname });
-  if (!call.activa || path === '/agent-connect') return null;
+  if (!call.activa || path === '/agent-connect' || call.voz==='duo') return null;
   const ultimo = call.mensajes[call.mensajes.length - 1];
   return <aside className="sb-call-dock sb-surface fixed bottom-24 right-4 z-40 grid w-80 max-w-[calc(100vw-2rem)] gap-2 p-3 shadow-lg" aria-label="Llamada con Lya en curso">
     <div className="flex items-center justify-between gap-2">

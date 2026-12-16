@@ -1,3 +1,5 @@
+import { fragmentosDeVoz } from './salon-voz.js';
+
 export const VERSION_CONSENTIMIENTO_ACTA = 'acta-lya-v1';
 
 export const TEXTO_CONSENTIMIENTO_ACTA =
@@ -10,10 +12,7 @@ export function transcribir(mensajes,duo=false){
   return mensajes.map(({quien,texto})=>{
     if(quien==='tu')return 'Participante: '+texto;
     if(!duo)return 'Lya: '+texto;
-    // El proveedor puede omitir el marcado. No deducir identidad por orden o timbre.
-    const resto=texto.replace(/<alfi>[^<>]+<\/alfi>/g,'');
-    if(resto===texto || /<\/?alfi>/i.test(resto))return 'Dúo: '+texto;
-    return texto.split(/(<alfi>[^<>]+<\/alfi>)/g).map(s=>s.trim()).filter(Boolean)
-      .map(s=>s.startsWith('<alfi>')?'Alfi: '+s.slice(6,-7).trim():'Lya: '+s).join('\n');
+    return fragmentosDeVoz({quien,texto},'duo')
+      .map(f=>(f.nombre==='Lya y Alfi'?'Dúo':f.nombre)+': '+f.texto).join('\n');
   }).join('\n');
 }

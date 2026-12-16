@@ -10,76 +10,106 @@ export function unirPistas(lista,nuevas) {
   return lista.concat(nuevas.filter(p=>!ids.has(p.id) && ids.add(p.id)));
 }
 
+// A playback preference, not a claim about the recording. No type is required
+// by ArchivoAudio. Keep the existing fade unless speech is explicitly indicated.
+export function protegeVoz(pista) {
+  if(pista?.modoDj)return pista.modoDj==='voz';
+  const etiqueta=[pista?.titulo,pista?.coleccion].join(' ').normalize('NFC');
+  return /(?:^|[^\p{L}])(?:p[oó]dcasts?|episodios?)(?!\p{L})/iu.test(etiqueta);
+}
+
+const acotar=x=>Math.min(1,Math.max(0,x));
+const rampaVoz=1.5;
+
 // Two private decks, owned by the app audio engine rather than by the console.
 // Files stay in memory. Only the two cued tracks need object URLs.
 export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolverPrivada) {
-  let lista=[], indice=0, estado='idle', bucle=true, cruce=false, fallos=0, vivo=true;
+  let lista=[], indice=0, estado='idle', bucle=true, fallos=0, vivo=true;
   const crear=()=>{
     const audio=nuevoAudio();
     audio.crossOrigin='anonymous';
     audio.preload='auto';
     const graph=conectarAnalizador(audio,0);
-    return {audio,graph,index:-1,url:null,pendiente:false};
+    return {audio,graph,index:-1,url:null,intento:null};
   };
   let a=crear(), b=crear();
   const reloj=setInterval(()=>{if(vivo && estado==='playing') actualizarCruce();},45);
   const activo=()=>estado==='playing'||estado==='loading';
   const siguiente=()=>indice+1<lista.length?indice+1:bucle?0:-1;
   const duracion=d=>Number.isFinite(d.audio.duration)?d.audio.duration:0;
+  const restante=()=>duracion(a)-a.audio.currentTime;
+  const cruzando=()=>estado==='playing' && a.sonando && b.sonando;
   const publicar=()=>{
     if(!vivo)return;
-    notificar({lista,indice,estado,bucle,cruce,tiempo:a.audio.currentTime,duracion:duracion(a),analyser:a.graph?.analyser});
+    notificar({lista,indice,estado,bucle,cruce:cruzando(),protegeVoz:a.voz||b.voz,
+      tiempo:a.audio.currentTime,duracion:duracion(a),analyser:a.graph?.analyser});
   };
-  function nivel(deck,g){
-    if(deck.graph)deck.graph.gain.gain.setTargetAtTime(g*volumen,deck.graph.ctx.currentTime,.015);
+  function nivel(deck,g,inmediato=false){
+    if(deck.graph){
+      const {gain,ctx}=deck.graph;
+      if(inmediato)gain.gain.setValueAtTime(g*volumen,ctx.currentTime);
+      else gain.gain.setTargetAtTime(g*volumen,ctx.currentTime,.015);
+    }
     else deck.audio.volume=g*volumen;
+  }
+  function suspender(d){
+    d.intento=null;
+    d.sonando=false;
+    d.audio.pause();
   }
   function limpiar(deck){
     deck.carga=null;
     deck.index=-1;
-    deck.pendiente=false;
+    deck.voz=false;
+    deck.entrada=false;
+    deck.ventana=0;
     const audio=deck.audio;
-    audio.onended=audio.onerror=audio.onplaying=audio.ontimeupdate=audio.onloadedmetadata=null;
-    audio.pause();
+    audio.onended=audio.onerror=audio.onplaying=audio.onwaiting=audio.ontimeupdate=audio.onloadedmetadata=null;
+    suspender(deck);
     audio.removeAttribute('src');
     audio.load();
     if(deck.url)URL.revokeObjectURL(deck.url);
     deck.url=null;
   }
-  const ventana=()=>Math.min(5,duracion(a)/3,duracion(b)/3);
-  function ajustar(){
-    const restante=duracion(a)-a.audio.currentTime;
-    const x=cruce && !b.pendiente && ventana()>0?Math.min(1,Math.max(0,1-restante/ventana())):0;
-    nivel(a,Math.cos(x*Math.PI/2));
-    nivel(b,Math.sin(x*Math.PI/2));
+  const ventana=()=>a.voz||b.voz?0:Math.min(5,duracion(a)/3,duracion(b)/3);
+  function ajustar(inmediato=false){
+    const x=cruzando() && b.ventana>0?acotar(1-restante()/b.ventana):0;
+    let salida=Math.cos(x*Math.PI/2);
+    // When adjacent to speech only the music is shaped. Speech never starts
+    // under a playing deck, including if it is already buffered.
+    if(!a.voz){
+      const tramo=duracion(a)>0?Math.min(rampaVoz,duracion(a)/3):rampaVoz;
+      if(a.entrada)salida*=Math.sin(acotar(a.audio.currentTime/tramo)*Math.PI/2);
+      if(duracion(a)>0 && b.voz && b.audio.getAttribute('src') && b.audio.readyState>=2)
+        salida*=Math.sin(acotar(restante()/tramo)*Math.PI/2);
+    }
+    nivel(a,salida,inmediato);
+    nivel(b,Math.sin(x*Math.PI/2),inmediato);
   }
   function actualizarCruce(){
-    if(!cruce && b.index>=0 && ventana()>0 && duracion(a)-a.audio.currentTime<=ventana()){
-      cruce=true; sonar(b);
-    }
+    if(a.sonando && b.index>=0 && !b.intento && ventana()>0 && restante()<=ventana())sonar(b);
     ajustar();
   }
   function fallo(d){
     if(!vivo||d.index<0)return;
     if(d===b){
       limpiar(b);
-      cruce=false;
       ajustar();
       publicar();
       return;
     }
     if(++fallos>=lista.length || siguiente()<0 || !activo()){
-      estado='error'; a.audio.pause(); b.audio.pause(); publicar();
+      estado='error'; suspender(a); suspender(b); publicar();
     }else cargar(siguiente());
   }
   function sonar(d){
-    if(!d.audio.getAttribute('src'))return;
+    if(d.intento||!d.audio.getAttribute('src'))return;
     const intento={};
-    d.pendiente=intento;
+    d.intento=intento;
     d.graph?.ctx.resume().catch(()=>{});
     d.audio.play().catch(e=>{
-      if(!vivo||d.pendiente!==intento||e.name==='AbortError')return;
-      if(e.name==='NotAllowedError'){
+      if(!vivo||d.intento!==intento)return;
+      if(d===a && e.name==='NotAllowedError'){
         pausa();
         estado='error'; publicar();
       }else fallo(d);
@@ -90,48 +120,69 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     if(i<0)return;
     const pista=lista[i];
     d.index=i;
+    d.voz=protegeVoz(pista);
     const carga=d.carga={};
+    const vigente=()=>vivo && d.carga===carga;
     d.graph?.ctx.resume().catch(()=>{});
     const audio=d.audio;
     if(pista.file)d.url=URL.createObjectURL(pista.file);
-    audio.onerror=()=>fallo(d);
+    audio.onerror=()=>{if(vigente())fallo(d);};
     audio.onloadedmetadata=()=>{
+      if(!vigente())return;
       if(desde>0 && desde<duracion(d))audio.currentTime=desde;
       if(d===a)publicar();
     };
     audio.onplaying=()=>{
-      d.pendiente=false;
-      if(!activo()){audio.pause();return;}
-      if(d===a){estado='playing';publicar();}
+      if(!vigente()||!activo()||!d.intento||audio.paused)return;
+      d.sonando=true;
+      if(d===a){
+        estado='playing';
+        if(b.ventana)sonar(b);
+      }else if(!d.ventana){
+        // A delayed start gets its own shorter fade, starting at zero.
+        d.ventana=Math.min(ventana(),Math.max(0,restante()));
+      }
       ajustar();
+      publicar();
+    };
+    audio.onwaiting=()=>{
+      if(!vigente()||!d.sonando||!activo())return;
+      d.sonando=false;
+      if(d===a){
+        estado='loading';
+        if(b.intento)suspender(b);
+      }else d.ventana=0;
+      ajustar();
+      publicar();
     };
     audio.ontimeupdate=()=>{
-      if(d!==a||!activo()||audio.ended)return;
+      if(!vigente()||d!==a||!activo()||audio.ended)return;
       if(audio.currentTime>0.2)fallos=0;
       actualizarCruce();
       publicar();
     };
     audio.onended=()=>{
-      if(!activo()||d!==a)return;
+      if(!vigente()||!activo())return;
+      if(d===b)return fallo(d);
       const i=siguiente();
       if(i<0){estado='ended';publicar();return;}
       if(b.index!==i)return cargar(i);
+      b.entrada=a.voz && !b.voz;
       [a,b]=[b,a];
       indice=i;
-      cruce=false;
-      estado=a.audio.paused?'loading':'playing';
+      estado=a.sonando?'playing':'loading';
       preparar(b,siguiente());
-      ajustar();
-      if(a.audio.paused)sonar(a);
+      ajustar(true);
+      sonar(a);
       publicar();
     };
     if(pista.privada){
       resolverPrivada(pista.id).then(url=>{
-        if(!vivo||d.carga!==carga)return;
+        if(!vigente())return;
         audio.src=url;
         audio.load();
         if(d===a && activo())sonar(a);
-      }).catch(()=>{if(vivo&&d.carga===carga)fallo(d);});
+      }).catch(()=>{if(vigente())fallo(d);});
       return;
     }
     audio.src=d.url || '/api/audio/'+encodeURIComponent(pista.id);
@@ -140,17 +191,16 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
   function cargar(i,desde=0){
     indice=i;
     estado='loading';
-    cruce=false;
     preparar(a,i,desde);
     preparar(b,siguiente());
-    ajustar();
+    ajustar(true);
     sonar(a);
     publicar();
   }
   function pausa(){
     if(!activo())return;
     estado='paused';
-    for(const d of [a,b]){d.pendiente=false;d.audio.pause();}
+    for(const d of [a,b])suspender(d);
     publicar();
   }
   return {
@@ -166,7 +216,6 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
       if(estado!=='paused'){fallos=0;return cargar(estado==='ended'?0:indice);}
       estado='loading';
       sonar(a);
-      if(cruce)sonar(b);
       publicar();
     },
     saltar(i){if(lista[i])cargar(i);},
@@ -177,13 +226,13 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     },
     buscar(s){
       if(!duracion(a))return;
-      if(cruce){cruce=false;preparar(b,siguiente());}
+      if(b.intento||b.ventana)preparar(b,siguiente());
       a.audio.currentTime=Math.max(0,Math.min(s,duracion(a)));
-      ajustar();publicar();
+      ajustar(true);publicar();
     },
     repetir(){
       bucle=!bucle;
-      if(b.index!==siguiente()){cruce=false;preparar(b,siguiente());ajustar();}
+      if(b.index!==siguiente()){preparar(b,siguiente());ajustar();}
       publicar();
     },
     volumen(v){volumen=v;ajustar();},

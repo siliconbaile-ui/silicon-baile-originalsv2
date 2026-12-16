@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Link } from '@tanstack/react-router';
 import LyaRiver from './LyaRiver';
 import { useAgentCall } from '@/lib/agent-call';
+import { fragmentosDeVoz } from '@/lib/salon-voz';
 import { useAudio } from '@/lib/audio-engine';
 import { estadoMemoriaParaLlamada } from '@/lib/memoria-lya.functions';
 import { estadoAgentConnectParaLlamada } from '@/lib/agent-connect.functions';
@@ -153,7 +154,7 @@ function PanelVoz({ visible }) {
       </div>
       {hayChat && <div className="lya-history"><div ref={log} role="log" aria-live="polite" aria-label="Transcripción de la llamada" className="lya-transcript">
       {call.mensajes.map((m, i) => <div key={i} data-autor={m.quien}>
-        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]"><strong className={m.quien === 'agente' ? 'text-primary' : 'text-mint'}>{m.quien === 'agente' ? (call.voz==='duo'?'Lya y Alfi':'Lya') : m.escrito ? 'Tú · chat' : 'Tú'}:</strong> {m.texto}</p>
+        {fragmentosDeVoz(m,call.voz).map(({nombre,texto},j)=><p key={j} className="whitespace-pre-wrap [overflow-wrap:anywhere]"><strong className={m.quien === 'agente' ? 'text-primary' : 'text-mint'}>{m.escrito?'Tú · chat':nombre}:</strong> {texto}</p>)}
         {m.archivos?.length > 0 && <small className="sb-note [overflow-wrap:anywhere]">{m.archivos.join(' · ')}</small>}
       </div>)}
     </div>
