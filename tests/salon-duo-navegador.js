@@ -18,7 +18,7 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   const p=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
   p.setDefaultTimeout(12000);
   const rpc=await resolverRpc('actaLlamada','sesionSalon','cerrarAgente','iniciarAgente','estadoVozPruebaLya');
-  const acciones=[],errores=[],individuales=[],actas=[];
+  const acciones=[],errores=[],individuales=[],actas=[],contextos=[];
   const lya='wss://lya.invalid/cabina';
   let canal, cierres=0, conexiones=0;
   let diagnostico={estado:'vinculo',ajustes:['ELEVENLABS_GRANT_WORKSPACE_ID','SB_DUO_AGENT_ID','SB_DUO_VERSION_ID','SB_DUO_VERSION_AUTORIZADA']};
@@ -66,7 +66,9 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
     conexiones++;
     assert.equal(ws.url(),conexiones===1?url:lya);
     ws.onMessage(raw=>{
-      if(JSON.parse(raw).type!=='conversation_initiation_client_data')return;
+      const mensaje=JSON.parse(raw);
+      if(mensaje.type==='contextual_update')contextos.push({url:ws.url(),texto:mensaje.text});
+      if(mensaje.type!=='conversation_initiation_client_data')return;
       canal=ws;
       ws.send(JSON.stringify({type:'conversation_initiation_metadata',
         conversation_initiation_metadata_event:{conversation_id:'conv_duo_qa'}}));
@@ -101,7 +103,14 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   await btn('Subtítulos').click();
   assert.equal(await p.locator('.sb-subtitulos p').count(),1);
   await btn('Cerrar').click();
-  canal.send(JSON.stringify({type:'audio',audio_event:{audio_base_64:Buffer.alloc(64000).toString('base64')}}));
+  assert.equal(contextos.length,1);
+  assert.equal(contextos[0].url,url);
+  assert.match(contextos[0].texto,/Alfi es el DJ Astroturista.*masculino/);
+  for(let i=0;i<2;i++)canal.send(JSON.stringify({type:'agent_response',
+    agent_response_event:{agent_response:'<alfi>Soy Alfi. Estoy listo para mezclar.</alfi>',event_id:2}}));
+  await sala.locator('.sbo-caption b').getByText('Alfi',{exact:true}).waitFor();
+  assert.doesNotMatch(await sala.locator('.sbo-caption').innerText(),/<alfi>|Lya/);
+  canal.send(JSON.stringify({type:'audio',audio_event:{event_id:2,audio_base_64:Buffer.alloc(64000).toString('base64')}}));
   await sala.getByText(/Hablando/).waitFor();
   canal.send(JSON.stringify({type:'interruption'}));
   await sala.getByText(/En llamada/).waitFor();
@@ -129,6 +138,7 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   const doble=actas.shift();
   assert.equal(doble.duo,true);
   assert.deepEqual(doble.consentimiento,{aceptado:true,version:VERSION_ACTA_DUO});
+  assert.equal(doble.mensajes.filter(m=>m.texto.includes('Estoy listo para mezclar')).length,1);
   assert.equal(doble.mensajes.at(-1).texto,'Mi frase privada');
   assert.equal(await sala.locator('.sbo-caption').count(),0);
   assert.deepEqual(individuales,[]);
@@ -154,6 +164,7 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   await btn('Hablar con Lya y Alfi').click();
   await hablar.click();
   await primerPlano.locator('.sbo-caption b').getByText('Lya',{exact:true}).waitFor();
+  assert.equal(contextos.length,1);
   assert.equal(await p.getByRole('dialog').count(),0);
   assert.equal(conexiones,2);
   assert.deepEqual(individuales,[0,1].map(()=>({aceptado:true,version:VERSION_CONSENTIMIENTO_LLAMADA,

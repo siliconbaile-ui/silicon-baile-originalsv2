@@ -70,7 +70,10 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
       assert.equal(await traje.getAttribute('data-z'),posicion);
       await p.keyboard.press('e');
     }
-    await f.getByLabel('Añadir archivos a la lista').setInputFiles([audio('Bahía.wav',330),audio('Marea.wav',440)]);
+    await f.getByLabel('Añadir archivos a la lista').setInputFiles([audio('Bahía.wav',330),audio('Marea.wav',440),audio('Entrevista.wav',220)]);
+    const voz=f.getByLabel('Transición de Entrevista.wav');
+    await voz.selectOption('voz');
+    assert.equal(await voz.inputValue(),'voz');
     await shot('lista');
     await btn('Mezclar con DJ Astroturista e ir a pista').click();
     const frame=marco();
@@ -90,7 +93,42 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     assert.equal(await traje.getAttribute('data-baile'),'true');
     await btn('Abrir mi sesión DJ').click();
     await btn('Volver a bailar').click();
-    await frame.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>6));
+    await btn('Ir al relevo').waitFor();
+    await frame.evaluate(()=>{
+      window.solape=false;
+      for(const a of window.platos)a.addEventListener('playing',()=>{
+        if(window.platos.filter(x=>!x.paused&&!x.ended).length>1)window.solape=true;
+      });
+    });
+    await btn('Ir al relevo').click();
+    if(mobile)await btn('Flotar').tap();
+    else {await traje.focus();await p.keyboard.press('g');}
+    await f.locator('canvas[data-gravedad="1.00"][data-flotantes="32"][data-flotando=true]').waitFor();
+    const subir=btn('Subir flotando');
+    const caja=await subir.boundingBox();
+    await p.mouse.move(caja.x+caja.width/2,caja.y+caja.height/2);
+    await p.mouse.down();
+    await frame.waitForFunction(()=>Number(document.querySelector('canvas[data-paseo]').dataset.altura)>.85);
+    await p.mouse.up();
+    await shot('gravedad');
+    await f.locator('.sbo-pulso').filter({hasText:'Entrevista.wav'}).waitFor();
+    await frame.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>.25));
+    assert.equal(await frame.evaluate(()=>window.solape),false);
+    await btn('Ir al relevo').click();
+    await btn('Aterrizar').click();
+    await f.locator('canvas[data-gravedad="0.00"][data-flotantes="0"]').waitFor();
+    await btn(/^(?:E\s*)?Bailar$/).click();
+    await f.locator('.sbo-pulso').filter({hasText:'Bahía.wav'}).waitFor();
+    assert.equal(await frame.evaluate(()=>window.solape),false);
+    assert.equal(await traje.getAttribute('data-baile'),'true');
+    if(mobile){
+      await btn('Ver salón').click();
+      await btn('Consola').click();
+      await btn('Empezar a mezclar').click();
+      await btn('Volver a bailar').click();
+      await f.locator('canvas[data-baile=true][data-cerca=esclusa]').waitFor();
+    }
+    await frame.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>1));
     assert.equal(new URL(frame.url()).hash,'');
     await btn('Pausa o reproducción DJ').click();
     await link('Volver al observatorio').click();

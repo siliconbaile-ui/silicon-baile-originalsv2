@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { suspension } from './gravedad.js';
 
 // Metros. El eje local Z apunta a la pareja. La cámara tiene libre el corredor central.
 export const reparto = [-1,1].flatMap(s => [
@@ -54,15 +55,26 @@ export function crearPublico(mundo) {
     dibujar(color);
   }
   const tinta=0x151a2b, oro=0xe7a875;
-  return function posar(t) {
+  const actitud=new T.Euler();
+  return function posar(t,gravedad=0,segundos=t) {
     n=0;
+    let flotantes=0;
     reparto.forEach(([x,z,a,modo],i)=>{
+      const vuelo=gravedad>0?suspension(i,segundos,modo,x,gravedad):null;
+      const q=vuelo?.q??0, onda=vuelo?.onda??0;
       const {balance:b,altura:h,giro:g,brazos:u}=gesto(i,t,modo);
       const sentado=modo==='descanso', k=sentado?1:.94+.043*(i%4);
       raiz.makeRotationY(a).scale(v.set(k,k,k)).setPosition(x,0,z);
       const piel=pieles[i%6], cabello=pelo[i%7], tela=ropa[(i*5)%9];
       const cx=b*1.25, color=i%4===1?tela:tinta;
-      cuerpo(0x0c0c17,0,.012,sentado?.38:0,.38,.011,.24);
+      cuerpo(0x0c0c17,0,.012,sentado?.38:0,.38-.11*q,.011,.24-.07*q);
+      if(q>0){
+        flotantes++;
+        // Girar en la cadera después de proyectar la sombra sobre la pista.
+        raiz.makeRotationFromEuler(actitud.set(vuelo.cabeceo,a+vuelo.giro,vuelo.inclinacion,'YXZ')).scale(v.set(k,k,k));
+        const e=raiz.elements;
+        raiz.setPosition(x+vuelo.dx-h*e[4],vuelo.alza+h*(k-e[5]),z+vuelo.dz-h*e[6]);
+      }
       cuerpo(color,b,h,0,.176,.155,.133);
       cuerpo(tela,cx,h+.254,0,.193,.299,.132,-b);
       cuerpo(tela,cx,h+.412,0,.245,.117,.123,-b);
@@ -74,20 +86,21 @@ export function crearPublico(mundo) {
       if(i%3===0) cuerpo(cabello,cx,h+.87,-.09,.094,.099,.1);
       if(i%3===1) cuerpo(cabello,cx,h+.63,-.082,.147,.204,.108);
       for(const s of [-1,1]) {
-        const px=s*.205, pz=sentado?.48:s*(i%2?.09:-.067);
-        const hx=b+s*.102, dy=h-.095, dx=hx-px;
+        const flexion=q*(sentado?.063:.17)*(1+s*.55*onda);
+        const px=s*.205, pz=sentado?.48+q*s*.058*onda:s*(i%2?.09:-.067)-flexion*.83;
+        const hx=b+s*.102, dy=h-.095-flexion, dx=hx-px;
         const d=Math.hypot(dx,dy,pz);
         const l=Math.sqrt(Math.max(0,.448**2-d*d/4))/Math.hypot(dy,pz);
-        const kx=(hx+px)/2, ky=(h+.095)/2+pz*l, kz=pz/2+dy*l;
+        const kx=(hx+px)/2, ky=(h+.095+flexion)/2+pz*l, kz=pz/2+dy*l;
         tramo(color,hx,h,0,kx,ky,kz,.099);
-        tramo(color,kx,ky,kz,px,.098,pz,.072);
-        cuerpo(tinta,px,.066,pz+.041,.085,.065,.155);
-        cuerpo(oro,px,.099,pz,.081,.022,.09);
+        tramo(color,kx,ky,kz,px,.098+flexion,pz,.072);
+        cuerpo(tinta,px,.066+flexion,pz+.041,.085,.065,.155);
+        cuerpo(oro,px,.099+flexion,pz,.081,.022,.09);
         const ax=cx+s*.201, ay=h+.409-s*b*.18, az=s*g*.35;
         const levantar=!modo && (s===1?i%3===0:i%4===1);
-        const theta=levantar?2.25+u:modo?.29:.61+s*u;
+        const theta=(1-q)*(levantar?2.25+u:modo?.29:.61+s*u)+q*((modo?.74:1.38)+s*.34*onda);
         const ex=ax+s*.284*Math.sin(theta), ey=ay-.284*Math.cos(theta), ez=az+.103;
-        const beta=levantar?2.95-u:sentado?.3:1.16+s*u;
+        const beta=(1-q)*(levantar?2.95-u:sentado?.3:1.16+s*u)+q*(1.87-s*.5*onda);
         const wx=ex-s*.081, wy=ey-.264*Math.cos(beta), wz=ez+.264*Math.sin(beta);
         tramo(tela,ax,ay,az,ex,ey,ez,.074);
         tramo(i%3?tela:piel,ex,ey,ez,wx,wy,wz,.057);
@@ -98,5 +111,6 @@ export function crearPublico(mundo) {
     esferas.count=n;
     esferas.instanceMatrix.needsUpdate=true;
     inicial=false;
+    return flotantes;
   };
 }

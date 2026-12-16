@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {ArrowUp, Disc3, FolderOpen, Plus, X, Play, Pause, SkipForward} from 'lucide-react';
 import {useAudio} from '@/lib/audio-engine';
-import {pistasLocales, unirPistas} from '@/lib/dj-auto';
+import {pistasLocales, protegeVoz, unirPistas} from '@/lib/dj-auto';
 import './cola-dj.css';
 
 export default function ColaDj({catalogo,banco,entregar,bailar}){
@@ -16,12 +16,17 @@ export default function ColaDj({catalogo,banco,entregar,bailar}){
     nueva.splice(i-1,0,...nueva.splice(i,1));
     set(nueva);
   }
-  const continuar=current?.kind==='archivo' && !current.revision && !dj && catalogo.find(p=>p.id===current.id);
+  function tratamiento(id,modoDj){
+    set(prev=>prev.map(p=>p.id===id?{...p,modoDj}:p));
+  }
+  const continuar=current?.kind==='archivo' && !current.revision && !dj &&
+    (lista.find(p=>p.id===current.id) || catalogo.find(p=>p.id===current.id));
   const tocando=status==='playing'||status==='loading';
   const siguiente=dj && dj.lista[dj.indice+1] || (dj?.bucle?dj.lista[0]:null);
+  const relevo=dj?.cruce?'Fundiendo':dj?.protegeVoz?'Al terminar':'Sigue';
   return <section className="sb-set" aria-label="Lista de DJ Astroturista">
     <header><Disc3/><div><strong>{dj?current.titulo:'Arma tu sesión'}</strong>
-      <small>{dj?(status==='error'?'No se pudo abrir la pista. Prueba la siguiente.':(dj.cruce?'Fundiendo':'Sigue')+' · '+(siguiente?.titulo||'Fin de la lista')):'Combina música y pódcast. El DJ cruza los últimos segundos de cada pista.'}</small></div>
+      <small role="status">{dj?(status==='error'?'No se pudo abrir la pista. Prueba la siguiente.':siguiente?relevo+' · '+siguiente.titulo:'Fin de la lista'):'Combina música y pódcast. El DJ funde las canciones y respeta las pausas de la voz.'}</small></div>
       {dj && <><button aria-label={tocando?'Pausar mezcla':'Reanudar mezcla'} onClick={toggle}>{tocando?<Pause/>:<Play/>}</button>
       <button aria-label="Saltar en la mezcla" onClick={()=>step(1)}><SkipForward/></button></>}
     </header>
@@ -38,10 +43,16 @@ export default function ColaDj({catalogo,banco,entregar,bailar}){
         <label><FolderOpen/> Añadir archivos<input aria-label="Añadir archivos a la lista" type="file" multiple accept="audio/*,.opus,.flac,.m4a,.wav,.mp3" onChange={e=>{agregar(pistasLocales(e.target.files));e.target.value='';}}/></label>
       </div>
       <div><strong>Tu selección · {lista.length}</strong>
+        {!!lista.length && <small>Elige Fundir para música o Voz para escuchar cada palabra sin superponer pistas.</small>}
         <div className="sb-set-list">
           {!lista.length && <small>Elige las pistas en el orden que quieras. Puedes moverlas antes de comenzar.</small>}
           {lista.map((p,i)=><div key={p.id} className="sb-set-track" data-current={!!coincide && dj.indice===i}>
             <button aria-label={'Reproducir desde '+p.titulo} onClick={()=>coincide?irDj(i):entregar(lista,i)}><b>{String(i+1).padStart(2,'0')}</b><span>{p.titulo}</span></button>
+            <select aria-label={'Transición de '+p.titulo} value={protegeVoz(p)?'voz':'fundir'}
+              onChange={e=>tratamiento(p.id,e.target.value)}>
+              <option value="fundir">Fundir</option>
+              <option value="voz">Voz</option>
+            </select>
             <button disabled={!i} aria-label={'Subir '+p.titulo} onClick={()=>arriba(i)}><ArrowUp/></button>
             <button aria-label={'Quitar '+p.titulo} onClick={()=>set(lista.filter(t=>t!==p))}><X/></button>
           </div>)}

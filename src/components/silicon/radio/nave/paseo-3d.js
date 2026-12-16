@@ -142,6 +142,7 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
   document.addEventListener('visibilitychange',frenar);
   return {
     pintar,limpiar,flotar,frenar,aPista,
+    get flotando(){return flota;},
     caminar(x,y) {
       if(bloqueado())return;
       mandoX=limitar(x);

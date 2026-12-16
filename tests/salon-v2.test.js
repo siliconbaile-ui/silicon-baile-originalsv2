@@ -71,6 +71,11 @@ test('SB-S2-04 · el dúo solo acepta dos voces verificadas, una versión privad
     d=>d.ficha.platform_settings.auth.enable_auth=false,d=>d.ficha.platform_settings.privacy.record_voice=true,
     d=>d.voces.pop(),d=>d.derechos=false,d=>d.ficha.conversation_config.agent.prompt.tool_ids=['t'],
     d=>d.ficha.conversation_config.tts.supported_voices[0].voice_id=VOZ_ENSAYO,
+    d=>d.ficha.conversation_config.agent.first_message='<alfi>Hola, soy Lya</alfi>',
+    d=>d.ficha.conversation_config.agent.first_message='<alfi>Estoy lista para el viaje</alfi>',
+    d=>d.ficha.conversation_config.agent.prompt.prompt='Alfi es una mujer. <alfi>Hola</alfi>',
+    d=>d.ficha.conversation_config.agent.first_message='Soy Alfi, el DJ Astroturista.',
+    d=>d.ficha.conversation_config.agent.first_message='<alfi>Hola',
     d=>d.ficha.conversation_config.tts.agent_output_audio_format='pcm_24000',
     d=>d.ficha.conversation_config.conversation.max_duration_seconds=121,
   ]) { const d=llamada(); mutar(d); assert.notEqual(estadoDuo(d),'listo'); }

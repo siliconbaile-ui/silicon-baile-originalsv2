@@ -1,3 +1,4 @@
+import { fragmentosDeVoz } from '@/lib/salon-voz';
 import { transcribir } from '@/lib/acta-consentimiento';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useBlocker } from '@tanstack/react-router';
@@ -198,7 +199,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
   const adelantar=dj && proxima && dj.lista.length>1 && status==='playing' &&
     !dj.cruce && dj.duracion-dj.tiempo>12;
   const estadoDj=status==='error'?'Error de audio':status==='ended'?'Fin de la lista':
-    status==='paused'?'En pausa':status!=='playing'?'Cargando':dj?.cruce?'Fundido':'Mezclando';
+    status==='paused'?'En pausa':status!=='playing'?'Cargando':dj?.cruce?'Fundido':dj?.protegeVoz?'Voz sin solapar':'Mezclando';
   const ocupado=llamada.activa || ['loading','playing','buffering'].includes(status);
   const zona=zonas.find(z=>z.id===lugar);
   const plano=mapa || vista==='plano';
@@ -206,7 +207,10 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
   const habla=llamada.estado==='en_llamada' && llamada.hablando && !llamada.escuchaPrivada;
 
   function conversar(){ mostrarVoz(true); abrir('guia'); }
+  const embarque=useRef(llegada);
+  const pistaPendiente=useRef(false);
   function caminar() {
+    embarque.current=llegada||'recepcion';
     bailar(false);
     acercar(null);
     recorrer(llegada||'recepcion');
@@ -231,7 +235,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
   function irAPista() {
     abrir('');
     // La cabina convencional mantiene su plano en primera persona.
-    if(!paseo || vista!=='3d') {
+    if(!embarque.current || vista!=='3d') {
       ir('esclusa',true);
       return;
     }
@@ -239,7 +243,8 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     pausar(false);
     situar('esclusa');
     encuadrar(0);
-    motor.current?.aPista();
+    pistaPendiente.current=true;
+    recorrer(embarque.current);
     bailar(true);
   }
   function ir(id,baile=false) { recorrer(null); acercar(null); bailar(baile); situar(id); encuadrar(0); pasar(0); verMapa(false); motor.current?.centrar(); }
@@ -251,9 +256,14 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
   }
   useEffect(()=>{
     opciones.current={paseo, alPiso:nivelar, alAcercar:acercar, alFlotar:flotar, alMover:bailar,
-      bloquearPaseo:pausa || oculto || plano || Boolean(panel), lugar,encuadre,bailando,quieto,habla,nivel:llamada.nivel,voz:llamada.voz,musica:status==='playing'?analyser():null,sonando:status==='playing'};
+      bloquearPaseo:pausa || oculto || plano || Boolean(panel), lugar,encuadre,bailando,quieto,habla,nivel:llamada.nivel,voz:llamada.vozAudible,musica:status==='playing'?analyser():null,sonando:status==='playing'};
+    if (pistaPendiente.current && paseo && !panel && !plano) {
+      pistaPendiente.current=false;
+      motor.current?.aPista();
+      escena.current?.focus({preventScroll:true});
+    }
     motor.current?.invalidar();
-  },[paseo,pausa,oculto,plano,panel,lugar,encuadre,bailando,quieto,habla,llamada.nivel,llamada.voz,status,analyser]);
+  },[paseo,pausa,oculto,plano,panel,lugar,encuadre,bailando,quieto,habla,llamada.nivel,llamada.vozAudible,status,analyser]);
   useEffect(()=>{
     const m=matchMedia('(prefers-reduced-motion: reduce)');
     const movimiento=()=>reducir(m.matches);
@@ -323,7 +333,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
   const [quien,texto]=zona.guia[frase];
   const ultimo=llamada.mensajes.at(-1);
   const tituloPanel=panel==='acta'?'Transcripción y acta':panel==='guia'?(llamada.activa && llamada.voz==='lya'?'Lya':'Lya y Alfi'):panel==='corte'?'SB001 · Revisión local':panel==='mezcla'?'Mi mezcla privada':'Mi toma privada';
-  return <section className="sbo" aria-label="Salón de Silicon Baile" data-vista={plano?'plano':vista} data-lugar={lugar} data-paseo={paseo || ''} data-plano={encuadre}>
+  return <section className="sbo" aria-label="Salón de Silicon Baile" data-vista={plano?'plano':vista} data-lugar={lugar} data-paseo={paseo || ''} data-plano={encuadre} data-suspension={!!paseo && flota}>
     <canvas ref={escena} tabIndex={0} className="sbo-lienzo" aria-label="Interior 3D. Arrastra 360°. R para dar media vuelta. Flechas para recorrer."/>
     {plano && <div className="sbo-mapa" aria-label="Mapa de la nave">
       <button onClick={()=>ir('mando')}><LockKeyhole/>01 · Mando privado · Exterior</button>
@@ -334,7 +344,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     </div>}
     <div className="sbo-top">
       <a href="#observatorio" onClick={salir} aria-label="Volver al observatorio"><ArrowLeft/><span>Observatorio</span></a>
-      <div className="sbo-title"><small>{paseo?'A bordo':zona.area} · Piso {paseo?piso:zona.piso}</small>
+      <div className="sbo-title"><small>{paseo?(flota?'Gravedad cero':'A bordo'):zona.area} · Piso {paseo?piso:zona.piso}</small>
         <h1>{paseo ? (zonas.find(z=>z.id===cerca)?.titulo || (paseo==='cowork'?'Cowork':'Recepción')) : zona.titulo}</h1>
         {cargado && !plano && <small>{cargado}</small>}
         {lugar==='esclusa' && !plano && <small>Figurantes digitales</small>}
@@ -358,14 +368,14 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     {vista==='3d' && !plano && !paseo && lugar==='esclusa' && <button className="sbo-lente sbo-bailar" aria-pressed={bailando} onClick={()=>ir('esclusa',!bailando)}>{bailando?'Ver salón':'Bailar'}</button>}
     {vista==='3d' && !plano && !paseo && <button className="sbo-lente sbo-andar" title="Explorar a pie" onClick={caminar}><Footprints/>Caminar</button>}
     {vista==='3d' && !plano && paseo && <button className="sbo-lente" onClick={conversar}><AudioLines/>{llamada.activa?'Subtítulos':'Lya y Alfi'}</button>}
-    {vista==='3d' && !plano && paseo && !llamada.activa && !finVoz && !dj &&
+    {vista==='3d' && !plano && paseo && !llamada.activa && !finVoz && !dj && cerca!=='mesa' &&
       <button className="sbo-lente sbo-mezclar" onClick={()=>abrir('mezcla')}><Disc3/>Mezclar</button>}
     {vista==='3d' && !plano && paseo && !llamada.activa && !finVoz && adelantar &&
       <button className="sbo-lente sbo-mezclar" title="Avanzar a los últimos 10 segundos de este tema"
-        onClick={()=>seek(dj.duracion-10)}>Ir al fundido</button>}
+        onClick={()=>seek(dj.duracion-10)}>{dj.protegeVoz?'Ir al relevo':'Ir al fundido'}</button>}
     <div className="sbo-base">
       {dj && !llamada.activa && !finVoz && <div className="sbo-pulso">
-        <button aria-label="Abrir mi sesión DJ" onClick={()=>abrir('mezcla')}><Disc3/><span><small>DJ Astroturista · {estadoDj}</small>{current.titulo}</span></button>
+        <button aria-label="Abrir mi sesión DJ" title={proxima?`Después · ${proxima.titulo}`:undefined} onClick={()=>abrir('mezcla')}><Disc3/><span><small>DJ Astroturista · {estadoDj}</small>{current.titulo}</span></button>
         <button aria-label="Pausa o reproducción DJ" onClick={toggle}>{status==='playing'?<Pause/>:<Play/>}</button>
         <button aria-label="Siguiente tema" onClick={()=>step(1)}><ChevronRight/></button>
       </div>}
@@ -376,7 +386,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
         </button>
       </div>}
       {llamada.activa && !llamada.escuchaPrivada && ultimo && !panel && <p className="sbo-caption" aria-live="polite">
-        <b>{ultimo.quien==='tu'?'Tú':llamada.voz==='duo'?'Lya y Alfi':'Lya'}</b> · {duo && ultimo.quien==='agente'?ultimo.texto.replace(/<\/?alfi>/g,''):ultimo.texto}
+        {fragmentosDeVoz(ultimo,llamada.voz).map(({nombre,texto},i)=><span key={i}><b>{nombre}</b> · {texto} </span>)}
       </p>}
       {llamada.activa && <div className="sbo-row sbo-call">
         <span role="status">{llamada.voz==='alfi'?'Alfi':llamada.voz==='duo'?'Lya y Alfi':'Lya'} · {llamada.estado!=='en_llamada'?'Conectando…':llamada.escuchaPrivada?'Escucha privada':habla?'Hablando':llamada.muted?'Micrófono silenciado':'En llamada'}</span>

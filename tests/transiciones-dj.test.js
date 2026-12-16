@@ -1,0 +1,174 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {crearDj, pistasLocales, protegeVoz} from '../src/lib/dj-auto.js';
+
+const musica={id:'m',titulo:'Mar'};
+const voz={id:'v',titulo:'Bitácora',modoDj:'voz'};
+const banco={id:'b',titulo:'Mar abierto',privada:true};
+
+function cabina(t,lista,firmar){
+  let estado;
+  const platos=[];
+  const motor=crearDj(s=>estado=s,0.8,()=>{
+    const audio={
+      currentTime:0,duration:20,readyState:4,paused:true,intentos:0,
+      getAttribute(k){return this[k];},removeAttribute(k){delete this[k];},
+      load(){this.currentTime=0;},
+      pause(){this.paused=true;},
+      async play(){
+        this.intentos++;
+        this.paused=false;
+        if(!this.esperar)this.onplaying();
+      },
+      avanzar(s){this.currentTime=s;this.ontimeupdate();},
+    };
+    platos.push(audio);
+    return audio;
+  },firmar);
+  t.after(()=>motor.destruir());
+  motor.iniciar(lista);
+  return {motor,a:platos[0],b:platos[1],leer:()=>estado};
+}
+
+test('DJ-07.1 · tratamiento explícito, catálogo, banco y archivos del equipo',()=>{
+  const local=pistasLocales([new File(['x'],'MI_PÓDCAST_01.wav')])[0];
+  assert.equal(protegeVoz(local),true);
+  assert.equal(protegeVoz({...local,modoDj:'fundir'}),false);
+  assert.equal(protegeVoz({...musica,coleccion:'Podcast Factory'}),true);
+  assert.equal(protegeVoz({...banco,titulo:'Episodio 04'}),true);
+  assert.equal(protegeVoz({...banco,id:'podcast',duracion_seg:5400}),false);
+  assert.equal(protegeVoz({...musica,titulo:'Podcasting'}),false);
+});
+
+test('DJ-07.2 · música, voz, voz, música. Solo la música cambia de nivel',t=>{
+  const local=pistasLocales([new File(['x'],'Episodio 2.mp3')])[0];
+  const {a,b,leer}=cabina(t,[musica,voz,local,{id:'c'}]);
+  a.avanzar(19.25);
+  assert.ok(a.volume>0 && a.volume<0.8);
+  assert.equal(b.intentos,0);
+  assert.equal(leer().protegeVoz,true);
+  a.onended();
+  assert.equal(b.volume,0.8);
+  assert.equal(b.currentTime,0);
+  b.avanzar(19.99);
+  assert.equal(b.volume,0.8);
+  assert.equal(a.intentos,1);
+  b.onended();
+  assert.ok(a.src.startsWith('blob:'));
+  assert.equal(a.volume,0.8);
+  a.avanzar(19.99);
+  assert.equal(a.volume,0.8);
+  assert.equal(leer().cruce,false);
+  assert.equal(b.intentos,1);
+  a.onended();
+  assert.equal(b.volume,0);
+  b.avanzar(.75);
+  assert.ok(b.volume>0 && b.volume<0.8);
+  b.avanzar(1.5);
+  assert.equal(b.volume,0.8);
+});
+
+test('DJ-09 · entrada tardía, potencia constante, espera y recuperación del segundo plato',t=>{
+  const {a,b,leer,motor}=cabina(t,[musica,{id:'c'}]);
+  b.esperar=true;
+  a.avanzar(15);
+  a.avanzar(17);
+  assert.equal(b.intentos,1);
+  assert.equal(leer().cruce,false);
+  assert.equal(a.volume,0.8);
+  b.onplaying();
+  assert.equal(leer().cruce,true);
+  assert.equal(b.volume,0);
+  for(const s of [17.5,18,18.5,19]){
+    a.avanzar(s);
+    assert.ok(Math.abs(a.volume**2+b.volume**2-0.64)<1e-9);
+    if(s===18.5)assert.ok(Math.abs(a.volume-b.volume)<1e-9);
+  }
+  b.onwaiting();
+  assert.equal(leer().cruce,false);
+  assert.equal(a.volume,0.8);
+  b.onplaying();
+  assert.equal(leer().cruce,true);
+  motor.pausa();
+  assert.equal(leer().cruce,false);
+  motor.toggle();
+  assert.equal(leer().cruce,false);
+  b.onplaying();
+  assert.equal(leer().cruce,true);
+});
+
+test('DJ-09 · un rechazo durante la precarga no interrumpe el primer plato',async t=>{
+  const {a,b,leer}=cabina(t,[musica,{id:'c'}]);
+  b.play=async()=>{throw new DOMException('','NotAllowedError');};
+  a.avanzar(16);
+  await Promise.resolve();
+  assert.equal(leer().estado,'playing');
+  assert.equal(leer().cruce,false);
+  assert.equal(a.volume,0.8);
+  assert.equal(a.paused,false);
+});
+
+test('DJ-09 · carga privada pendiente al cambiar de plato, sin doble firma ni doble inicio',async t=>{
+  let resolver,firmas=0;
+  const {a,b,leer}=cabina(t,[musica,banco],()=>{firmas++;return new Promise(ok=>resolver=ok);});
+  a.avanzar(19);
+  assert.equal(a.volume,0.8);
+  assert.equal(leer().cruce,false);
+  a.onended();
+  assert.equal(leer().estado,'loading');
+  assert.equal(b.intentos,0);
+  resolver('https://example.invalid/b');
+  await Promise.resolve();
+  assert.equal(firmas,1);
+  assert.equal(b.intentos,1);
+  assert.equal(leer().indice,1);
+  assert.equal(leer().estado,'playing');
+});
+
+test('DJ-09 · buscar descarta el intento anterior y sus eventos tardíos',async t=>{
+  const {a,b,leer,motor}=cabina(t,[musica,{id:'c'}]);
+  let rechazar;
+  b.play=()=>new Promise((_,error)=>rechazar=error);
+  a.avanzar(16);
+  const {onplaying,onerror,onended}=b;
+  motor.buscar(4);
+  onplaying();onerror();onended();rechazar(new Error('Intento anterior'));
+  await Promise.resolve();
+  assert.equal(b.src,'/api/audio/c');
+  assert.equal(leer().estado,'playing');
+  assert.equal(leer().cruce,false);
+  assert.equal(leer().tiempo,4);
+});
+
+test('DJ-07.2 · voz sin datos y entrada musical privada sin duración precargada',async t=>{
+  let resolver;
+  const {a,b,leer}=cabina(t,[musica,voz,banco],()=>new Promise(ok=>resolver=ok));
+  b.readyState=1;
+  a.avanzar(19.9);
+  assert.equal(a.volume,0.8);
+  a.onended();
+  a.duration=Number.NaN;
+  b.onended();
+  assert.equal(leer().estado,'loading');
+  assert.equal(a.volume,0);
+  resolver('https://example.invalid/c');
+  await Promise.resolve();
+  assert.equal(leer().estado,'playing');
+  assert.equal(a.volume,0);
+  a.duration=20;
+  a.avanzar(1.5);
+  assert.equal(a.volume,0.8);
+});
+
+test('DJ-07.2 · el segundo plato no se reinicia si la pista termina durante play()',t=>{
+  const {a,b,leer}=cabina(t,[musica,{id:'c'}]);
+  b.esperar=true;
+  a.avanzar(16);
+  a.onended();
+  assert.equal(leer().estado,'loading');
+  assert.equal(leer().cruce,false);
+  assert.equal(b.intentos,1);
+  b.onplaying();
+  assert.equal(leer().estado,'playing');
+  assert.equal(b.intentos,1);
+});

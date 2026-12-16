@@ -270,3 +270,21 @@
     position:absolute;left:50%;top:50px;transform:translateX(-50%);max-width:min(45cqw,370px);
   }
 }
+.sbo[data-suspension=true] .sbo-title small:first-child {color:#9df6ff}
+.sbo[data-suspension=true] .sb-palanca {border-color:#86edffb3;box-shadow:0 0 0 5px #59cde519,0 0 25px #52cbff29}
+.sbo[data-suspension=true] .sb-palanca i {color:#c5faff;background:linear-gradient(145deg,#265367,#101d32);border-color:#86edff9e}
+.sbo .sb-gravedad button:active {background:#285a69;color:#d5ffff}
+.sbo .sbo-caption span + span {display:block}
+@container salon (width < 760px) and (height >= 430px) {
+  .sbo .sb-gravedad>div button,.sbo .sbo-pulso + .sb-pilotaje .sb-gravedad>div button {min-width:42px;min-height:44px}
+  .sbo .sb-gravedad>button,.sbo .sb-acciones-paseo button,.sbo .sbo-pulso + .sb-pilotaje .sb-acciones-paseo button {min-height:43px}
+  .sbo .sb-gravedad {width:max(88px,var(--palanca))}
+  .sbo .sb-gravedad>div {flex-direction:row;gap:4px}
+  .sbo .sb-gravedad>button {justify-self:stretch;justify-content:center;padding-inline:5px}
+  .sbo .sb-pilotaje {--palanca:clamp(76px,23cqw,102px)}
+  .sbo .sb-acciones-paseo button {white-space:normal;line-height:1.12}
+}
+@container salon (width < 355px) {
+  .sbo .sb-gravedad>button {flex-direction:row}
+  .sbo .sb-acciones-paseo button {padding-inline:4px;font-size:11px}
+}
