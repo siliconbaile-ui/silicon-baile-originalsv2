@@ -53,7 +53,7 @@ export default function Observatorio({ ensayo, enlaceAnterior }) {
     <Panorama escena={sitio.id} pausado={quieto} />
     <div className="sb-mirador-luz" aria-hidden="true" />
     <header>
-      <a ref={regreso} href="#radio" aria-label="Volver a Orbital Radio"><ArrowLeft />Radio</a>
+      <a href="#radio" aria-label="Volver a Orbital Radio"><ArrowLeft />Radio</a>
       <a href="#salon-orbital" className="sb-salon-puerta" aria-label="Entrar al salón de Silicon Baile"><Orbit /> Salón 3D</a>
       {fija ? <small>Vista fija</small> : <button onClick={() => pausar(p => !p)}
         aria-label={pausa ? 'Reanudar viaje' : 'Pausar viaje'}>
@@ -62,7 +62,7 @@ export default function Observatorio({ ensayo, enlaceAnterior }) {
     </header>
     <div className="sb-mirador-relato" aria-live={quieto ? 'polite' : 'off'}>
       <div className="sb-mirador-id"><i /> 0{indice + 1} / 04 <b /> {sitio.nombre}</div>
-      <h1>{sitio.titulo}</h1>
+      <h1 ref={regreso} tabIndex={-1}>{sitio.titulo}</h1>
       <p>{sitio.texto}</p>
       <div className="sb-mirador-acciones">
         <button onClick={() => ir(siguiente)}>Rumbo a {rumbos[indice]} <ArrowRight /></button>

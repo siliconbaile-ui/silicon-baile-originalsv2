@@ -112,13 +112,13 @@ export default function Embarque({ alLlegar }) {
   return <section className="sb-ascenso" aria-label="Embarque orbital" data-ruta={ruta} data-estado={estado} data-tramo={tramo+1} data-pausa={parado}>
     <img className="sb-puerto" src={puerto} alt="" fetchPriority="high" />
     <header>
-      <a ref={entrada} href="#radio" aria-label="Volver a Orbital Radio"><ArrowLeft/>Radio</a>
+      <a href="#radio" aria-label="Volver a Orbital Radio"><ArrowLeft/>Radio</a>
       <span><MapPin/>{ruta ? 'Destino · ' + destino : 'Valparaíso · CL'}</span>
       <a href="#salon-orbital">Salón 3D<ArrowRight/></a>
     </header>
     {!ruta ? <div className="sb-terminal">
       <small>Terminal del Pacífico</small>
-      <h1>Elige tu cápsula</h1>
+      <h1 ref={entrada} tabIndex={-1}>Elige tu cápsula</h1>
       <div className="sb-capsulas">{cabinas.map(([id, color, nombre, Icono],i) =>
         <button key={id} data-color={id} onClick={() => directo ? alLlegar(destinos[id]) : elegir(id)}>
           <span className="sb-ampolla" aria-hidden="true">0{i+1}</span>

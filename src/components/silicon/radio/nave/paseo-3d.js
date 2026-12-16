@@ -30,6 +30,18 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     opciones.current.alFlotar?.(flota);
     invalidar();
   }
+  // Solo se invoca al elegir ir a pista. Cerrar la consola no cambia la pose.
+  function aPista() {
+    if(!opciones.current.paseo)return;
+    iniciar(opciones.current.paseo);
+    frenar();
+    flota=false;
+    elevacion=mezcla=0;
+    opciones.current.alFlotar?.(false);
+    if(cercaDe(p)!=='esclusa')p={x:0,z:5,rumbo:0,paso:0};
+    p.rumbo=0;
+    invalidar();
+  }
   function pulsar(e) {
     if(bloqueado() || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.isComposing ||
       !canvas.closest('.sbo')?.contains(e.target) ||
@@ -129,7 +141,7 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
   window.addEventListener('blur',frenar);
   document.addEventListener('visibilitychange',frenar);
   return {
-    pintar,limpiar,flotar,frenar,
+    pintar,limpiar,flotar,frenar,aPista,
     caminar(x,y) {
       if(bloqueado())return;
       mandoX=limitar(x);

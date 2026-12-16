@@ -1,0 +1,106 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {join} from 'node:path';
+import {crearWav} from '../src/lib/orbital-wav.js';
+
+const origen='http://127.0.0.1:8798';
+const audio=(name,hz)=>{
+  const pcm=new Int16Array(23*16000);
+  for(let i=0;i<pcm.length;i++)pcm[i]=820*Math.sin(i*hz*Math.PI/8000);
+  return {name,mimeType:'audio/wav',buffer:Buffer.from(crearWav(new Uint8Array(pcm.buffer)))};
+};
+
+test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito', {timeout:240000}, async t=>{
+  const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']});
+  t.after(()=>browser.close());
+  for(const width of [390,1346]){
+    const mobile=width===390;
+    const p=await browser.newPage({viewport:{width,height:mobile?844:906},reducedMotion:mobile?'reduce':'no-preference',hasTouch:mobile});
+    p.setDefaultTimeout(32000);
+    const errores=[],post=[];
+    p.on('pageerror',e=>errores.push(e.message));
+    await p.route('**/*',async route=>{
+      const url=new URL(route.request().url());
+      if(url.origin!==origen||/analytics|app-logs/.test(url.pathname))return route.abort();
+      if(url.pathname==='/prueba-marco')return route.fulfill({contentType:'text/html',body:'<style>body{margin:0}iframe{width:100vw;height:100vh;display:block;border:0}</style><iframe src="/orbital-radio"></iframe>'});
+      // Solo la réplica en memoria acepta el marco local del mismo origen.
+      if(url.pathname==='/orbital-radio' && route.request().resourceType()==='document'){
+        const respuesta=await route.fetch();
+        const headers=respuesta.headers();
+        headers['content-security-policy']=headers['content-security-policy'].replace("frame-ancestors 'none'","frame-ancestors 'self'");
+        return route.fulfill({response:respuesta,headers});
+      }
+      if(route.request().method()!=='GET')post.push(url.pathname);
+      return route.continue();
+    });
+    await p.addInitScript(()=>{
+      window.platos=[];
+      const AudioBase=window.Audio;
+      window.Audio=class extends AudioBase{constructor(...args){super(...args);window.platos.push(this);}};
+    });
+    const f=p.frameLocator('iframe');
+    const btn=name=>f.getByRole('button',{name,exact:typeof name==='string'});
+    const link=name=>f.getByRole('link',{name,exact:true});
+    const shot=nombre=>process.env.DJ_FOTOS&&p.screenshot({path:join(process.env.DJ_FOTOS,nombre+width+'.png')});
+    const reemplazar=()=>p.locator('iframe').evaluate(n=>n.replaceWith(n.cloneNode()));
+    const marco=()=>p.frames().find(fr=>fr.url().includes('/orbital-radio'));
+    await p.goto(origen+'/prueba-marco');
+    await link('Embarcar desde Valparaíso').click();
+    await f.getByRole('heading',{name:'Elige tu cápsula'}).waitFor();
+    await p.keyboard.press('Enter');
+    assert.equal(new URL(marco().url()).hash,'');
+    await f.getByLabel('Entrar sin animación').check();
+    await btn(mobile?/Azul/:/Roja/).click();
+    const traje=f.locator('canvas[data-paseo="'+(mobile?'cowork':'recepcion')+'"]');
+    await traje.waitFor();
+    if(mobile){
+      await reemplazar();
+      await traje.waitFor();
+      assert.equal(new URL(marco().url()).hash,'');
+      await btn('Mezclar').click();
+    }else{
+      await traje.focus();
+      await p.keyboard.down('w');
+      await f.locator('canvas[data-cerca=mesa]').waitFor();
+      await p.keyboard.up('w');
+      const posicion=await traje.getAttribute('data-z');
+      await p.keyboard.press('e');
+      await btn('Cerrar').click();
+      assert.equal(await traje.getAttribute('data-z'),posicion);
+      await p.keyboard.press('e');
+    }
+    await f.getByLabel('Añadir archivos a la lista').setInputFiles([audio('Bahía.wav',330),audio('Marea.wav',440)]);
+    await shot('lista');
+    await btn('Mezclar con DJ Astroturista e ir a pista').click();
+    const frame=marco();
+    await f.locator('canvas[data-baile=true][data-cerca=esclusa]').waitFor();
+    await btn('Ir al fundido').waitFor();
+    await frame.waitForFunction(()=>window.platos.some(a=>!a.paused && a.currentTime>0));
+    assert.ok(await f.locator('.sbo-pulso').evaluate(n=>{
+      const r=n.getBoundingClientRect(),b=document.querySelector('.sb-acciones-paseo').getBoundingClientRect();
+      return r.bottom<=b.top && r.left>=0 && r.right<=innerWidth+1 && b.bottom<innerHeight;
+    }));
+    await shot('bailando');
+    await btn('Ir al fundido').click();
+    await frame.waitForFunction(()=>window.platos.filter(a=>!a.paused&&a.currentTime>0).length===2);
+    await f.locator('.sbo-pulso').filter({hasText:'Fundido'}).waitFor();
+    await shot('fundido');
+    await f.locator('.sbo-pulso').filter({hasText:'Marea.wav'}).waitFor();
+    assert.equal(await traje.getAttribute('data-baile'),'true');
+    await btn('Abrir mi sesión DJ').click();
+    await btn('Volver a bailar').click();
+    await frame.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>6));
+    assert.equal(new URL(frame.url()).hash,'');
+    await btn('Pausa o reproducción DJ').click();
+    await link('Volver al observatorio').click();
+    await link('Volver a Orbital Radio').click();
+    await link('Embarcar desde Valparaíso').waitFor();
+    await reemplazar();
+    await link('Embarcar desde Valparaíso').waitFor();
+    assert.equal(await traje.count(),0);
+    assert.deepEqual(errores,[]);
+    assert.deepEqual(post,[]);
+    await p.close();
+  }
+});

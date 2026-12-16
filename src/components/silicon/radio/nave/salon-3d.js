@@ -608,6 +608,7 @@ export function montarSalon(canvas, opciones, perder) {
   return {
     invalidar,
     caminar:paseo.caminar, flotar:paseo.flotar, altura:paseo.altura, frenar:paseo.frenar,
+    aPista(){arrastre=null;paneo=altura=0;paseo.aPista();},
     monitores(fotos,atlas=false) {
       pantallas.forEach((m,i)=>{
         m.material.map?.dispose();

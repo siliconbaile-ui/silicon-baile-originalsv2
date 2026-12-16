@@ -193,7 +193,12 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     document.addEventListener('visibilitychange',visibilidad);
     return ()=>{document.removeEventListener('visibilitychange',visibilidad);fin();};
   },[]);
-  const {status,dj,current,analyser,toggle,step}=useAudio();
+  const {status,dj,current,analyser,toggle,step,seek}=useAudio();
+  const proxima=dj && (dj.lista[dj.indice+1] || (dj.bucle && dj.lista[0]));
+  const adelantar=dj && proxima && dj.lista.length>1 && status==='playing' &&
+    !dj.cruce && dj.duracion-dj.tiempo>12;
+  const estadoDj=status==='error'?'Error de audio':status==='ended'?'Fin de la lista':
+    status==='paused'?'En pausa':status!=='playing'?'Cargando':dj?.cruce?'Fundido':'Mezclando';
   const ocupado=llamada.activa || ['loading','playing','buffering'].includes(status);
   const zona=zonas.find(z=>z.id===lugar);
   const plano=mapa || vista==='plano';
@@ -217,8 +222,25 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
       escena.current?.focus({preventScroll:true});
       return;
     }
+    if (cerca==='mesa') {
+      abrir('mezcla');
+      return;
+    }
     ir(cerca);
-    if (cerca==='mesa') abrir('mezcla');
+  }
+  function irAPista() {
+    abrir('');
+    // La cabina convencional mantiene su plano en primera persona.
+    if(!paseo || vista!=='3d') {
+      ir('esclusa',true);
+      return;
+    }
+    verMapa(false);
+    pausar(false);
+    situar('esclusa');
+    encuadrar(0);
+    motor.current?.aPista();
+    bailar(true);
   }
   function ir(id,baile=false) { recorrer(null); acercar(null); bailar(baile); situar(id); encuadrar(0); pasar(0); verMapa(false); motor.current?.centrar(); }
   function mostrarFotos(fotos,atlas=false) {
@@ -259,10 +281,18 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
       document.removeEventListener('visibilitychange',visibilidad);
     };
   },[]);
+  const volverAlPaseo=useRef(false);
   useEffect(()=>{
-    if (panel) dialogo.current.showModal();
-    else dialogo.current.close();
-  },[panel]);
+    if (panel) {
+      volverAlPaseo.current=panel==='mezcla' && !!paseo && !plano;
+      if(volverAlPaseo.current) motor.current?.frenar();
+      if(!dialogo.current.open) dialogo.current.showModal();
+    } else {
+      dialogo.current.close();
+      if(volverAlPaseo.current && paseo && !plano) escena.current?.focus({preventScroll:true});
+      volverAlPaseo.current=false;
+    }
+  },[panel,paseo,plano]);
   useEffect(()=>{
     if (quieto || llamada.activa || frase!==0) return;
     const t=setTimeout(()=>pasar(1),8500);
@@ -328,9 +358,14 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     {vista==='3d' && !plano && !paseo && lugar==='esclusa' && <button className="sbo-lente sbo-bailar" aria-pressed={bailando} onClick={()=>ir('esclusa',!bailando)}>{bailando?'Ver salón':'Bailar'}</button>}
     {vista==='3d' && !plano && !paseo && <button className="sbo-lente sbo-andar" title="Explorar a pie" onClick={caminar}><Footprints/>Caminar</button>}
     {vista==='3d' && !plano && paseo && <button className="sbo-lente" onClick={conversar}><AudioLines/>{llamada.activa?'Subtítulos':'Lya y Alfi'}</button>}
+    {vista==='3d' && !plano && paseo && !llamada.activa && !finVoz && !dj &&
+      <button className="sbo-lente sbo-mezclar" onClick={()=>abrir('mezcla')}><Disc3/>Mezclar</button>}
+    {vista==='3d' && !plano && paseo && !llamada.activa && !finVoz && adelantar &&
+      <button className="sbo-lente sbo-mezclar" title="Avanzar a los últimos 10 segundos de este tema"
+        onClick={()=>seek(dj.duracion-10)}>Ir al fundido</button>}
     <div className="sbo-base">
       {dj && !llamada.activa && !finVoz && <div className="sbo-pulso">
-        <button aria-label="Abrir mi sesión DJ" onClick={()=>abrir('mezcla')}><Disc3/><span><small>DJ Astroturista · {dj.cruce?'Fundido':status==='playing'?'Mezclando':status==='error'?'Error de audio':status==='loading'?'Cargando':'En pausa'}</small>{current.titulo}</span></button>
+        <button aria-label="Abrir mi sesión DJ" onClick={()=>abrir('mezcla')}><Disc3/><span><small>DJ Astroturista · {estadoDj}</small>{current.titulo}</span></button>
         <button aria-label="Pausa o reproducción DJ" onClick={toggle}>{status==='playing'?<Pause/>:<Play/>}</button>
         <button aria-label="Siguiente tema" onClick={()=>step(1)}><ChevronRight/></button>
       </div>}
@@ -367,7 +402,9 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     </div>
     <dialog ref={dialogo} onCancel={()=>abrir('')} aria-label={tituloPanel} data-panel={panel} data-voz={panel==='guia' && (dialogoVoz || llamada.activa)}>
       <div className="sbo-row"><h2>{tituloPanel}</h2>
-        <button onClick={()=>abrir('')} aria-label="Cerrar"><X/></button></div>
+        <button onClick={()=>abrir('')} aria-label="Cerrar" title={panel==='mezcla' && paseo?'Cerrar y volver al paseo':'Cerrar'}>
+          {panel==='mezcla' && <span>Cerrar</span>}<X/>
+        </button></div>
       {panel==='guia' && <div>
         {!llamada.activa && !dialogoVoz && <>
           <div className="sbo-dupla"><img src={tripulacion} width="1254" height="1254" alt="Lya y Alfi"/><p>Guía escrita local · Solo en esta pestaña</p></div>
@@ -390,7 +427,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
         </Suspense>
       </div>}
       {panel==='mezcla' && <Suspense fallback={<p role="status">Abriendo la consola…</p>}>
-        <DjBooth catalogo={catalogo} local bailar={()=>{abrir('');ir('esclusa',true);}}/>
+        <DjBooth catalogo={catalogo} local bailar={irAPista}/>
       </Suspense>}
       <TomaLocal ocupado={ocupado} abierto={panel==='toma'} cuidar={cuidar} objetivo={objetivo} escribir={escribir}/>
       <Referencia visible={panel==='corte'} ocupado={ocupado} mostrarFotos={mostrarFotos} cargado={cargado} disponible={vista==='3d'}/>
