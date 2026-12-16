@@ -70,7 +70,7 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
       assert.equal(await traje.getAttribute('data-z'),posicion);
       await p.keyboard.press('e');
     }
-    await f.getByLabel('Añadir archivos a la lista').setInputFiles([audio('Bahía.wav',330),audio('Marea.wav',440),audio('Entrevista.wav',220)]);
+    await f.getByLabel('Añadir archivos a la lista').setInputFiles([audio('Bahía.wav · '+ 'Sesión orbital de DJ Astroturista · '.repeat(4)+'Vuelta al Pacífico.wav',330),audio('Marea.wav',440),audio('Entrevista.wav',220)]);
     const voz=f.getByLabel('Transición de Entrevista.wav');
     await voz.selectOption('voz');
     assert.equal(await voz.inputValue(),'voz');
@@ -84,6 +84,19 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
       const r=n.getBoundingClientRect(),b=document.querySelector('.sb-acciones-paseo').getBoundingClientRect();
       return r.bottom<=b.top && r.left>=0 && r.right<=innerWidth+1 && b.bottom<innerHeight;
     }));
+    const controlesVisibles=()=>f.locator('.sbo').evaluate(n=>{
+      const shell=n.closest('.sb-shell');
+      const dentro=selector=>{
+        const el=n.querySelector(selector);
+        const r=el.getBoundingClientRect();
+        return r.left>=0 && r.right<=innerWidth+1 && r.top>=0 && r.bottom<=innerHeight+1 &&
+          el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      };
+      const extras=['.sb-gravedad>div button:last-child','.sbo-mezclar'].filter(sel=>n.querySelector(sel));
+      return extras.every(dentro) && shell.scrollWidth<=shell.clientWidth+1 && shell.scrollLeft===0 &&
+        ['.sb-palanca','.sb-gravedad>button','.sbo-pulso button','.sbo-top a'].every(dentro);
+    });
+    assert.ok(await controlesVisibles(),'El título largo debe caber sin desplazar el mando');
     await shot('bailando');
     await btn('Ir al fundido').click();
     await frame.waitForFunction(()=>window.platos.filter(a=>!a.paused&&a.currentTime>0).length===2);
@@ -111,6 +124,14 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await frame.waitForFunction(()=>Number(document.querySelector('canvas[data-paseo]').dataset.altura)>.85);
     await p.mouse.up();
     await shot('gravedad');
+    if(mobile){
+      for(const [w,h] of [[320,568],[844,390],[390,844]]){
+        await p.setViewportSize({width:w,height:h});
+        await frame.waitForFunction(v=>innerWidth===v,w);
+        await shot('mando'+w+'-');
+        assert.ok(await controlesVisibles(),'Mando accesible en '+w+' × '+h);
+      }
+    }
     await f.locator('.sbo-pulso').filter({hasText:'Entrevista.wav'}).waitFor();
     await frame.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>.25));
     assert.equal(await frame.evaluate(()=>window.solape),false);

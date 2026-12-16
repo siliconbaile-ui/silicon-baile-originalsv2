@@ -288,3 +288,14 @@
   .sbo .sb-gravedad>button {flex-direction:row}
   .sbo .sb-acciones-paseo button {padding-inline:4px;font-size:11px}
 }
+/* En apaisado el mando es más pequeño que el botón de aterrizaje. */
+.sbo .sb-gravedad {grid-template-columns:minmax(0,1fr)}
+@container salon (height < 430px) {
+  .sbo .sb-gravedad {width:98px}
+  .sbo .sb-gravedad button {padding-inline:7px;min-height:40px}
+  .sbo .sb-gravedad>div button,.sbo .sbo-pulso + .sb-pilotaje .sb-gravedad>div button {min-width:42px}
+}
+@container salon (height < 280px) and (width >= 500px) {
+  .sbo[data-paseo]:not([data-paseo=""]):has(.sbo-pulso) button.sbo-mezclar {top:98px;left:2cqw;transform:none}
+  .sbo[data-paseo]:not([data-paseo=""]) .sbo-title small + h1 + small {display:none}
+}
