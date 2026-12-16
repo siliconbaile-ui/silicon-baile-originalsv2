@@ -49,9 +49,15 @@ async function comprobarAudio(page, cambiarTema) {
 
 test('Astra 6.3 · tema de Orbital Radio y continuidad del audio', async t => {
   const fixture = await abrirFixture();
-  t.after(fixture.close);
-  const browser = await chromium.launch(process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
-  t.after(() => browser.close());
+  let browser;
+  t.after(async () => {
+    try {
+      await browser?.close();
+    } finally {
+      await fixture.close();
+    }
+  });
+  browser = await chromium.launch(process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
   const headers = {
     'Base44-App-Id': 'fixture-sdd-local', 'Base44-Service-Authorization': 'Bearer fixture-local',
     'Base44-Api-Url': fixture.origin,
