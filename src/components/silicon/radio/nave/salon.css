@@ -343,3 +343,43 @@
 
 /* El contraste del espacio no cambia al alternar el tema del panel. */
 .sbo .sbo-lienzo { filter:contrast(1.14) saturate(1.12); }
+
+/* Las fotos de la hoja de llamada usan el mismo atlas local del estudio. */
+.sbo .sbo-reparto { display:flex; gap:8px; flex-wrap:wrap; }
+.sbo .sbo-reparto > div {
+  display:flex; gap:8px; align-items:center; flex:1 1 128px; min-width:0;
+  border-radius:14px; background:var(--bg-surface-2); padding:6px 8px;
+  border:1px solid var(--border-hairline);
+}
+.sbo .sbo-reparto strong,.sbo .sbo-reparto small { display:block; }
+.sbo .sbo-reparto strong { font-size:14px; }
+.sbo .sbo-reparto small { color:var(--text-secondary); line-height:1.3; }
+.sbo .sbo-reparto [data-activo=true] { border-color:var(--accent-champagne); }
+.sbo .sbo-rostro {
+  width:40px; height:40px; flex:none; border-radius:50%; overflow:hidden;
+  background:radial-gradient(at 60% 70%,#cf9759,#273049 84%);
+}
+.sbo .sbo-rostro img { max-width:none; width:375%; height:auto; transform:translate(-9%,0); }
+.sbo .sbo-reparto > div[data-voz=alfi] img { transform:translate(-62%,0); }
+.sbo .sb-voces .sb-subtitulos { display:grid; gap:5px; overscroll-behavior:contain; }
+.sbo .sb-voces .sb-subtitulos:empty { display:none; }
+.sbo .sb-voces .sb-subtitulos p {
+  width:fit-content; max-width:94%; background:var(--bg-surface-2);
+  border-radius:12px 12px 12px 3px; padding:8px 12px;
+}
+.sbo .sb-voces .sb-subtitulos p[data-propio=true] {
+  justify-self:end; border-radius:12px 12px 3px;
+  background:color-mix(in srgb,var(--accent-champagne) 13%,var(--bg-surface-1));
+}
+.sbo .sb-voces .sb-subtitulos span { display:block; white-space:pre-wrap; }
+.sbo .sb-voces .sb-subtitulos b { color:var(--accent-champagne); }
+.sbo .sbo-escribir { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:center; }
+.sbo .sbo-escribir button { min-height:44px; width:44px; padding:0; }
+.sbo .sbo-escribir textarea { font-size:16px; resize:vertical; max-height:24dvh; border:1px solid var(--border-hairline); }
+.sbo .sbo-llamada button { flex:1 1 auto; min-height:44px; padding-inline:9px; }
+.sbo .sbo-colgar,.sbo .sbo-call button:last-child { background:#8a2933; border-color:#ad4552; color:#fff; }
+@media(max-width:380px) {
+  .sbo .sbo-reparto { gap:4px; }
+  .sbo .sbo-reparto > div { flex-basis:115px; gap:5px; padding:5px; }
+  .sbo .sbo-rostro { width:32px; height:32px; }
+}
