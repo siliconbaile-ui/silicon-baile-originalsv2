@@ -1,15 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { useAudio } from '@/lib/audio-engine';
 
-const BARRAS = 103;
+const BARRAS = 32;
 
 // Same drawing as the approved wave, but every bar reads the analyser of the audio that is actually playing.
 export default function LiveWaveform({ className }) {
   const { analyser } = useAudio();
+  const node = analyser();
   const lines = useRef([]);
   useEffect(() => {
-    const node = analyser();
-    if (!node) return undefined;
+
+    if (!node || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     const datos = new Uint8Array(node.frequencyBinCount);
     const util = Math.floor(datos.length * 0.72);
     let frame;
@@ -26,8 +27,8 @@ export default function LiveWaveform({ className }) {
     };
     dibujar();
     return () => cancelAnimationFrame(frame);
-  }, [analyser]);
-  return <svg viewBox="0 0 362 60" preserveAspectRatio="none" aria-hidden="true" focusable="false" className={className} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
-    {Array.from({ length: BARRAS }, (_, i) => <line key={i} ref={node => { lines.current[i] = node; }} x1={2 + i * 3.5} x2={2 + i * 3.5} y1={29} y2={31} />)}
+  }, [node]);
+  return <svg viewBox="0 0 362 60" preserveAspectRatio="none" aria-hidden="true" focusable="false" className={className} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+    {Array.from({ length: BARRAS }, (_, i) => <line key={i} ref={node => { lines.current[i] = node; }} x1={2 + i * 358/(BARRAS-1)} x2={2 + i * 358/(BARRAS-1)} y1={29} y2={31} />)}
   </svg>;
 }
