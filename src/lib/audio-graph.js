@@ -6,8 +6,8 @@ export function conectarAnalizador(audio, volumen) {
     const ctx = new Ctx();
     const source = ctx.createMediaElementSource(audio);
     const analyser = ctx.createAnalyser();
-    analyser.fftSize = 512;
-    analyser.smoothingTimeConstant = 0.8;
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.78;
     const gain = ctx.createGain();
     gain.gain.value = volumen;
     audio.volume = 1;
