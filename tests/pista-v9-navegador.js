@@ -46,7 +46,7 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     const shot=nombre=>process.env.DJ_FOTOS&&p.screenshot({path:join(process.env.DJ_FOTOS,nombre+width+'.png')});
     const reemplazar=()=>p.locator('iframe').evaluate(n=>n.replaceWith(n.cloneNode()));
     const marco=()=>p.frames().find(fr=>fr.url().includes('/orbital-radio'));
-    const glb=/viajero[^/]*\.gz(?:\?.*)?$/;
+    const glb=/\/(?:viajero|dj-astroturista)[^/]*\.gz(?:\?.*)?$/;
     if(mobile)await p.route(glb,r=>r.fulfill({status:503,body:''}));
     await p.goto(origen+'/prueba-marco');
     await link('Embarcar desde Valparaíso').click();
@@ -58,15 +58,15 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     const traje=f.locator('canvas[data-paseo="'+(mobile?'cowork':'recepcion')+'"]');
     await traje.waitFor();
     if(mobile){
-      await f.locator('canvas[data-modelo=reserva]').waitFor();
+      await f.locator('canvas[data-modelo=reserva][data-dj-modelo=reserva]').waitFor();
       await p.unroute(glb);
       await reemplazar();
       await traje.waitFor();
       assert.equal(new URL(marco().url()).hash,'');
-      await f.locator('canvas[data-modelo=blender]').waitFor();
+      await f.locator('canvas[data-modelo=blender][data-dj-modelo=blender]').waitFor();
       await btn('Mezclar').click();
     }else{
-      await f.locator('canvas[data-modelo=blender]').waitFor();
+      await f.locator('canvas[data-modelo=blender][data-dj-modelo=blender]').waitFor();
       await traje.focus();
       await p.keyboard.down('w');
       await f.locator('canvas[data-cerca=mesa]').waitFor();
@@ -87,6 +87,8 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await f.locator('canvas[data-baile=true][data-cerca=esclusa]').waitFor();
     await btn('Ir al fundido').waitFor();
     await frame.waitForFunction(()=>window.platos.some(a=>!a.paused && a.currentTime>0));
+    const platoInicial=await f.locator('canvas[data-dj-gesto^=plato-]').getAttribute('data-dj-gesto');
+    assert.ok(['plato-a','plato-b'].includes(platoInicial));
     assert.ok(await f.locator('.sb-player .astra-dock').evaluate(n=>{
       const r=n.getBoundingClientRect(),b=document.querySelector('.sb-acciones-paseo').getBoundingClientRect();
       return document.querySelectorAll('.sb-player').length===1 && r.top>=b.bottom && r.left>=0 && r.right<=innerWidth+1 && b.bottom<innerHeight;
@@ -113,10 +115,16 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     }
     await shot('bailando');
     await btn('Ir al fundido').click();
-    await frame.waitForFunction(()=>window.platos.filter(a=>!a.paused&&a.currentTime>0).length===2);
+    await frame.waitForFunction(()=>{
+      const dj=document.querySelector('canvas[data-dj-gesto=fundido]');
+      return dj && Number(dj.dataset.djFader)>0 && Number(dj.dataset.djFader)<1 &&
+        window.platos.filter(a=>!a.paused&&a.currentTime>0).length===2;
+    });
     await f.locator('.sb-player .astra-dock').filter({hasText:'Fundido'}).waitFor();
     await shot('fundido');
     await f.locator('.sb-player .astra-dock').filter({hasText:'Marea.wav'}).waitFor();
+    const siguientePlato=platoInicial==='plato-a'?'plato-b':'plato-a';
+    await f.locator(`canvas[data-dj-gesto=${siguientePlato}]`).waitFor();
     assert.equal(await traje.getAttribute('data-baile'),'true');
     await btn('Abrir mi sesión DJ').click();
     await btn('Volver a bailar').click();
@@ -147,6 +155,7 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
       }
     }
     await f.locator('.sb-player .astra-dock').filter({hasText:'Entrevista.wav'}).waitFor();
+    await f.locator('canvas[data-dj-gesto=escucha][data-dj-modelo=blender]').waitFor();
     await frame.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>.25));
     assert.equal(await frame.evaluate(()=>window.solape),false);
     await btn('Ir al relevo').click();
@@ -166,6 +175,7 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await frame.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>1));
     assert.equal(new URL(frame.url()).hash,'');
     await btn('Pausar').click();
+    await f.locator('canvas[data-dj-gesto=espera]').waitFor();
     await link('Volver al observatorio').click();
     await link('Volver a Orbital Radio').click();
     await link('Embarcar desde Valparaíso').waitFor();
