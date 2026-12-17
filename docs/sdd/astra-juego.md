@@ -38,3 +38,13 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 - La fuente de edición es `SiliconBaile-Salon.blend`. El archivo de juego se obtiene con Blender en segundo plano, `--disable-autoexec --python-exit-code 1 --python scripts/astra-exportar.py -- Viajero-Salon.glb`. Copiar el resultado `Viajero-Salon.glb.gz` como `src/components/silicon/radio/nave/viajero.glb.gz` y ejecutar `node --test tests/astra-blender.test.js` antes de actualizar la revisión.
 - La cabina conserva la cámara y las luces del juego. Se usa gzip nativo y se admite un servidor que ya lo haya descomprimido. La prueba del marco conserva la política de scripts restrictiva y bloquea una descarga a propósito para comprobar el traje de reserva.
 - Los gestos de brazos, muñecas y manos siguen los clips de Blender. La posición, los apoyos en pendiente, la pelvis y el giro responden al control del visitante. Las acciones de edición duran ocho, cuatro y dos segundos. La referencia de movimiento se mantiene en los metadatos del GLB.
+
+## DJ Astroturista en la consola
+
+| Historia | Criterio de aceptación | Verificación |
+| --- | --- | --- |
+| DJ-BL-01 | Al entrar al salón aparece el DJ en su mesa. Si falla la descarga, la figura de reserva ocupa la cabina y el visitante conserva el control. | En móvil, devolver 503 para los modelos y comprobar la reserva. Recargar el marco y comprobar que el viajero y DJ Astroturista cargan desde sus GLB. |
+| DJ-BL-02 | Durante una mezcla automática las manos siguen el plato que suena y el desplazamiento del fader durante el cruce. Cuando llega una entrevista, el DJ escucha. La pausa devuelve al DJ a su postura de reposo. | Comparar los gestos con la reproducción real de tres archivos locales en los dos elementos de audio. Comprobar la flotación, el relevo a voz y la vuelta a Radio. |
+| DJ-BL-03 | Durante la intervención manual la mano acompaña el crossfader que el visitante controla en la consola. | Con dos WAV locales en reproducción, llevar el crossfader a sus dos extremos mediante teclado y comprobar que coinciden el porcentaje mostrado y la posición que recibe el DJ. |
+
+El recorrido automático está en `tests/pista-v9-navegador.js` y la comprobación de la consola manual en `tests/salon-navegador.js`. Ambos usan el worker de la compilación local en 8796 y el proxy de prueba en 8798 con `--sin-ensayo`. Los audios de estas pruebas se generan en memoria. El render de Blender y las capturas del navegador documentan visualmente la colocación del personaje y la escala de la consola.
