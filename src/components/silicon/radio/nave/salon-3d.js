@@ -557,7 +557,7 @@ export function montarSalon(canvas, opciones, perder) {
       if(dpr!==render.getPixelRatio())render.setPixelRatio(dpr);
     }
     const margen=caminando ? (ancho<900 && alto>=490?.117:.084) : 0;
-    const primerPlanoDJ=!caminando && lugar==='mesa' && encuadre===0;
+    const primerPlanoDJ=!bailando && !caminando && lugar==='mesa' && encuadre===0;
     const lens=primerPlanoDJ
       ? T.MathUtils.clamp(35/Math.pow(camara.aspect/1.7,.48),33,75)
       : T.MathUtils.clamp(52/Math.pow(camara.aspect/1.7,.57),caminando?68:42,86);
@@ -627,6 +627,14 @@ export function montarSalon(canvas, opciones, perder) {
     punto.lerp(destino,avance);
     rumbo.lerp(objetivo,avance);
     camara.position.copy(punto);
+    // Dejar sitio a las dos manos en vertical también al girar el teléfono.
+    if(primerPlanoDJ && camara.aspect<1){
+      const anchoVisual=camara.aspect*Math.tan(lens*pi/360);
+      const retirada=T.MathUtils.clamp(1.13/anchoVisual-2,0,1.42);
+      camara.position.z+=retirada;
+      camara.position.y+=retirada*.21;
+      camara.position.x*=1-Math.min(1,retirada);
+    }
     if(caminando)paseo.pintar(camara,paneo,altura,dt,segundos,baile,ritmo);
     retratos.forEach((r,i)=>{
       if(!r.visible)return;
