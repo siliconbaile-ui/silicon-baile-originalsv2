@@ -1,4 +1,5 @@
-import { Component, lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import EtapaNave from './radio/nave/EtapaNave';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { enlaceInterno, esVista, marcarVista, recuperarVista } from './radio/nave/ruta-nave';
 import { Link } from '@tanstack/react-router';
 import { AudioLines, CalendarDays, Disc3, LibraryBig, Mic, Pause, Play, Radio, TvMinimal } from 'lucide-react';
@@ -13,10 +14,10 @@ import { MoveUpRight, Orbit } from 'lucide-react';
 import tripulacion from './art/tripulacion.webp?no-inline';
 import Vistas from './Vistas';
 
-const Embarque = lazy(() => import('./radio/nave/ascenso/Embarque'));
-const Observatorio = lazy(() => import('./radio/nave/Observatorio'));
-const SalonOrbital = lazy(() => import('./radio/nave/SalonOrbital'));
-const VistaOrbital = lazy(() => import('./radio/nave/VistaOrbital'));
+const cargarEmbarque = () => import('./radio/nave/ascenso/Embarque');
+const cargarObservatorio = () => import('./radio/nave/Observatorio');
+const cargarSalonOrbital = () => import('./radio/nave/SalonOrbital');
+const cargarVistaOrbital = () => import('./radio/nave/VistaOrbital');
 const ProgramSchedule = lazy(() => import('./ProgramSchedule'));
 const EnsayoOrbital = lazy(() => import('./radio/EnsayoOrbital'));
 const DjBooth = lazy(() => import('./DjBooth'));
@@ -28,19 +29,6 @@ const modos = [
   { id: 'cabina', label: 'Cabina', Icon: Disc3 },
 ];
 const ensayo = { id: 'ensayo', label: 'Ensayo', Icon: AudioLines };
-
-class EntradaNave extends Component {
-  state = { error: false };
-  static getDerivedStateFromError() { return { error: true }; }
-  render() {
-    if (this.state.error) return <div role="alert" className="sb-fallo-nave">
-      <p>No se pudo abrir la nave. La radio sigue disponible.</p>
-      <a className="sb-btn" href="#radio">Volver a Orbital Radio</a>
-      <button className="sb-btn" onClick={() => window.location.reload()}>Recargar la página</button>
-    </div>;
-    return <Suspense fallback={<p role="status">Abriendo la cabina…</p>}>{this.props.children}</Suspense>;
-  }
-}
 
 export default function RadioStation({ data }) {
   const [pestanas, setPestanas] = useState({ actual: 'radio', visitadas: ['radio'] });
@@ -123,22 +111,16 @@ export default function RadioStation({ data }) {
   }
 
   const piloto = viaje === '#vista-orbital';
-  if (viaje === '#ascenso') return <EntradaNave key={viaje}>
-    <Embarque alLlegar={destino => {
-      if (window.self !== window.top) cambiarVista('#salon-orbital',destino);
-      else {
-        situar(destino);
-        window.location.hash = 'salon-orbital';
-      }
-    }} />
-  </EntradaNave>;
-  if (viaje === '#salon-orbital' || viaje === '#hablar') return <EntradaNave key={viaje}>
-    <SalonOrbital llegada={llegada} catalogo={data.catalogo} entradaVoz={viaje === '#hablar'} />
-  </EntradaNave>;
-  if (piloto || viaje === '#observatorio') return <EntradaNave key={viaje}>
-    {piloto && data.ensayoOrbital ? <VistaOrbital />
-      : <Observatorio ensayo={data.ensayoOrbital} enlaceAnterior={piloto} />}
-  </EntradaNave>;
+  if (viaje === '#ascenso') return <EtapaNave key={viaje} cargar={cargarEmbarque}
+    parametros={{ alLlegar: destino => {
+      cambiarVista('#salon-orbital', destino);
+      if (window.self === window.top) window.location.hash = 'salon-orbital';
+    } }} />;
+  if (viaje === '#salon-orbital' || viaje === '#hablar') return <EtapaNave key={viaje}
+    cargar={cargarSalonOrbital} parametros={{ llegada, catalogo:data.catalogo, entradaVoz:viaje === '#hablar' }} />;
+  if (piloto && data.ensayoOrbital) return <EtapaNave key="piloto" cargar={cargarVistaOrbital}/>;
+  if (piloto || viaje === '#observatorio') return <EtapaNave key={viaje} cargar={cargarObservatorio}
+    parametros={{ ensayo:data.ensayoOrbital, enlaceAnterior:piloto }} />;
 
   return <section className="sb-orbital" data-panel={activo} aria-labelledby="orbital-titulo">
     <header className="sb-orbital-head">

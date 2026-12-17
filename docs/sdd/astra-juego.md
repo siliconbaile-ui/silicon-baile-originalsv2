@@ -54,3 +54,9 @@ El recorrido automático está en `tests/pista-v9-navegador.js` y la comprobaci�
 - El visitante conserva el casco y el control de desplazamiento. El DJ usa el rostro autorizado de Alfi, auriculares y traje azul grafito. Los 10 segundos del vídeo personal sirven como referencia local.
 - Comprobar en Consola la expresión, los apoyos de mano, la dirección de la mirada, el plato activo y ambos sentidos del fundido. En reposo se detienen los vinilos. El contraplano evita atravesar la cabeza.
 - Comprobar la pista con público vestido, sombras y galería. Verificar en móvil y escritorio los turnos de los agentes y el regreso a la mezcla. El canal conjunto solo se atribuye cuando el evento identifica al hablante.
+
+### DJ-10 y NAV-10 · Actuación y carga por etapas
+
+- En Consola, el DJ conserva rostro y auriculares. El visitante mantiene su casco. Escenario muestra una pose relajada asimétrica, manos sobre las superficies, con desplazamiento de peso, mirada hacia el canal en uso y transición suave al auricular. Verificar el encuadre en vertical y horizontal y el contacto con los dos platos y el fader. Ningún gesto debe depender del número de cuadros.
+- El vuelo conserva los cinco tramos con baja tasa de cuadros. Al pausar u ocultar la página se congela. Una interrupción de WebGL permite reintentar o entrar directamente. Si falla la etapa del salón, conservar el reproductor, dar salida y permitir la recuperación dentro de la misma vista.
+- El Observatorio conserva el fondo anterior durante la transición. Una respuesta atrasada no sustituye el destino actual. Las descargas GLB tienen plazo, un reintento limitado ante fallos transitorios y una figura de reserva ante error persistente. Al salir se cancelan sin crear otra escena. Probar 503, interrupción de red, datos erróneos y cancelación. Ninguna recuperación inicia llamadas ni emite audio nuevo.

@@ -18,13 +18,46 @@ export async function leerModelo(bytes){
     const flujo=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     bytes=await new Response(flujo).arrayBuffer();
   }
+  // Algunos proxies devuelven el documento de la aplicación con estado 200.
+  const cab=new DataView(bytes);
+  if(bytes.byteLength<20 || cab.getUint32(0,true)!==0x46546c67 ||
+     cab.getUint32(4,true)!==2 || cab.getUint32(8,true)!==bytes.byteLength){
+    throw new Error('GLB inválido');
+  }
   return new GLTFLoader().parseAsync(bytes,'');
 }
 
+// El traje básico se ve mientras llega el GLB. Limitar tanto la conexión como
+// el cuerpo de la respuesta, sin repetir una petición al cambiar de escena.
+export async function descargarModelo(url,signal,plazo=6500){
+  for(let i=0;i<2;i++){
+    signal.throwIfAborted();
+    const intento=new AbortController();
+    const cancelar=()=>intento.abort();
+    signal.addEventListener('abort',cancelar,{once:true});
+    const limite=setTimeout(cancelar,plazo);
+    let repetir=true;
+    try{
+      const res=await fetch(url,{signal:intento.signal,credentials:'same-origin',cache:i?'reload':'default'});
+      if(!res.ok){
+        repetir=res.status===408 || res.status>=500;
+        throw new Error('Modelo fuera de línea');
+      }
+      const bytes=await res.arrayBuffer();
+      intento.signal.throwIfAborted();
+      return bytes;
+    }catch(error){
+      signal.throwIfAborted();
+      if(i || !repetir)throw error;
+    }finally{
+      clearTimeout(limite);
+      signal.removeEventListener('abort',cancelar);
+    }
+  }
+}
+
 export async function cargarModelo(url,signal) {
-  const respuesta=await fetch(url,{signal,credentials:'same-origin'});
-  if(!respuesta.ok)throw new Error('Modelo fuera de línea');
-  const bytes=await respuesta.arrayBuffer();
+  const bytes=await descargarModelo(url,signal);
   signal.throwIfAborted();
   const gltf=await leerModelo(bytes);
   if(signal.aborted){liberarModelo(gltf.scene);signal.throwIfAborted();}

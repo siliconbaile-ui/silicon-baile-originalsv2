@@ -26,7 +26,7 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     }
     invalidar();
   }
-  const fisica=new ZeroGravityPhysics();
+  let fisica=new ZeroGravityPhysics();
   let anterior=null;
   let puerta, p, traje, cerca, piso, marca=0,  flota=false, elevacion=0, mezcla=0;
   let mandoX=0,mandoY=0,mandoAltura=0,danza=0;
@@ -102,7 +102,16 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     p=anterior?.puerta===puerta?anterior.p:desembarcar(puerta);
     fisica.reset();
     elevacion=mezcla=danza=0;
-    opciones.current.alFlotar?.(false);
+    const memoria=opciones.current.respaldo;
+    const guardado=memoria?.current;
+    if(guardado?.puerta===puerta){
+      p=guardado.p;
+      fisica=guardado.fisica;
+      flota=guardado.flota;
+      fisica.velocity=0;
+    }
+    if(memoria)memoria.current=null;
+    opciones.current.alFlotar?.(flota);
   }
   function dato(nombre,valor) {
     if(canvas.dataset[nombre]!==valor)canvas.dataset[nombre]=valor;
@@ -180,6 +189,9 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
       invalidar();
     },
     eliminar() {
+      // Solo en memoria de este salón, sin sesión, audio ni datos de usuario.
+      const memoria=opciones.current.respaldo;
+      if(memoria && puerta)memoria.current={puerta,p,flota,fisica};
       limpiar();
       carga.abort();
       for(const modelo of trajes.values())modelo.actor?.eliminar();

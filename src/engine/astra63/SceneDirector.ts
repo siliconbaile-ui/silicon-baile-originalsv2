@@ -38,7 +38,9 @@ export class SceneDirector {
   constructor(world:T.Scene,renderer:T.WebGLRenderer,sprite:T.Texture) {
     renderer.toneMapping=T.AgXToneMapping;
     renderer.toneMappingExposure=.96;
-    if(renderer.extensions.has('EXT_color_buffer_float')){
+    // Evitar la captura de seis caras HDR durante la entrada en equipos compactos.
+    const compact=Math.min(renderer.domElement.clientWidth,renderer.domElement.clientHeight)<520;
+    if(!compact && renderer.extensions.has('EXT_color_buffer_float')){
       const studio=new RoomEnvironment(),pmrem=new T.PMREMGenerator(renderer);
       try{
         this.environment=pmrem.fromScene(studio,.035,.1,60);

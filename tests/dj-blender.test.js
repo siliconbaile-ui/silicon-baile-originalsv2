@@ -112,3 +112,20 @@ test('Estudio · el turno conjunto activa solo el centro y cada agente tiene su 
   barras.material.dispose();
   barras.dispose();
 });
+
+test('DJ-10 · reposo asimétrico y cambio progresivo de mirada al cambiar de plato',async t=>{
+  const actor=prepararDj(await modelo());
+  t.after(()=>actor.eliminar());
+  actor.posar('espera',.5,0,0,0,1/60,true);
+  assert.ok(Math.abs(yema(actor.scene,'Right').x)<.4);
+  assert.ok(yema(actor.scene,'Left').x>.6);
+  const frente=()=>actor.scene.getObjectByName('Head').getWorldDirection(new Vector3()).x;
+  for(const [gesto,signo] of [['plato-a',-1],['plato-b',1]]){
+    for(let i=0;i<32;i++){
+      const antes=frente();
+      actor.posar(gesto,.5,i/60,.4,0,1/60,false);
+      assert.ok(Math.abs(frente()-antes)<.15);
+    }
+    assert.ok(frente()*signo>.2);
+  }
+});

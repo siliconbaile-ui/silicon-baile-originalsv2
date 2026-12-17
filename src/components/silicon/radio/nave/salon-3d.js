@@ -156,9 +156,9 @@ export function montarSalon(canvas, opciones, perder) {
     l.position.set(x,y,z);
     mundo.add(l);
   }
-  lampara(-.45,3.58,-1.06,0xffd6ad,15,9);
+  lampara(-1.16,3.38,-1.07,0xffd6b5,7.6,7);
   lampara(-6.4,6,-3.6,0xffab62,18,7);
-  lampara(1.8,2,1,0x5c89ff,8,8);
+  lampara(1.16,2.77,-3.41,0x6dbdff,6.2,5);
   const cielo = new T.TextureLoader().load(tierra, () => { if (!fuera) invalidar(); });
   cielo.colorSpace = T.SRGBColorSpace;
   const vista = objeto(cara, new T.MeshBasicMaterial({ map:cielo }),-9.38,6.9,-13);
@@ -368,11 +368,15 @@ export function montarSalon(canvas, opciones, perder) {
   caja(negro,0,1.5,-2,3.08,.076,1.24);
   for(const s of [-1,1]) {
     const x=s*.93;
+    const tinta=s<0?ambar:azul;
+    caja(negro,x,1.545,-2,1.024,.046,1.092);
+    caja(platoCepillado,x,1.567,-2,1.015,.006,1.081);
+    caja(negro,x,1.572,-2,1.003,.009,1.067);
     cilindro(platoCepillado,x,1.59,-2,.436,.115,.436);
     cilindro(negro,x,1.658,-2,.38,.04,.38);
     const marca=objeto(geometria,s<0?ambar:azul,x,1.692,-2);
     marca.scale.set(.021,.012,.105);
-    const piloto=objeto(geometria,luz(s<0?0xffbe70:0x79e6ff),x,1.546,-2.48);
+    const piloto=objeto(geometria,luz(s<0?0xffbe70:0x79e6ff),x,1.586,-2.48);
     piloto.scale.set(.36,.009,.028);
     platillos.push({marca,piloto,lado:s<0?'a':'b',x,angulo:0});
     for(let j=0;j<48;j++){
@@ -380,16 +384,70 @@ export function montarSalon(canvas, opciones, perder) {
       caja(j%4===0?crema:pared,x+.394*Math.sin(a),1.678,-2+.394*Math.cos(a),
         .011,.008,j%4===0?.027:.014,0,a);
     }
-    cilindro(cobre,x,1.679,-2,.099,.009,.099);
+    cilindro(platoCepillado,x,1.679,-2,.115,.006,.115);
+    cilindro(negro,x,1.683,-2,.091,.005,.091);
     cilindro(crema,x,1.688,-2,.014,.017,.014);
-    for(const r of [.12,.35,.407]) aro(r===.35?azul:cobre,x,1.68,-2,r,.009);
-    for (let i=0;i<6;i++) caja(i%3?azul:ambar,x-.35+i*.14,1.556,-1.49,.099,.03,.064);
+    for(const [r,mat,ribete] of [[.084,tinta,.003],[.337,platoCepillado,.003],[.362,tinta,.004],[.425,cobre,.003]]){
+      aro(mat,x,1.68,-2,r,ribete);
+    }
+    // Ranuras finas de vinilo y pads de dos filas. Todo el metal comparte lotes.
+    for(let i=0;i<42;i++){
+      const a=i*pi/21;
+      caja(platoCepillado,x+.291*Math.sin(a),1.679,-2+.291*Math.cos(a),.005,.003,.046,0,a);
+    }
+    for(let i=0;i<8;i++){
+      const px=x+(i%4-1.5)*.111,pz=-1.557+Math.floor(i/4)*.055;
+      caja(pared,px,1.583,pz,.1,.012,.049);
+      caja(i===0 || i===5?tinta:platoCepillado,px,1.591,pz,.09,.006,.037);
+    }
+    for(const dx of [-.449,.449]){
+      caja(pared,x+dx,1.58,-2,.02,.01,.54);
+      caja(crema,x+dx,1.596,-2+s*dx*.24,.052,.019,.024);
+    }
   }
-  for(let i=0;i<7;i++) {
-    const x=(i-3)*.124;
-    caja(pared,x,1.55,-1.81,.026,.02,.58);
-    caja(i===3?ambar:crema,x,1.581,-1.83+Math.sin(i*4)*.18,.09,.045,.056);
-    for(let j=0;j<3;j++) cilindro(j===1?cobre:negro,x,1.605,-2.16-j*.15,.042,.13,.042);
+  caja(negro,0,1.55,-2,.838,.042,1.174);
+  for(let i=0;i<6;i++) {
+    const x=(i-2.5)*.126;
+    const z=-1.829+Math.sin(i*4)*.116;
+    caja(pared,x,1.576,-1.829,.024,.01,.402);
+    for(let j=0;j<11;j++)caja(platoCepillado,x+.039,1.574,-1.64-j*.037,j%5?.012:.023,.004,.005);
+    caja(platoCepillado,x,1.59,z,.079,.029,.059);
+    caja(i<3?ambar:azul,x,1.606,z,.071,.004,.007);
+    caja(i===1 || i===4?azul:pared,x,1.58,-1.536,.064,.015,.042);
+    for(let j=0;j<3;j++){
+      const nz=-2.144-j*.124;
+      cilindro(platoCepillado,x,1.577,nz,.043,.008,.043);
+      cilindro(negro,x,1.606,nz,.032,.055,.032);
+      cilindro(j===1?cobre:pared,x,1.635,nz,.031,.006,.031);
+      caja(crema,x,1.639,nz+.014,.005,.003,.023);
+    }
+  }
+  // Plataforma bajo los pies del operador y arcos de luz que enmarcan la cabina.
+  caja(negro,0,.352,-2.7,1.5,.128,.94);
+  // Monitores de campo cercano. Los dos recintos miran hacia la mesa.
+  const carbon=mate(0x131c28,.27,.26);
+  const membrana=mate(0x253343,.2,.62);
+  for(const s of [-1,1]){
+    const px=1.08*s, pz=-3.61, angulo=-s*.31;
+    caja(negro,px,1.026,pz,.066,1.29,.066);
+    caja(negro,px,.32,pz,.44,.07,.42);
+    caja(carbon,px,1.99,pz,.433,.709,.345,0,angulo);
+    const caraZ=pz+.176*Math.cos(angulo), caraX=px+.176*Math.sin(angulo);
+    caja(negro,caraX,1.99,caraZ,.406,.674,.018,0,angulo);
+    for(const [y,radio] of [[1.895,.158],[2.192,.072]]){
+      for(const [factor,dist,mat] of [[1,.016,platoCepillado],[.96,.02,negro],[.81,.026,membrana],[.38,.036,negro]]){
+        const r=radio*factor;
+        cilindro(mat,caraX+dist*Math.sin(angulo),y,caraZ+dist*Math.cos(angulo),r,.014,r,pi/2,0,-angulo);
+      }
+      aro(cobre,caraX+.035*Math.sin(angulo),y,caraZ+.035*Math.cos(angulo),radio*.85,.004,true).rotation.y=angulo;
+    }
+    caja(s<0?ambar:azul,caraX,1.695,caraZ+.018,.052,.007,.008,0,angulo);
+    const x=1.52*s, tono=s<0?0xf9a85f:0x629aff;
+    halo(x,2.21,-4.16,1.48,2.9,tono,.42);
+    halo(s*.47,2.29,-3.96,1.4,1.8,tono,.25);
+    halo(x,2.88,-4.18,.82,.82,tono,.65);
+    caja(cobre,x,2.13,-4.24,.048,1.91,.052);
+    caja(s<0?ambar:azul,x-s*.029,2.13,-4.19,.009,1.9,.01);
   }
   // Crossfader detrás de los siete canales, al alcance de la mano del DJ.
   caja(pared,0,alturaFader-.052,fondoFader,recorridoFader*2+.11,.052,.075);
@@ -559,7 +617,7 @@ export function montarSalon(canvas, opciones, perder) {
     const margen=caminando ? (ancho<900 && alto>=490?.117:.084) : 0;
     const primerPlanoDJ=!bailando && !caminando && lugar==='mesa' && encuadre===0;
     const lens=primerPlanoDJ
-      ? T.MathUtils.clamp(35/Math.pow(camara.aspect/1.7,.48),33,75)
+      ? T.MathUtils.clamp(28/Math.pow(camara.aspect/1.7,.57),27,69)
       : T.MathUtils.clamp(52/Math.pow(camara.aspect/1.7,.57),caminando?68:42,86);
     if(camara.fov!==lens){camara.fov=lens;camara.updateProjectionMatrix();}
     if(margen!==encuadrado){
@@ -630,10 +688,10 @@ export function montarSalon(canvas, opciones, perder) {
     // Dejar sitio a las dos manos en vertical también al girar el teléfono.
     if(primerPlanoDJ && camara.aspect<1){
       const anchoVisual=camara.aspect*Math.tan(lens*pi/360);
-      const retirada=T.MathUtils.clamp(1.13/anchoVisual-2,0,1.42);
+      const retirada=T.MathUtils.clamp(1.06/anchoVisual-2.65,0,1.42);
       camara.position.z+=retirada;
       camara.position.y+=retirada*.21;
-      camara.position.x*=1-Math.min(1,retirada);
+      camara.position.x*=Math.max(0,camara.aspect-.52);
     }
     if(caminando)paseo.pintar(camara,paneo,altura,dt,segundos,baile,ritmo);
     retratos.forEach((r,i)=>{
