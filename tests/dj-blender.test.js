@@ -1,9 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {Vector3} from 'three';
+import {montarEstudio} from '../src/components/silicon/radio/nave/estudio-vivo.js';
+import {Group,Vector3} from 'three';
 import {prepararDj} from '../src/engine/astra63/dj-astroturista.js';
-import {alturaFader,fondoFader,gestoDj,recorridoFader} from '../src/engine/astra63/mesa-dj.js';
+import {alturaFader,fondoFader,gestoDj,giraPlato,recorridoFader} from '../src/engine/astra63/mesa-dj.js';
 import {leerModelo} from '../src/engine/astra63/modelo-blender.js';
 
 const ruta=new URL('../src/components/silicon/radio/nave/dj-astroturista.glb.gz',import.meta.url);
@@ -65,4 +66,49 @@ test('DJ Blender · se liberan geometrías, materiales y esqueletos al salir o r
     }else prepararDj(gltf).eliminar();
     assert.equal(liberados.size,recursos.size);
   }
+});
+
+test('Los platos siguen la reproducción individual, el fundido y la pausa manual',()=>{
+  const enGiro=estado=>['a','b'].filter(lado=>giraPlato(lado,estado));
+  const auto={sonando:true,consola:{plato:'b'}};
+  assert.deepEqual(enGiro(auto),['b']);
+  assert.deepEqual(enGiro({...auto,cruce:true}),['a','b']);
+  assert.deepEqual(enGiro({...auto,sonando:false}),[]);
+  assert.deepEqual(enGiro({...auto,mesaManual:{current:{a:true,b:false}}}),['a']);
+  assert.deepEqual(enGiro({...auto,mesaManual:{current:{a:false,b:false}}}),[]);
+});
+
+test('El DJ conserva el rostro de Alfi con color y pesos en la malla Blender',async t=>{
+  const gltf=await modelo();
+  const actor=prepararDj(gltf);
+  t.after(()=>actor.eliminar());
+  let piel;
+  actor.scene.traverse(n=>{if(n.material?.name==='Astroturista · piel')piel=n;});
+  assert.ok(piel?.isSkinnedMesh);
+  const {color,position,skinWeight}=piel.geometry.attributes;
+  assert.ok(color.count>1000);
+  assert.equal(position.count,color.count);
+  assert.equal(position.count,skinWeight.count);
+  assert.equal(piel.material.vertexColors,true);
+  assert.ok(new Set(color.array).size>32);
+});
+
+test('Estudio · el turno conjunto activa solo el centro y cada agente tiene su medidor',()=>{
+  const mundo=new Group();
+  const estudio=montarEstudio({mundo,centro:0,caja(){},cilindro(){},halo:()=>({material:{}})});
+  const barras=mundo.children[0];
+  estudio.actualizar([0,0,0],.016,true);
+  const base=barras.instanceColor.array.slice();
+  for(const canal of [2,1,0]){
+    estudio.actualizar([0,1,2].map(i=>i===canal?1:0),.016,false);
+    const ahora=barras.instanceColor.array;
+    for(let i=0;i<3;i++){
+      const tramo=a=>a.subarray(i*48,(i+1)*48);
+      if(i===canal)assert.notDeepEqual(tramo(ahora),tramo(base));
+      else assert.deepEqual(tramo(ahora),tramo(base));
+    }
+  }
+  barras.geometry.dispose();
+  barras.material.dispose();
+  barras.dispose();
 });
