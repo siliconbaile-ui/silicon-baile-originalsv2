@@ -1,9 +1,9 @@
 // El reloj pertenece al salón. Pausar congela también la rampa y cambiar de
 // dirección usa el valor actual, sin teletransportar a nadie.
-export function transicionGravedad(valor,activa,dt,bloqueado,reducido) {
+export function transicionGravedad(valor,activa,dt,bloqueado,reducido,duracion=1.65) {
   if(bloqueado)return valor;
   if(reducido)return activa?1:0;
-  return Math.max(0,Math.min(1,valor+(activa?1:-1)*dt/1.65));
+  return Math.max(0,Math.min(1,valor+(activa?1:-1)*dt/duracion));
 }
 
 function impulso(i,progreso) {
