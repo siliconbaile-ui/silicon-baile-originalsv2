@@ -1,7 +1,7 @@
 import { MixPanel } from '../../player/mix-panel';
 import { fragmentosDeVoz } from '@/lib/salon-voz';
 import { transcribir } from '@/lib/acta-consentimiento';
-import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import MandoPaseo from './MandoPaseo';
 import { Footprints, Aperture, FileText, LockKeyhole } from 'lucide-react';
@@ -198,6 +198,11 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
   },[]);
   const {status,dj,analyser,seek,current}=useAudio();
   const tempo=useRef(null);
+  const mesaManual=useRef(null);
+  const moverFader=useCallback(estado=>{
+    mesaManual.current=estado;
+    motor.current?.invalidar();
+  },[]);
   const proxima=dj && (dj.lista[dj.indice+1] || (dj.bucle && dj.lista[0]));
   const adelantar=dj && proxima && dj.lista.length>1 && status==='playing' &&
     !dj.cruce && dj.duracion-dj.tiempo>12;
@@ -263,7 +268,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     if (fotos) { abrir(''); verMapa(false); }
   }
   useEffect(()=>{
-    opciones.current={paseo,tempo:tempo.current,canales:dj?.canales,cruce:dj?.cruce,
+    opciones.current={paseo,tempo:tempo.current,canales:dj?.canales,cruce:dj?.cruce,consola:dj?.consola,mesaManual,
       esVoz:llamada.activa || (dj?dj.vozActual:protegeVoz(current)),bpm:Number(current?.bpm), alPiso:nivelar, alAcercar:acercar, alFlotar:flotar, alMover:bailar,
       bloquearPaseo:pausa || oculto || plano || Boolean(panel), lugar,encuadre,bailando,quieto,habla,nivel:llamada.nivel,voz:llamada.vozAudible,musica:status==='playing'?analyser():null,sonando:status==='playing'};
     if (pistaPendiente.current && paseo && !panel && !plano) {
@@ -444,7 +449,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
         </Suspense>
       </div>}
       {panel==='mezcla' && <Suspense fallback={<p role="status">Abriendo la consola…</p>}>
-        <DjBooth catalogo={catalogo} local bailar={irAPista}/>
+        <DjBooth catalogo={catalogo} local bailar={irAPista} alMezclarAMano={moverFader}/>
       </Suspense>}
       <TomaLocal ocupado={ocupado} abierto={panel==='toma'} cuidar={cuidar} objetivo={objetivo} escribir={escribir}/>
       <Referencia visible={panel==='corte'} ocupado={ocupado} mostrarFotos={mostrarFotos} cargado={cargado} disponible={vista==='3d'}/>
