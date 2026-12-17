@@ -8,6 +8,7 @@ import { Footprints, Aperture, FileText, LockKeyhole } from 'lucide-react';
 import { planos } from './planos';
 import { ArrowLeft, AudioLines, ChevronRight, Crosshair, Disc3, Film, Headphones, Map, Mic, Orbit, Pause, PhoneOff, Play, X } from 'lucide-react';
 import { useAgentCall } from '@/lib/agent-call';
+import { protegeVoz } from '@/lib/dj-auto';
 import { useAudio } from '@/lib/audio-engine';
 import TomaLocal from './TomaLocal';
 import Voces from './Voces';
@@ -195,7 +196,8 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     document.addEventListener('visibilitychange',visibilidad);
     return ()=>{document.removeEventListener('visibilitychange',visibilidad);fin();};
   },[]);
-  const {status,dj,analyser,seek}=useAudio();
+  const {status,dj,analyser,seek,current}=useAudio();
+  const tempo=useRef(null);
   const proxima=dj && (dj.lista[dj.indice+1] || (dj.bucle && dj.lista[0]));
   const adelantar=dj && proxima && dj.lista.length>1 && status==='playing' &&
     !dj.cruce && dj.duracion-dj.tiempo>12;
@@ -261,7 +263,8 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     if (fotos) { abrir(''); verMapa(false); }
   }
   useEffect(()=>{
-    opciones.current={paseo, alPiso:nivelar, alAcercar:acercar, alFlotar:flotar, alMover:bailar,
+    opciones.current={paseo,tempo:tempo.current,canales:dj?.canales,cruce:dj?.cruce,
+      esVoz:llamada.activa || (dj?dj.vozActual:protegeVoz(current)),bpm:Number(current?.bpm), alPiso:nivelar, alAcercar:acercar, alFlotar:flotar, alMover:bailar,
       bloquearPaseo:pausa || oculto || plano || Boolean(panel), lugar,encuadre,bailando,quieto,habla,nivel:llamada.nivel,voz:llamada.vozAudible,musica:status==='playing'?analyser():null,sonando:status==='playing'};
     if (pistaPendiente.current && paseo && !panel && !plano) {
       pistaPendiente.current=false;
@@ -269,7 +272,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
       escena.current?.focus({preventScroll:true});
     }
     motor.current?.invalidar();
-  },[paseo,pausa,oculto,plano,panel,lugar,encuadre,bailando,quieto,habla,llamada.nivel,llamada.vozAudible,status,analyser]);
+  },[paseo,pausa,oculto,plano,panel,lugar,encuadre,bailando,quieto,habla,llamada.nivel,llamada.vozAudible,llamada.activa,status,analyser,current,dj,vista]);
   useEffect(()=>{
     const m=matchMedia('(prefers-reduced-motion: reduce)');
     const movimiento=()=>reducir(m.matches);
@@ -370,6 +373,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
         aria-label={'Cambiar plano a '+planos[lugar][siguiente][0]} title={'Ver '+planos[lugar][siguiente][0]}>
         <Aperture/>{planos[lugar][siguiente][0]}
       </button>}
+    {vista==='3d' && !plano && paseo && <span className="astra-tempo" ref={tempo} />}
     <div className={paseo?'astra-strip':'astra-free'}>
     {vista==='3d' && !plano && <button className="sbo-lente sbo-girar" onClick={()=>motor.current?.girar()} aria-label="Mirar atrás" title="Media vuelta · R"><Orbit/>360° · Girar</button>}
     {vista==='3d' && !plano && !paseo && lugar==='esclusa' && <button className="sbo-lente sbo-bailar" aria-pressed={bailando} onClick={()=>ir('esclusa',!bailando)}>{bailando?'Ver salón':'Bailar'}</button>}
