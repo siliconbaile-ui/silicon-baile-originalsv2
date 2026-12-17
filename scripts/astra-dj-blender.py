@@ -1,6 +1,6 @@
 """Blender en segundo plano. Argumentos: carpeta de entrega y ruta del GLB gzip."""
 from pathlib import Path
-from math import pi, sin, cos, sqrt
+from math import pi, sin, cos, sqrt, exp
 import gzip
 import sys
 import bpy
@@ -118,33 +118,128 @@ for j in range(4):
 pod('Chest',0,1.35,-.117,.172,.193,.079,shell)
 for x in [-.11,.11]:
     strip('Chest',(x,1.19,-.175),(x,1.51,-.158),[(0,.026),(.08,.036),(.91,.036),(1,.026)],copper)
-# Casco integral con visor curvado, aro de respiración y auriculares de DJ.
-pod('Head',0,1.788,.004,.163,.193,.153,shell,44,25)
-for y,rx,rz in [(1.622,.130,.130),(1.633,.141,.138),(1.645,.145,.141)]:
-    rings('Head',[(y,rx,rz,0,.008),(y+.008,rx,rz,0,.008)],copper if y==1.633 else dark,40)
+# Cabeza de Astroturista, construida sobre las proporciones del retrato
+# autorizado de la tripulación. El eje Y corresponde a la altura en Three.
+# Hornear la proyección UV en COLOR_0 permite usar el mismo actor en el visor
+# del móvil y el ensayo de Node, sin descargar de nuevo el atlas de anfitriones.
+portrait = Path(__file__).resolve().parents[1] / 'src/components/silicon/art/tripulacion.webp'
+photo = bpy.data.images.load(str(portrait), check_existing=False)
+width, height = photo.size
+assert width == height == 1254, 'Revisar el encuadre del atlas de la tripulación'
+pixels = photo.pixels[:]
+skin = material('Astroturista · piel', (1,1,1), 0, .55)
+mats.append(skin)
+shader = skin.node_tree.nodes.get('Principled BSDF')
+pigment = skin.node_tree.nodes.new('ShaderNodeVertexColor')
+pigment.layer_name = 'Rostro'
+skin.node_tree.links.new(pigment.outputs['Color'],shader.inputs['Base Color'])
+shader.inputs['Specular IOR Level'].default_value=.16
+base_skin = (.388,.169,.094)
+pigments = {}
+coordinates = {}
 
-def visor_point(a,b,swell=0):
-    return ((.164+swell)*sin(a)*cos(b),1.788+(.192+swell)*sin(b),.004+(.155+swell)*cos(a)*cos(b))
-na,nb=36,13
-top=lambda a:.57-.075*(abs(a)/1.35)**2
-bottom=lambda a:-.52+.18*(abs(a)/1.35)**1.8
-grid=[]
-for j in range(nb+1):
-    for i in range(na+1):
-        a=-1.35+2.7*i/na
-        b=bottom(a)+(top(a)-bottom(a))*j/nb
-        grid.append(visor_point(a,b,.006))
-part('Head',grid,[(j*(na+1)+i,j*(na+1)+i+1,(j+1)*(na+1)+i+1,(j+1)*(na+1)+i) for j in range(nb) for i in range(na)],visor)
-angles=[-1.35+2.7*i/na for i in range(na+1)]
-for bound in (top,bottom):
-    pipe('Head',[visor_point(a,bound(a),.010) for a in angles],.0055,copper)
+def bell(dx,dy):
+    return exp(-(dx*dx+dy*dy))
+
+def head_profile(y):
+    # Cota en el atlas, semiancho, radio anteroposterior y centro sagital en mm.
+    contour = [
+        (8,1,2,-3),(11,33,38,-3),(17,54,63,-3),(25,70,86,-2),
+        (37,82,101,-1),(55,91,114,-2),(72,92,118,-2),(85,90,116,0),
+        (97,91,112,3),(110,88,103,10),(123,83,86,23),
+        (136,78,71,32),(144,70,64,38),(153,56,53,48),
+        (161,41,39,62),(166,29,28,71),(170,15,17,74),(172,2,2,72)]
+    for first,second in zip(contour,contour[1:]):
+        if y <= second[0]:
+            fraction = (y-first[0])/(second[0]-first[0])
+            return tuple(a+(b-a)*fraction for a,b in zip(first[1:],second[1:]))
+
+def sculpt(x,y):
+    # Relieve continuo para órbitas, cejas, pómulos, puente de nariz, labios y mentón.
+    side=abs(x)
+    return (
+        -8*bell((side-38)/21,(y-85)/9)
+        +5*bell((side-39)/27,(y-76)/6)
+        +10*bell((side-51)/25,(y-104)/15)
+        +11*bell(x/12,(y-94)/18)
+        +22*bell(x/13,(y-110)/7)
+        +8*bell((side-13)/7,(y-113)/4)
+        -3*bell(x/14,(y-119)/3)
+        +7*bell(x/32,(y-128)/5)
+        +5*bell(x/28,(y-136)/4)
+        -3*bell(x/30,(y-144)/4)
+        +7*bell(x/24,(y-155)/8))
+
+def portrait_sample(x,y,z,index):
+    # Compensar la inclinación del retrato y la perspectiva de la nariz.
+    u=933+.607*x-5.2*bell(x/65,(y-95)/68)
+    v=y-.10*(u-929)
+    coordinates[index]=(u/width,1-v/height)
+    start=4*((height-1-round(v))*width+round(u))
+    # La imagen WebP de 8 bits entrega los canales en sRGB sin convertir.
+    rgb=[v/12.92 if v <= .04045 else ((v+.055)/1.055)**2.4 for v in pixels[start:start+3]]
+    w=min(1,max(0,(z-34)/39),max(0,(y-9)/19),max(0,(168-y)/12))
+    w*=min(1,max(0,(82-abs(x))/16))
+    w=w*w*(3-2*w)
+    return tuple((1-w)*b+w*a for a,b in zip(rgb,base_skin))
+
+head_start=len(verts)
+head_points=[]
+# Una muestra más densa alrededor de ojos y boca conserva los rasgos finos.
+rows=[8,11,17,25,33,42,51,58,62]+list(range(65,144))+[145,148,151,154,157,160,163,166,170,172]
+angles=[-1.2+2.4*i/60 for i in range(61)] + [1.2+(2*pi-2.4)*i/18 for i in range(1,18)]
+for y in rows:
+    rx,rz,offset=head_profile(y)
+    for angle in angles:
+        x=rx*sin(angle)
+        z=offset+rz*cos(angle)
+        if cos(angle)>0:
+            z+=cos(angle)*sculpt(x,y)
+        # Inclinación bajo la mandíbula para unirse al cuello en la nuca.
+        level=1.943-(y-8)*.00171
+        if cos(angle)<0:
+            level+=.044*bell((y-135)/27,0)*(-cos(angle))
+        index=head_start+len(head_points)
+        pigments[index]=portrait_sample(x,y,z,index)
+        head_points.append((x*.001,level,z*.001+.011))
+n=len(angles)
+head_polys=[(j*n+i,(j+1)*n+i,(j+1)*n+(i+1)%n,j*n+(i+1)%n)
+            for j in range(len(rows)-1) for i in range(n)]
+head_polys.extend([tuple(reversed(range(n))),tuple(range(len(head_points)-n,len(head_points)))])
+part('Head',head_points,head_polys,skin)
+bpy.data.images.remove(photo)
+rings('Head',[(1.575,.088,.09,0,.003),(1.628,.084,.082,0,.005),
+              (1.69,.076,.080,0,.006),(1.757,.071,.080,0,.004)],skin,32)
+for y,rx,rz in [(1.615,.124,.117),(1.628,.117,.111),(1.640,.110,.105)]:
+    rings('Chest',[(y,rx,rz,0,.004),(y+.008,rx,rz,0,.004)],copper if y==1.628 else dark,40)
+# Almohadillas, copa acústica, bisagra, diadema y tornillos.
 for s in (-1,1):
-    pipe('Head',[visor_point(s*a,.18+(.045*sin(a*2)),.010) for a in [.33,.53,.75,.94,1.14]],.0028,blue)
-    for dx,in_r,out_r,mat in [(0,.074,.074,dark),(.014,.068,.063,copper),(.025,.059,.057,shell),(.032,.042,.041,dark),(.036,.031,.032,blue)]:
-        strip('Head',(s*(.145+dx),1.80,-.007),(s*(.158+dx),1.80,-.007),[(0,in_r),(1,out_r)],mat,28)
-    for k in range(4):
-        pipe('Head',[(s*.127,1.696+k*.009,.087),(s*.095,1.678+k*.009,.109)],.0035,copper)
-    pipe('Head',[(s*.148,1.85,-.017),(s*.143,1.895,-.028),(s*.089,1.956,-.034),(s*.02,1.977,-.036)],.01,dark)
+    pod('Head',s*.09,1.792,.003,.016,.047,.026,skin,14,8)
+    for dx,ri,ro,col in [(0,.058,.061,dark),(.017,.059,.057,fabric),(.026,.056,.052,copper),
+                          (.032,.050,.049,shell),(.038,.036,.036,blue),(.041,.033,.029,dark)]:
+        strip('Head',(s*(.088+dx),1.79,.001),(s*(.104+dx),1.79,.001),[(0,ri),(1,ro)],col,30)
+    for a in [.4,2.5,3.5,5.8]:
+        pod('Head',s*.144,1.79+.043*sin(a),.001+.043*cos(a),.003,.003,.003,silver,8,5)
+    pipe('Head',[(s*.126,1.797,-.036),(s*.123,1.837,-.022),(s*.113,1.86,-.016)],.008,copper)
+    pipe('Head',[(s*.112,1.837,-.016),(s*.112,1.873,-.021),(s*.108,1.896,-.021)],.010,shell)
+diadema=[(.114*cos(a),1.856+.103*sin(a),-.025) for a in [pi*i/32 for i in range(33)]]
+sweep('Head',diadema,[(.008,.019)]*len(diadema),dark,12)
+pipe('Head',[(x,y,z+.019) for x,y,z in diadema],.0027,copper)
+
+# Tirantes de cuero sobre el mono azul y cierres de titanio.
+for s in (-1,1):
+    tirante=[(s*x,y,z) for x,y,z in [(.144,1.564,.092),(.175,1.526,.107),(.193,1.467,.113),
+             (.193,1.411,.106),(.163,1.336,.114),(.13,1.276,.129),(.111,1.26,.135)]]
+    sweep('Chest',tirante,[(.017,.008)]*len(tirante),dark,10)
+    for sign in (-1,1):
+        pipe('Chest',[(x+sign*.014,y,z+.007) for x,y,z in tirante],.0029,copper)
+    for i in [1,4]:
+        x,y,z=tirante[i]
+        strip('Chest',(x-.024,y,z+.009),(x+.024,y,z+.009),[(0,.005),(1,.005)],silver,10)
+    pipe('Chest',[(s*.127,1.304,.136),(s*.098,1.28,.143),(s*.035,1.28,.159)],.0055,copper)
+for i in range(4):
+    x=(i-1.5)*.021
+    pipe('Chest',[(x-.007,1.295,.163),(x+.007,1.295,.163)],.0055,blue)
 for side,s in [('Left',1),('Right',-1)]:
     hip=(s*.109,.865,.002)
     knee=(s*.134,.467,.031)
@@ -201,6 +296,13 @@ for side,s in [('Left',1),('Right',-1)]:
 mesh=bpy.data.meshes.new('Traje de DJ · malla con pesos')
 mesh.from_pydata(verts,[],faces)
 mesh.update()
+projection=mesh.uv_layers.new(name='Proyección facial')
+colors=mesh.color_attributes.new(name='Rostro',type='BYTE_COLOR',domain='POINT')
+for i in groups['Head']:
+    colors.data[i].color=(*pigments.get(i,base_skin),1.0)
+for loop in mesh.loops:
+    if loop.vertex_index in coordinates:
+        projection.data[loop.index].uv=coordinates[loop.vertex_index]
 actor=bpy.data.objects.new('DJ_Astroturista',mesh)
 scene.collection.objects.link(actor)
 for mat in mats: mesh.materials.append(mat)
@@ -228,7 +330,7 @@ actor.select_set(True)
 rig.select_set(True)
 glb=out/'DJ-Astroturista.glb'
 bpy.ops.export_scene.gltf(filepath=str(glb),export_format='GLB',use_selection=True,
-    export_animations=False,export_yup=True,export_skins=True,export_cameras=False,export_lights=False,
+    export_texcoords=False,export_vertex_color='MATERIAL',export_animations=False,export_yup=True,export_skins=True,export_cameras=False,export_lights=False,
     export_copyright='Silicon Baile Originals | DJ Astroturista | Revision de proyecto')
 asset.write_bytes(gzip.compress(glb.read_bytes(),compresslevel=9,mtime=0))
 print('DJ GLB',asset.stat().st_size,'bytes,',len(arm.bones),'huesos',flush=True)
