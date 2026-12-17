@@ -12,6 +12,7 @@ import { anfitrion } from './anfitriones';
 import { arquitectura } from './arquitectura';
 import { planos, actividadVocal } from './planos';
 import { montarPaseo } from './paseo-3d';
+import { gestoDj, alturaFader, fondoFader, recorridoFader } from '../../../../engine/astra63/mesa-dj.js';
 
 // Metros. La esclusa mira hacia -Z. El puente lateral queda a 3,6 m del salón.
 const pi = Math.PI;
@@ -380,6 +381,10 @@ export function montarSalon(canvas, opciones, perder) {
     caja(i===3?ambar:crema,x,1.581,-1.83+Math.sin(i*4)*.18,.09,.045,.056);
     for(let j=0;j<3;j++) cilindro(j===1?cobre:negro,x,1.605,-2.16-j*.15,.042,.13,.042);
   }
+  // Crossfader detrás de los siete canales, al alcance de la mano del DJ.
+  caja(pared,0,alturaFader-.052,fondoFader,recorridoFader*2+.11,.052,.075);
+  const faderDj=objeto(geometria,crema,0,alturaFader-.022,fondoFader);
+  faderDj.scale.set(.07,.044,.087);
   // Estudio de la segunda planta.
   const centro=-6.69;
   const anfitriones=[anfitrion(mundo,centro-.876,true),anfitrion(mundo,centro+.876,false)];
@@ -460,7 +465,15 @@ export function montarSalon(canvas, opciones, perder) {
     return m;
   });
   const moverDj=manosDj(mundo,retratos[2]);
+  let djBlender=null;
+  const cargaDj=new AbortController();
   function elegirRetrato(i) {
+    if(i===2 && djBlender){
+      djBlender.scene.visible=!pantallas[i].visible;
+      figuras[i].cuerpo.visible=false;
+      retratos[i].visible=false;
+      return;
+    }
     const visible = !pantallas[i].visible;
     retratos[i].visible = visible && !!retratos[i].material.map;
     figuras[i].cuerpo.visible = visible && !retratos[i].visible;
@@ -472,6 +485,23 @@ export function montarSalon(canvas, opciones, perder) {
       m.visible=false;
       return m;
     });
+  canvas.dataset.djModelo='cargando';
+  async function vestirDj(){
+    try{
+      const {cargarDj}=await import('../../../../engine/astra63/dj-astroturista.js');
+      const actor=await cargarDj(new URL('./dj-astroturista.glb.gz',import.meta.url),cargaDj.signal);
+      if(fuera){actor.eliminar();return;}
+      djBlender=actor;
+      mundo.add(actor.scene);
+      elegirRetrato(2);
+      canvas.dataset.djModelo='blender';
+    }catch{
+      if(fuera)return;
+      canvas.dataset.djModelo='reserva';
+    }
+    invalidar();
+  }
+  vestirDj();
   const barras = new T.InstancedMesh(geometria,azul,55);
   mundo.add(barras);
   for(const {geo,mat,lista} of lotes.values()) {
@@ -595,6 +625,14 @@ export function montarSalon(canvas, opciones, perder) {
         r.rotation.y=Math.atan2(camara.position.x-r.position.x,camara.position.z-r.position.z)+.07*Math.cos(fase*.43);
       }
     });
+    const estado=opciones.current;
+    const gesto=gestoDj(estado);
+    const fader=estado.mesaManual?.current?.fader ?? estado.consola?.fader ?? .5;
+    faderDj.position.x=(2*fader-1)*recorridoFader;
+    if(canvas.dataset.djGesto!==gesto)canvas.dataset.djGesto=gesto;
+    const posicionFader=fader.toFixed(2);
+    if(canvas.dataset.djFader!==posicionFader)canvas.dataset.djFader=posicionFader;
+    if(djBlender?.scene.visible)djBlender.posar(gesto,fader,segundos,ritmo,elevaciones[2],dt,quieto);
     moverDj(baile,ritmo,sonando,elevaciones[2],gestos);
     if(!quieto && caminando)camara.position.y+=.007*ritmo;
     if(!caminando){
@@ -683,6 +721,8 @@ export function montarSalon(canvas, opciones, perder) {
       canvas.removeEventListener('webglcontextlost',perder);
       canvas.onpointerdown=canvas.onpointermove=canvas.onlostpointercapture=null;
       cancelAnimationFrame(fotograma);
+      cargaDj.abort();
+      djBlender?.eliminar();
       paseo.eliminar();
       salon.liberar();
       director.dispose();
