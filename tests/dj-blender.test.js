@@ -1,0 +1,68 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {Vector3} from 'three';
+import {prepararDj} from '../src/engine/astra63/dj-astroturista.js';
+import {alturaFader,fondoFader,gestoDj,recorridoFader} from '../src/engine/astra63/mesa-dj.js';
+import {leerModelo} from '../src/engine/astra63/modelo-blender.js';
+
+const ruta=new URL('../src/components/silicon/radio/nave/dj-astroturista.glb.gz',import.meta.url);
+const posicion=h=>h.getWorldPosition(new Vector3());
+async function modelo(){
+  const bytes=await readFile(ruta);
+  assert.ok(bytes.length<500000);
+  return leerModelo(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+}
+function yema(scene,side){
+  const proximal=scene.getObjectByName(side+'Index1'), distal=scene.getObjectByName(side+'Index2');
+  return posicion(distal).sub(posicion(proximal)).multiplyScalar(.85).add(posicion(distal));
+}
+test('DJ Blender · las dos yemas alcanzan los platos y el crossfader incluso en órbita',async t=>{
+  const gltf=await modelo();
+  assert.match(gltf.parser.json.asset.generator,/Blender/);
+  const actor=prepararDj(gltf);
+  t.after(()=>actor.eliminar());
+  for(const elevacion of [0,.25]){
+    actor.posar('plato-a',0,0,0,elevacion,1/60,true);
+    for(const [lado,signo] of [['Left',1],['Right',-1]]){
+      const punta=yema(actor.scene,lado);
+      assert.ok(Math.hypot(punta.x-signo*.93,punta.z+2)<.36);
+      assert.ok(Math.abs(punta.y-1.69)<.012);
+    }
+    for(const fader of [0,.25,.5,.75,1]){
+      actor.posar('fundido',fader,0,0,elevacion,1/60,true);
+      const meta=new Vector3((2*fader-1)*recorridoFader,alturaFader,fondoFader);
+      const error=yema(actor.scene,'Right').distanceTo(meta);
+      assert.ok(error<.012,'desviación del fader '+error);
+    }
+    actor.posar('escucha',1,0,0,elevacion,1/60,true);
+    const distancia=yema(actor.scene,'Left').distanceTo(posicion(actor.scene.getObjectByName('Head')));
+    assert.ok(distancia<.26 && distancia>.09,'auricular');
+  }
+});
+test('DJ Blender · gesto a partir de los dos platos, voz, reposo y mando manual',()=>{
+  assert.equal(gestoDj({sonando:false,esVoz:true}),'espera');
+  assert.equal(gestoDj({sonando:true,consola:{plato:'b'}}),'plato-b');
+  assert.equal(gestoDj({sonando:true,consola:{plato:'a'}}),'plato-a');
+  assert.equal(gestoDj({sonando:true,cruce:true}),'fundido');
+  assert.equal(gestoDj({sonando:true,esVoz:true}),'escucha');
+  assert.equal(gestoDj({mesaManual:{current:{fader:0}},cruce:true}),'manual');
+});
+test('DJ Blender · se liberan geometrías, materiales y esqueletos al salir o recibir un archivo incompleto',async()=>{
+  for(const incompleto of [false,true]){
+    const gltf=await modelo();
+    const recursos=new Set(),liberados=new Set();
+    gltf.scene.traverse(n=>{
+      if(n.isSkinnedMesh){
+        if(!n.skeleton.boneTexture)n.skeleton.computeBoneTexture();
+        recursos.add(n.geometry);recursos.add(n.material);recursos.add(n.skeleton.boneTexture);
+      }
+    });
+    for(const r of recursos)r.addEventListener('dispose',()=>liberados.add(r));
+    if(incompleto){
+      gltf.scene.getObjectByName('LeftIndex1').name='Falta';
+      assert.throws(()=>prepararDj(gltf),/LeftIndex1/);
+    }else prepararDj(gltf).eliminar();
+    assert.equal(liberados.size,recursos.size);
+  }
+});
