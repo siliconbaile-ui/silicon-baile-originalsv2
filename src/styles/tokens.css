@@ -1,0 +1,93 @@
+/* Astra 6.3 · Variables de interfaz y equivalentes HSL para Tailwind. */
+:root {
+  --font-sans: 'Geist Variable', Inter, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', 'JetBrains Mono', Consolas, monospace;
+  --font-body: var(--font-sans);
+  --font-heading: var(--font-sans);
+  --font-display: var(--font-sans);
+  --radius: .55rem;
+  --accent-live: #10b981;
+  --accent-standby: #d4a373;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --sidebar-background: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--secondary);
+  --sidebar-primary-foreground: var(--foreground);
+  --sidebar-accent: var(--secondary);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --sb-stroke: var(--border);
+  --destructive-foreground: 0 0% 100%;
+    --chart-1: 24 61% 68%; --chart-2: 164 25% 63%; --chart-3: 260 24% 66%;
+    --chart-4: 212 30% 65%; --chart-5: 339 31% 64%;
+    --sb-disc: 250 6% 7%; --sb-vinyl-light: 31 13% 67%;
+    --sb-sched-deep: 248 16% 32%; --sb-sched-morning: 23 39% 38%; --sb-sched-founders: 165 16% 29%;
+    --sb-sched-sessions: 265 22% 37%; --sb-sched-business: 212 20% 36%; --sb-sched-club: 337 20% 35%; --sb-sched-night: 30 39% 37%;
+}
+
+:root, :root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #0B0C0F;
+  --bg-surface-1: #121318;
+  --bg-surface-2: #191B22;
+  --bg-grid-line: rgb(255 255 255 / .025);
+  --bg-hud-glass: rgb(14 15 20 / .82);
+  --border-hairline: rgb(255 255 255 / .11);
+  --border-hover: rgb(255 255 255 / .24);
+  --border-active: rgb(232 213 181 / .45);
+  --specular-top: inset 0 1px 0 rgb(255 255 255 / .07);
+  --shadow-card: var(--specular-top), 0 8px 26px -16px #0009;
+  --text-primary: #F4F4F5;
+  --text-secondary: #A1A1AA;
+  --text-muted: #91919C;
+  --accent-champagne: #E8D5B5;
+  --accent-champagne-muted: #C8AE82;
+  --accent-champagne-text: #121318;
+  --accent-cyan-micro: #67e8f9;
+  --button-paper: #f4efe8;
+  --background: 225 15% 5%; --foreground: 240 5% 96%;
+  --card: 230 14% 8%; --secondary: 227 15% 12%;
+  --muted-foreground: 240 5% 65%;
+  --primary: 38 53% 81%; --primary-foreground: 230 14% 8%;
+  --border: 232 8% 22%; --input: 232 6% 40%; --ring: 38 53% 81%;
+  --sb-deep: 225 15% 5%; --sb-copper: 38 33% 57%;
+  --sb-mint: 153 38% 74%; --sb-lilac: 240 12% 78%; --sb-amber: 36 46% 73%;
+  --destructive: 0 76% 71%;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #F7F6F3;
+  --bg-surface-1: #fff;
+  --bg-surface-2: #F1F0EC;
+  --bg-grid-line: rgb(18 19 24 / .03);
+  --bg-hud-glass: rgb(255 255 255 / .88);
+  --border-hairline: rgb(18 19 24 / .13);
+  --border-hover: rgb(18 19 24 / .28);
+  --border-active: rgb(18 19 24 / .55);
+  --shadow-card: 0 1px 2px #0000000a, 0 10px 28px -6px #0000000d;
+  --specular-top: inset 0 1px 0 #fff;
+  --text-primary: #121318;
+  --text-secondary: #52525B;
+  --text-muted: #666670;
+  --accent-champagne: #18181B;
+  --accent-champagne-muted: #80623B;
+  --accent-champagne-text: #FAFAFA;
+  --accent-cyan-micro: #016778;
+  --button-paper: var(--accent-champagne);
+  --background: 45 20% 96%; --foreground: 230 14% 8%;
+  --card: 0 0% 100%; --secondary: 48 15% 94%;
+  --muted-foreground: 240 5% 34%;
+  --primary: 240 6% 10%; --primary-foreground: 0 0% 98%;
+  --border: 40 7% 82%; --input: 40 5% 57%; --ring: 34 40% 35%;
+  --sb-deep: 40 18% 94%; --sb-copper: 34 37% 37%;
+  --sb-mint: 165 70% 23%; --sb-lilac: 247 17% 38%; --sb-amber: 35 69% 30%;
+  --destructive: 0 72% 39%;
+}

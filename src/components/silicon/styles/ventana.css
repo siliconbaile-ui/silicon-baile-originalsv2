@@ -1,6 +1,4 @@
 .sb-shell {
-  --background: 232 30% 7%; --card: 232 22% 12%; --secondary: 233 17% 17%;
-  --border: 232 14% 23%; --sb-stroke: 235 15% 23%; --sb-deep: 231 31% 6%;
   --font-heading: var(--font-body); --rail:clamp(176px,13.7vw,230px);
   --mast:clamp(50px,7.5dvh,68px); --bar:clamp(49px,8dvh,72px);
 }

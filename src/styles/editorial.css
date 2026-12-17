@@ -1,0 +1,155 @@
+/* Interfaz editorial compartida. El arte y las escenas conservan sus colores. */
+.sb-shell {
+  color: var(--text-primary);
+  background: var(--bg-canvas);
+}
+.sb-shell .sb-mast, .sb-shell .sb-player {
+  background: var(--bg-surface-1);
+  border-color: var(--border-hairline);
+  box-shadow: none;
+}
+.sb-shell .sb-sidebar, .sb-dialog, .sb-pasos {
+  background: var(--bg-surface-1);
+  color: var(--text-primary);
+}
+.sb-shell .sb-brand strong { letter-spacing: -.03em; }
+.sb-shell .sb-brand span {
+  color: var(--accent-champagne-muted);
+  font: 560 clamp(9px, .8vw, 12px)/1.2 var(--font-mono);
+  letter-spacing: .25em;
+}
+.sb-shell .sb-sidebar .sb-nav-item,
+.sb-shell .sb-profile,
+.sb-pasos span, .sb-pasos button { color: var(--text-secondary); }
+.sb-shell .sb-sidebar .sb-nav-item:is(.is-current,:hover),
+.sb-familias button[aria-pressed=true] {
+  color: var(--text-primary);
+  background: var(--bg-surface-2);
+  border-color: var(--border-hairline);
+  box-shadow: none;
+}
+.sb-head-end .sb-theme-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 50%;
+  color: var(--text-primary);
+}
+.sb-theme-toggle:hover { background: var(--bg-surface-2); }
+.sb-theme-toggle > span { display: inline-flex; }
+.sb-theme-toggle > .sb-to-dark,
+:root[data-theme="light"] .sb-theme-toggle > .sb-to-light { display: none; }
+:root[data-theme="light"] .sb-theme-toggle > .sb-to-dark { display: inline-flex; }
+.sb-shell .sb-context-orbit { color: var(--accent-champagne-muted); filter: none; }
+.sb-shell .sb-el-plate { background: transparent; color: var(--text-primary); }
+.sb-shell .sb-el-mark { background: transparent; }
+:root[data-theme="dark"] .sb-shell .sb-el-mark img,
+:root:not([data-theme]) .sb-shell .sb-el-mark img { filter: invert(1); }
+:root[data-theme="light"] .sb-stack-marca > img { filter: brightness(0); }
+.sb-stack-marca { opacity: .82; }
+
+.sb-orbital .sb-h1 { font-weight: 650; letter-spacing: -.035em; }
+.sb-orbital-broadcast {
+  background: var(--bg-surface-2);
+  color: var(--text-primary);
+  border-color: var(--border-hairline);
+}
+.sb-orbital-broadcast .sb-dot { background: var(--accent-standby); }
+.sb-orbital-broadcast[data-live=true] { color: var(--text-primary); border-color: var(--border-hairline); }
+.sb-orbital-broadcast[data-live=true] .sb-dot { background: var(--accent-live); }
+.sb-vista-entrada, .sb-orbital .sb-orbital-tabs button[aria-selected=true] {
+  color: var(--text-primary);
+  border-color: var(--border-hairline);
+  background: var(--bg-surface-2);
+  box-shadow: none;
+}
+.sb-orbital .sb-orbital-cover, .sb-orbital .sb-orbital-tabs {
+  border-color: var(--border-hairline);
+  background: var(--bg-surface-1);
+  box-shadow: var(--shadow-card);
+}
+.sb-orbital-cover .sb-vinyl-bg { opacity: .26; filter: saturate(.3); }
+.sb-orbital-cover .sb-radio-hero {
+  background: radial-gradient(ellipse at center, var(--bg-surface-2), var(--bg-surface-1));
+}
+.sb-orbital-cover .sb-orbit-line {
+  border-color: var(--accent-champagne-muted);
+  box-shadow: none;
+}
+.sb-orbital-cover .sb-sky-wave {
+  color: var(--text-secondary);
+}
+.sb-orbital-cover::after {
+  background: linear-gradient(0deg, var(--bg-surface-1) 9%, transparent 45%);
+}
+.sb-orbital-cover .sb-oyendo { color: var(--text-primary); text-shadow: none; }
+.sb-oyendo small, .sb-embarcar small, .sb-orbital-stage .sb-program small,
+.sb-orbital-stage .sb-program.next small { color: var(--text-secondary); }
+.sb-orbital-cover-actions .sb-primary, .sb-shell .sb-play, .sb-shell .sb-pitch-play {
+  background: var(--bg-primary-button, var(--accent-champagne));
+  color: var(--accent-champagne-text);
+  border-color: var(--border-hairline);
+  box-shadow: none;
+}
+.sb-orbital-cover-actions .sb-primary { background: var(--button-paper); }
+.sb-orbital-on-demand { background: var(--bg-surface-1); }
+.sb-orbital-stage .sb-program, .sb-orbital-stage .sb-program.next {
+  color: var(--text-primary);
+  background: var(--bg-surface-1);
+  border-color: var(--border-hairline);
+}
+.sb-orbital .sb-embarcar {
+  color: var(--text-primary);
+  background: linear-gradient(100deg, var(--bg-surface-1) 33%, transparent 90%),
+    radial-gradient(ellipse at 76% 88%, var(--crew-glow, #3b3839), var(--bg-surface-2));
+  border-color: var(--border-hairline);
+}
+:root[data-theme="light"] .sb-embarcar { --crew-glow: #ded3c7; }
+.sb-orbital .sb-embarcar::after {
+  background: linear-gradient(0deg, var(--bg-surface-1), transparent 22%);
+}
+.sb-orbital .sb-embarcar h2 { text-shadow: none; }
+.sb-orbital .sb-embarcar img {
+  width: min(48%, 147cqh);
+  top: auto;
+  bottom: -12%;
+  right: 0;
+}
+.sb-orbital .sb-embarcar > div { max-width: 66%; }
+.sb-shell .sb-orbital .sb-embarcar .sb-embarcar-rutas a { color: var(--text-primary); }
+.sb-shell .sb-orbital .sb-embarcar a.sb-embarcar-voz,
+.sb-shell .sb-orbital .sb-embarcar a.sb-vuelo {
+  background: var(--accent-champagne);
+  color: var(--accent-champagne-text);
+  border-color: var(--border-hairline);
+  box-shadow: none;
+}
+.sb-shell .sb-orbital .sb-embarcar a.sb-vuelo {
+  background: var(--bg-surface-1);
+  color: var(--text-primary);
+}
+.sb-embarcar a.sb-vuelo svg { color: var(--accent-champagne-muted); }
+.sb-resumen-audio { color: var(--text-secondary); }
+.sb-resumen-audio [data-ok=true] { color: hsl(var(--sb-mint)); }
+.sb-shell .sb-now small { color: var(--text-secondary); }
+.sb-idle-timeline { background: var(--bg-surface-2); box-shadow: none; }
+.sb-player time, .sb-timeline, .sb-pasos span {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 680px), (max-height: 535px) {
+  .sb-shell .sb-mast .sb-head-end {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .sb-head-end .sb-theme-toggle { inline-size: 36px; block-size: 36px; }
+}
+@media (max-width: 359px) {
+  .sb-shell .sb-mast { gap: 4px; padding-inline: 6px; }
+  .sb-shell .sb-brand strong { font-size: 17px; }
+  .sb-shell .sb-orbital .sb-embarcar a.sb-vuelo { padding-inline: 7px; }
+}

@@ -6,6 +6,7 @@ import { AuthProvider } from "@/lib/AuthContext";
 import { Base44Scripts } from "base44:document";
 import appCss from "@/index.css?url";
 import SiliconShell from "@/components/silicon/SiliconShell";
+import { AstraTheme, themeInit } from "@/components/silicon/AstraTheme";
 
 export const Route = createRootRoute({
   // Per-page <title>/meta come from each route's head(); this is the shared base.
@@ -42,13 +43,14 @@ function RootComponent() {
 // The document. There is no index.html: the server renders <html> from here.
 function RootDocument({ children }) {
   return (
-    <html lang="es">
+    <html lang="es" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         <HeadContent />
       </head>
       {/* data-react-root: the builder's preview bridge looks for #root and falls back to this. */}
       <body data-react-root="true">
-        {children}
+        <AstraTheme>{children}</AstraTheme>
         <Base44Scripts />
         <Scripts />
       </body>

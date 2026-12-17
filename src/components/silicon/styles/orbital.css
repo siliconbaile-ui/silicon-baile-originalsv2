@@ -1,15 +1,6 @@
 .sb-shell.sb-radio-mode {
   --rail: clamp(170px, 13.1vw, 246px);
   --font-heading: var(--font-body);
-  --background: 240 25% 8%;
-  --card: 237 20% 13%;
-  --secondary: 235 17% 19%;
-  --muted-foreground: 235 10% 73%;
-  --border: 234 14% 26%;
-  --sb-deep: 241 30% 6%;
-  --sb-stroke: 234 16% 28%;
-  --sidebar-background: 239 22% 10%;
-  --sidebar-primary: 25 38% 25%;
   --mast: clamp(54px, 8dvh, 76px);
   --bar: clamp(54px, 8.5dvh, 76px);
   display: grid;
