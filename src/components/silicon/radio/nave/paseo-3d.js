@@ -1,3 +1,4 @@
+import { ZeroGravityPhysics } from '../../../../engine/astra63/ZeroGravityPhysics.ts';
 import * as T from 'three';
 import { crearTraje } from './traje-orbital.js';
 import { alturaLibre, avanzar, cercaDe, cota, desembarcar, distanciaCamara } from './paseo.js';
@@ -7,8 +8,9 @@ const limitar=n=>Number.isFinite(n)?T.MathUtils.clamp(n,-1,1):0;
 
 export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
   const teclas=new Set(), trajes=new Map();
+  const fisica=new ZeroGravityPhysics();
   let anterior=null;
-  let puerta, p, traje, cerca, piso, marca=0, nivel=.55, flota=false, elevacion=0, mezcla=0;
+  let puerta, p, traje, cerca, piso, marca=0,  flota=false, elevacion=0, mezcla=0;
   let mandoX=0,mandoY=0,mandoAltura=0,danza=0;
   const bloqueado=()=>!opciones.current.paseo || opciones.current.bloquearPaseo || document.hidden;
   const sombra=new T.Mesh(new T.PlaneGeometry(1.64,1.18),
@@ -26,7 +28,7 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     if(bloqueado())return;
     flota=!flota;
     mandoAltura=0;
-    if(flota)nivel=.55;
+    if(flota)fisica.velocity=0;
     opciones.current.alFlotar?.(flota);
     invalidar();
   }
@@ -36,6 +38,7 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     iniciar(opciones.current.paseo);
     frenar();
     flota=false;
+    fisica.reset();
     elevacion=mezcla=0;
     opciones.current.alFlotar?.(false);
     if(cercaDe(p)!=='esclusa')p={x:0,z:5,rumbo:0,paso:0};
@@ -78,6 +81,7 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     traje=trajes.get(puerta);
     // El cambio de cámara para mezclar o bailar no devuelve al visitante al muelle.
     p=anterior?.puerta===puerta?anterior.p:desembarcar(puerta);
+    fisica.reset();
     elevacion=mezcla=danza=0;
     opciones.current.alFlotar?.(false);
   }
@@ -97,21 +101,20 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     const y=limitar(mandoY+tecla('w','arrowup')-tecla('s','arrowdown'));
     const h=limitar(mandoAltura+tecla('x')-tecla('z'));
     const recorrido=avanzar(p,x,y,paneo,dt);
-    if(flota)nivel=T.MathUtils.clamp(nivel+h*dt*1.37,.23,alturaLibre(p.x,p.z));
-    const objetivo=flota?nivel:0;
     const rapidez=bloqueadoAhora?0:quieto?1:1-Math.exp(-dt*12);
-    elevacion=Math.min(alturaLibre(p.x,p.z),elevacion+(objetivo-elevacion)*rapidez);
-    mezcla+=((flota?1:0)-mezcla)*rapidez;
+    fisica.update(flota,h,alturaLibre(p.x,p.z),tiempo,dt,quieto);
+    elevacion=fisica.altitude;
+    mezcla=1-fisica.config.gravityG;
     marca+=(Math.min(1,recorrido/Math.max(.0001,dt*2.38))-marca)*rapidez;
     const base=cota(p.x,p.z);
-    const alto=base+elevacion+(quieto?0:mezcla*.045*Math.sin(tiempo*2.32));
+    const alto=base+elevacion;
     traje.grupo.position.set(p.x,alto,p.z);
-    traje.grupo.rotation.y=p.rumbo;
     const apoyo=(x,z)=>cota(p.x,p.z+z*Math.cos(p.rumbo)-x*Math.sin(p.rumbo))-base;
     const enPista=bailando && !flota && !x && !y && cercaDe(p)==='esclusa';
     if(bailando && !enPista && !bloqueadoAhora)alMover(false);
-    danza+=((enPista?1:0)-danza)*rapidez;
-    traje.posar({tiempo,paso:p.paso,marcha:marca,flotando:mezcla,apoyo,danza,reloj,ritmo});
+    danza=Number(enPista);
+    // Present the visor to the camera, spin about the vertical axis only when dancing.
+    traje.posar({tiempo,paso:p.paso,marcha:marca,flotando:mezcla,apoyo,danza,reloj,ritmo,dt:quieto?-1:dt,voz:opciones.current.esVoz,compresion:fisica.squash,deriva:fisica.lean,rumbo:p.rumbo});
     dato('baile',String(enPista));
     sombra.position.set(p.x,base+.033,p.z);
     sombra.material.opacity=.92/(1+elevacion);
