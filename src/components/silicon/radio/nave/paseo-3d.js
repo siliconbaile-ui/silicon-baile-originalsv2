@@ -8,6 +8,24 @@ const limitar=n=>Number.isFinite(n)?T.MathUtils.clamp(n,-1,1):0;
 
 export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
   const teclas=new Set(), trajes=new Map();
+  const carga=new AbortController();
+  async function vestir(modelo,capsula) {
+    modelo.estado='cargando';
+    try {
+      const {cargarViajero}=await import('../../../../engine/astra63/viajero.js');
+      const url=new URL('./viajero.glb.gz',import.meta.url);
+      const actor=await cargarViajero(url,capsula,carga.signal);
+      if(carga.signal.aborted){actor.eliminar();return;}
+      for(const parte of modelo.grupo.children)parte.visible=false;
+      modelo.grupo.add(actor.scene);
+      modelo.actor=actor;
+      modelo.estado='blender';
+    }catch{
+      if(carga.signal.aborted)return;
+      modelo.estado='reserva';
+    }
+    invalidar();
+  }
   const fisica=new ZeroGravityPhysics();
   let anterior=null;
   let puerta, p, traje, cerca, piso, marca=0,  flota=false, elevacion=0, mezcla=0;
@@ -66,7 +84,7 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     anterior={puerta,p};
     puerta=null;
     flota=false;
-    for(const nombre of ['paseo','x','z','piso','cerca','flotando','altura','baile'])delete canvas.dataset[nombre];
+    for(const nombre of ['paseo','x','z','piso','cerca','flotando','altura','baile','modelo'])delete canvas.dataset[nombre];
   }
   function iniciar(nueva) {
     if(nueva===puerta)return;
@@ -77,6 +95,7 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
       const modelo=crearTraje(puerta);
       trajes.set(puerta,modelo);
       mundo.add(modelo.grupo);
+      vestir(modelo,puerta);
     }
     traje=trajes.get(puerta);
     // El cambio de cámara para mezclar o bailar no devuelve al visitante al muelle.
@@ -114,7 +133,10 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     if(bailando && !enPista && !bloqueadoAhora)alMover(false);
     danza=Number(enPista);
     // Present the visor to the camera, spin about the vertical axis only when dancing.
-    traje.posar({tiempo,paso:p.paso,marcha:marca,flotando:mezcla,apoyo,danza,reloj,ritmo,dt:quieto?-1:dt,voz:opciones.current.esVoz,compresion:fisica.squash,deriva:fisica.lean,rumbo:p.rumbo});
+    const pose={tiempo,paso:p.paso,marcha:marca,flotando:mezcla,apoyo,danza,reloj,ritmo,dt:quieto?-1:dt,voz:opciones.current.esVoz,compresion:fisica.squash,deriva:fisica.lean,rumbo:p.rumbo};
+    traje.posar(pose);
+    traje.actor?.aplicar(traje.control,pose);
+    dato('modelo',traje.estado);
     dato('baile',String(enPista));
     sombra.position.set(p.x,base+.033,p.z);
     sombra.material.opacity=.92/(1+elevacion);
@@ -159,6 +181,9 @@ export function montarPaseo(mundo, canvas, opciones, invalidar, brillo) {
     },
     eliminar() {
       limpiar();
+      carga.abort();
+      for(const modelo of trajes.values())modelo.actor?.eliminar();
+      trajes.clear();
       window.removeEventListener('keydown',pulsar);
       window.removeEventListener('keyup',soltar);
       window.removeEventListener('blur',frenar);
