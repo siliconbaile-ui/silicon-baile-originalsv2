@@ -48,3 +48,9 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 | DJ-BL-03 | Durante la intervención manual la mano acompaña el crossfader que el visitante controla en la consola. | Con dos WAV locales en reproducción, llevar el crossfader a sus dos extremos mediante teclado y comprobar que coinciden el porcentaje mostrado y la posición que recibe el DJ. |
 
 El recorrido automático está en `tests/pista-v9-navegador.js` y la comprobación de la consola manual en `tests/salon-navegador.js`. Ambos usan el worker de la compilación local en 8796 y el proxy de prueba en 8798 con `--sin-ensayo`. Los audios de estas pruebas se generan en memoria. El render de Blender y las capturas del navegador documentan visualmente la colocación del personaje y la escala de la consola.
+
+### Identidades y actuación en el salón
+
+- El visitante conserva el casco y el control de desplazamiento. El DJ usa el rostro autorizado de Alfi, auriculares y traje azul grafito. Los 10 segundos del vídeo personal sirven como referencia local.
+- Comprobar en Consola la expresión, los apoyos de mano, la dirección de la mirada, el plato activo y ambos sentidos del fundido. En reposo se detienen los vinilos. El contraplano evita atravesar la cabeza.
+- Comprobar la pista con público vestido, sombras y galería. Verificar en móvil y escritorio los turnos de los agentes y el regreso a la mezcla. El canal conjunto solo se atribuye cuando el evento identifica al hablante.
