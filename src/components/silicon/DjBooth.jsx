@@ -88,8 +88,13 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
   });
   useEffect(()=>{
     if(modo!=='manual' || !alMezclarAMano)return;
-    alMezclarAMano({fader:(mezcla+1)/2,plato:deckActivo.toLowerCase()});
-  },[modo,mezcla,deckActivo,alMezclarAMano]);
+    alMezclarAMano({
+      fader:(mezcla+1)/2,
+      plato:deckActivo.toLowerCase(),
+      a:decks.a.estado==='reproduciendo',
+      b:decks.b.estado==='reproduciendo',
+    });
+  },[modo,mezcla,deckActivo,alMezclarAMano,decks.a.estado,decks.b.estado]);
   useEffect(()=>()=>{
     if(modo==='manual')alMezclarAMano?.(null);
   },[modo,alMezclarAMano]);
