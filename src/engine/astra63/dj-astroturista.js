@@ -99,7 +99,7 @@ export function prepararDj({scene}) {
     const manos=[brazoArticulado(scene,'Right',-1),brazoArticulado(scene,'Left',1)];
     const cabezaBase=cabeza.quaternion.clone(),pechoBase=pecho.quaternion.clone();
     const punto=new Vector3(),rot=new Quaternion();
-    const inclinacion=new Vector3(1,0,0), auricular=new Vector3(.145,.12,.035);
+    const inclinacion=new Vector3(1,0,0), auricular=new Vector3(.145,.19,-.005);
     function posar(gesto,fader,tiempo,pulso,elevacion,dt,quieto) {
       const reposo=gesto==='espera', escucha=gesto==='escucha';
       const fase=quieto?0:tiempo;
