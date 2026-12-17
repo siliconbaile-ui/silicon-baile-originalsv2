@@ -153,3 +153,33 @@
   .sb-shell .sb-brand strong { font-size: 17px; }
   .sb-shell .sb-orbital .sb-embarcar a.sb-vuelo { padding-inline: 7px; }
 }
+
+/* Astra · radio, tripulación y único control de transporte */
+.sb-orbital .sb-embarcar { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); }
+.sb-orbital .sb-embarcar > div { grid-column:1; max-width:100%; min-width:0; margin-left:min(4cqw,20px); }
+.sb-orbital .sb-embarcar img { width:min(42%,116cqh); top:3%; bottom:auto; right:max(.25%,calc(21% - 58cqh)); }
+.sb-shell .sb-orbital .sb-embarcar a.sb-vuelo { bottom:4%; right:21%; transform:translateX(50%); min-height:30px; padding:4px 13px; }
+.sb-orbital .sb-embarcar .sb-embarcar-rutas { flex-wrap:wrap; column-gap:7px; }
+.sb-orbital .sb-embarcar-voz { line-height:1.12; }
+.sb-orbital .sb-orbital-tabs button[aria-selected=true] { color:var(--accent-champagne-muted); box-shadow:inset 0 2px var(--accent-champagne-muted); }
+.sb-orbital .sb-stack-orbital a { opacity:.68; transition:opacity .2s; }
+.sb-orbital .sb-stack-orbital a:is(:hover,:focus-visible) { opacity:1; }
+.sb-player .astra-dock { display:flex; min-width:0; gap:9px; align-items:center; text-align:left; min-height:42px; border-radius:8px; }
+.astra-dock>span:last-child { min-width:0; }
+.sb-player .astra-dock small { display:block; font-size:clamp(10px,1vw,13px); color:var(--accent-champagne-muted); }
+.astra-meter { display:flex; gap:2px; align-items:center; height:26px; color:var(--accent-champagne-muted); }
+.astra-meter i { background:currentColor; width:2px; height:100%; transform:scaleY(.15); border-radius:2px; }
+.sb-player .sb-meter-slot { height:2px; }
+.sb-player .sb-meter-fill { background:var(--accent-champagne-muted); box-shadow:none; }
+.sb-player .sb-idle-timeline { display:flex; flex-direction:column; justify-content:center; gap:5px; }
+.sb-player .sb-meter-caption { order:1; font-variant-numeric:tabular-nums; }
+.sb-player .sb-meter-scale { display:none; }
+@container (width < 360px) {
+  .sb-orbital .sb-embarcar > div { margin-left:8px; gap:3px; }
+  .sb-shell .sb-orbital .sb-embarcar a.sb-embarcar-voz { font-size:11px; padding-inline:6px; }
+  .sb-shell .sb-orbital .sb-embarcar .sb-embarcar-rutas a { font-size:10px; gap:2px; }
+}
+@media(max-width:380px) {
+  .sb-radio-mode .astra-meter { display:none; }
+  .sb-radio-mode .sb-player .astra-dock small { font-size:10px; }
+}
