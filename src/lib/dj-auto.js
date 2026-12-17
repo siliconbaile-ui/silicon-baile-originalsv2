@@ -33,6 +33,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     return {audio,graph,index:-1,url:null,intento:null};
   };
   let a=crear(), b=crear();
+  const canales=[a.graph,b.graph];
   const reloj=setInterval(()=>{if(vivo && estado==='playing') actualizarCruce();},45);
   const activo=()=>estado==='playing'||estado==='loading';
   const siguiente=()=>indice+1<lista.length?indice+1:bucle?0:-1;
@@ -41,7 +42,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
   const cruzando=()=>estado==='playing' && a.sonando && b.sonando;
   const publicar=()=>{
     if(!vivo)return;
-    notificar({lista,indice,estado,bucle,cruce:cruzando(),protegeVoz:a.voz||b.voz,
+    notificar({lista,indice,estado,bucle,canales,vozActual:Boolean(a.voz),cruce:cruzando(),protegeVoz:a.voz||b.voz,
       tiempo:a.audio.currentTime,duracion:duracion(a),analyser:a.graph?.analyser});
   };
   function nivel(deck,g,inmediato=false){
