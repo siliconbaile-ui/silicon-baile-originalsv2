@@ -1,35 +1,9 @@
 import { AnimationClip, AnimationMixer } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-
-function liberar(scene) {
-  const recursos=new Set();
-  scene?.removeFromParent();
-  scene?.traverse(n=>{
-    if(n.geometry)recursos.add(n.geometry);
-    if(n.skeleton)recursos.add(n.skeleton);
-    if(n.material)recursos.add(n.material);
-  });
-  for(const recurso of recursos)recurso.dispose();
-}
-
-// Admite tanto bytes gzip como un GLB ya descomprimido por el servidor.
-export async function leerViajero(bytes){
-  const cabecera=new Uint8Array(bytes,0,4);
-  if(cabecera[0]===31 && cabecera[1]===139){
-    const flujo=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    bytes=await new Response(flujo).arrayBuffer();
-  }
-  return new GLTFLoader().parseAsync(bytes,'');
-}
+import { cargarModelo, liberarModelo } from './modelo-blender.js';
+export { leerModelo as leerViajero } from './modelo-blender.js';
 
 export async function cargarViajero(url,puerta,signal) {
-  const respuesta=await fetch(url,{signal,credentials:'same-origin'});
-  if(!respuesta.ok)throw new Error('Traje fuera de línea');
-  const bytes=await respuesta.arrayBuffer();
-  signal.throwIfAborted();
-  const gltf=await leerViajero(bytes);
-  if(signal.aborted){liberar(gltf.scene);signal.throwIfAborted();}
-  return prepararViajero(gltf,puerta);
+  return prepararViajero(await cargarModelo(url,signal),puerta);
 }
 
 export function prepararViajero({scene,animations},puerta) {
@@ -101,11 +75,11 @@ export function prepararViajero({scene,animations},puerta) {
     function eliminar(){
       mixer.stopAllAction();
       mixer.uncacheRoot(scene);
-      liberar(scene);
+      liberarModelo(scene);
     }
     return {scene,aplicar,eliminar};
   } catch(error){
-    liberar(scene);
+    liberarModelo(scene);
     throw error;
   }
 }
