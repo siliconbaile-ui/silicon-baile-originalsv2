@@ -16,10 +16,11 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
   t.after(()=>browser.close());
   for(const width of [390,1440]){
     const mobile=width===390;
-    const p=await browser.newPage({viewport:{width,height:mobile?844:900},reducedMotion:mobile?'reduce':'no-preference',hasTouch:mobile});
+    const p=await browser.newPage({viewport:{width,height:mobile?844:900},reducedMotion:mobile?'reduce':'no-preference',hasTouch:mobile,colorScheme:'dark'});
     p.setDefaultTimeout(32000);
     const errores=[],post=[];
     p.on('pageerror',e=>errores.push(e.message));
+    p.on('console',msg=>{if(/THREE.WebGLProgram|THREE.WebGLRenderer: Context Lost|GL_INVALID|Shader Error/.test(msg.text()))errores.push(msg.text());});
     await p.route('**/*',async route=>{
       const url=new URL(route.request().url());
       if(url.origin!==origen||/analytics|app-logs/.test(url.pathname))return route.abort();
