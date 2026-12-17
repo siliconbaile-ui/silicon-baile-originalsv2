@@ -46,6 +46,8 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     const shot=nombre=>process.env.DJ_FOTOS&&p.screenshot({path:join(process.env.DJ_FOTOS,nombre+width+'.png')});
     const reemplazar=()=>p.locator('iframe').evaluate(n=>n.replaceWith(n.cloneNode()));
     const marco=()=>p.frames().find(fr=>fr.url().includes('/orbital-radio'));
+    const glb=/viajero[^/]*\.gz(?:\?.*)?$/;
+    if(mobile)await p.route(glb,r=>r.fulfill({status:503,body:''}));
     await p.goto(origen+'/prueba-marco');
     await link('Embarcar desde Valparaíso').click();
     await f.getByRole('heading',{name:'Elige tu cápsula'}).waitFor();
@@ -56,11 +58,15 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     const traje=f.locator('canvas[data-paseo="'+(mobile?'cowork':'recepcion')+'"]');
     await traje.waitFor();
     if(mobile){
+      await f.locator('canvas[data-modelo=reserva]').waitFor();
+      await p.unroute(glb);
       await reemplazar();
       await traje.waitFor();
       assert.equal(new URL(marco().url()).hash,'');
+      await f.locator('canvas[data-modelo=blender]').waitFor();
       await btn('Mezclar').click();
     }else{
+      await f.locator('canvas[data-modelo=blender]').waitFor();
       await traje.focus();
       await p.keyboard.down('w');
       await f.locator('canvas[data-cerca=mesa]').waitFor();
