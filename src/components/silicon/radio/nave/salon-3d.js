@@ -8,11 +8,12 @@ import saturno from './saturno.webp';
 import tripulacion from '../../art/tripulacion.webp?no-inline';
 import { crearPublico } from './figuracion';
 import { transicionGravedad, elevacionCabina } from './gravedad.js';
+import { montarEstudio } from './estudio-vivo';
 import { anfitrion } from './anfitriones';
 import { arquitectura } from './arquitectura';
 import { planos, actividadVocal } from './planos';
 import { montarPaseo } from './paseo-3d';
-import { gestoDj, alturaFader, fondoFader, recorridoFader } from '../../../../engine/astra63/mesa-dj.js';
+import { giraPlato, gestoDj, alturaFader, fondoFader, recorridoFader } from '../../../../engine/astra63/mesa-dj.js';
 
 // Metros. La esclusa mira hacia -Z. El puente lateral queda a 3,6 m del salón.
 const pi = Math.PI;
@@ -155,7 +156,7 @@ export function montarSalon(canvas, opciones, perder) {
     l.position.set(x,y,z);
     mundo.add(l);
   }
-  lampara(0,4,-2,0xffb472,18,10);
+  lampara(-.45,3.58,-1.06,0xffd6ad,15,9);
   lampara(-6.4,6,-3.6,0xffab62,18,7);
   lampara(1.8,2,1,0x5c89ff,8,8);
   const cielo = new T.TextureLoader().load(tierra, () => { if (!fuera) invalidar(); });
@@ -177,7 +178,7 @@ export function montarSalon(canvas, opciones, perder) {
   caja(mate(0xffffff,.18,.4,dibujo(1024,1024,suelo)),0,-.12,3,19,.24,28);
   caja(negro,0,10.64,3,19,.2,28);
   lampara(0,5,6,0xffc99f,17,10);
-  const posar=crearPublico(mundo);
+  const posar=crearPublico(mundo,brillo);
   const paseo=montarPaseo(mundo,canvas,opciones,invalidar,brillo);
   // La esclusa conserva el código de color de los dos atraques.
   // El anillo central deja libre el ojo de cámara hacia la tarima.
@@ -371,7 +372,16 @@ export function montarSalon(canvas, opciones, perder) {
     cilindro(negro,x,1.658,-2,.38,.04,.38);
     const marca=objeto(geometria,s<0?ambar:azul,x,1.692,-2);
     marca.scale.set(.021,.012,.105);
-    platillos.push(marca);
+    const piloto=objeto(geometria,luz(s<0?0xffbe70:0x79e6ff),x,1.546,-2.48);
+    piloto.scale.set(.36,.009,.028);
+    platillos.push({marca,piloto,lado:s<0?'a':'b',x,angulo:0});
+    for(let j=0;j<48;j++){
+      const a=j*pi/24;
+      caja(j%4===0?crema:pared,x+.394*Math.sin(a),1.678,-2+.394*Math.cos(a),
+        .011,.008,j%4===0?.027:.014,0,a);
+    }
+    cilindro(cobre,x,1.679,-2,.099,.009,.099);
+    cilindro(crema,x,1.688,-2,.014,.017,.014);
     for(const r of [.12,.35,.407]) aro(r===.35?azul:cobre,x,1.68,-2,r,.009);
     for (let i=0;i<6;i++) caja(i%3?azul:ambar,x-.35+i*.14,1.556,-1.49,.099,.03,.064);
   }
@@ -434,7 +444,8 @@ export function montarSalon(canvas, opciones, perder) {
       cilindro(cobre,x-.23+i*.11,4.58,-4.56,.035,.076,.035);
     }
   }
-  // Lámparas de voz. Solo la de Lya responde a una llamada activa y audible.
+  // Cada señal responde solo al turno identificado en la reproducción.
+  const estudio=montarEstudio({mundo,centro,caja,cilindro,halo,negro,cobre,pared});
   const senales = [];
   function senal(x,y,z,r,color) {
     const esfera = objeto(new T.SphereGeometry(r,44,26),mate(color,.36,.22),x,y,z);
@@ -546,7 +557,10 @@ export function montarSalon(canvas, opciones, perder) {
       if(dpr!==render.getPixelRatio())render.setPixelRatio(dpr);
     }
     const margen=caminando ? (ancho<900 && alto>=490?.117:.084) : 0;
-    const lens=T.MathUtils.clamp(52/Math.pow(camara.aspect/1.7,.57),caminando?68:42,86);
+    const primerPlanoDJ=!caminando && lugar==='mesa' && encuadre===0;
+    const lens=primerPlanoDJ
+      ? T.MathUtils.clamp(35/Math.pow(camara.aspect/1.7,.48),33,75)
+      : T.MathUtils.clamp(52/Math.pow(camara.aspect/1.7,.57),caminando?68:42,86);
     if(camara.fov!==lens){camara.fov=lens;camara.updateProjectionMatrix();}
     if(margen!==encuadrado){
       if(margen)camara.setViewOffset(ancho,alto,0,-margen*alto,ancho,alto);
@@ -565,6 +579,7 @@ export function montarSalon(canvas, opciones, perder) {
       objetivo.fromArray(fijar);
       // Cortar al contraplano. Una interpolación de 180° atravesaría el escenario.
       if(!estacion || estacion==='baile' || bailando || estacion.startsWith('mando') || lugar==='mando' || estacion==='esclusa2' || clave==='esclusa2' ||
+        estacion==='mesa2' || clave==='mesa2' ||
         (estacion.startsWith('puente') !== (lugar==='puente'))) {
         punto.copy(destino); rumbo.copy(objetivo);
       }
@@ -579,6 +594,7 @@ export function montarSalon(canvas, opciones, perder) {
     if(!quieto)gestos.update(frame,dt,cruce,voz,amp);
     else gestos.levels.fill(0);
     const niveles=gestos.levels;
+    estudio.actualizar(niveles,dt,quieto);
     comunicador.material.opacity=niveles[2]*.94;
     const rotuloTempo=audio.measured && sonando && !quieto?'≈ '+Math.round(frame.bpm)+' BPM':'';
     if(tempo && tempo.textContent!==rotuloTempo)tempo.textContent=rotuloTempo;
@@ -596,12 +612,14 @@ export function montarSalon(canvas, opciones, perder) {
       elevaciones[i]=elevacionCabina(i,segundos,gravedad);
       cuerpo.position.y=bases[i]+elevaciones[i];
     });
-    platillos.forEach((marca,i)=>{
-      const angulo=baile*(sonando?3.49:.22)+i*pi;
-      marca.position.x=(i?.93:-.93)+.27*Math.sin(angulo);
-      marca.position.z=-2+.27*Math.cos(angulo);
-      marca.rotation.y=angulo;
-    });
+    for(const plato of platillos){
+      const gira=giraPlato(plato.lado,opciones.current);
+      if(gira && !quieto)plato.angulo=(plato.angulo+dt*3.49)%(2*pi);
+      plato.piloto.visible=gira;
+      plato.marca.position.x=plato.x+.27*Math.sin(plato.angulo);
+      plato.marca.position.z=-2+.27*Math.cos(plato.angulo);
+      plato.marca.rotation.y=plato.angulo;
+    }
     if (dj.cuerpo.visible) dj.posar(segundos,0);
     anfitriones.forEach((a,i)=>{if(a.cuerpo.visible)a.posar(segundos,niveles[i],detalle && i!==encuadre-1);});
     salon.reflejar(director.quality.scale>.84 && (lugar==='esclusa' || clave==='mando1') && ancho>=800 && alto>=430);
@@ -612,17 +630,13 @@ export function montarSalon(canvas, opciones, perder) {
     if(caminando)paseo.pintar(camara,paneo,altura,dt,segundos,baile,ritmo);
     retratos.forEach((r,i)=>{
       if(!r.visible)return;
-      const fase=segundos*1.382+i*2.6;
       if(i===2){
         r.position.x=.058*Math.sin(baile*2.2)+.034*Math.sin(baile*.8);
         r.position.y=1.29+.032*ritmo+elevaciones[i];
         r.rotation.z=.045*Math.sin(baile*2.2);
         r.rotation.x=.015+.034*ritmo+.091*gestos.nod;
       }else{
-        r.position.y=4.85+.013*Math.sin(fase)+niveles[i]*.012+elevaciones[i];
-        r.rotation.z=.019*Math.cos(fase*.59)+.014*niveles[i];
-        r.rotation.x=.015*Math.sin(fase)+.025*niveles[i];
-        r.rotation.y=Math.atan2(camara.position.x-r.position.x,camara.position.z-r.position.z)+.07*Math.cos(fase*.43);
+        estudio.posar(r,i,camara,segundos,elevaciones[i],quieto);
       }
     });
     const estado=opciones.current;
