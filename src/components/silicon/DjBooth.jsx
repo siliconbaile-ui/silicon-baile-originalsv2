@@ -61,7 +61,7 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
   </article>;
 }
 
-export default function DjBooth({ catalogo = [], programaActual = null, local = false, bailar }) {
+export default function DjBooth({ catalogo = [], programaActual = null, local = false, bailar, alMezclarAMano }) {
   const { user } = useAuth();
   const { refrescarEstacion, pausar: pausarRadio, mezclar, dj } = useAudio();
   const [modo,cambiar]=useState(local?'auto':'manual');
@@ -86,6 +86,13 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
     a: { estado: 'lista', actual: 0, duracion: 0 },
     b: { estado: 'lista', actual: 0, duracion: 0 },
   });
+  useEffect(()=>{
+    if(modo!=='manual' || !alMezclarAMano)return;
+    alMezclarAMano({fader:(mezcla+1)/2,plato:deckActivo.toLowerCase()});
+  },[modo,mezcla,deckActivo,alMezclarAMano]);
+  useEffect(()=>()=>{
+    if(modo==='manual')alMezclarAMano?.(null);
+  },[modo,alMezclarAMano]);
   const publicacion = useMutation({
     mutationFn: () => agregarSet({ data: { programa_id: programaActual.id, archivos: [pistaA.id, pistaB.id] } }),
     onSuccess: async () => {
