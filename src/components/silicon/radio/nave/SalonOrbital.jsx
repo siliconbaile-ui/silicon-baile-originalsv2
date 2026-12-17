@@ -1,6 +1,7 @@
+import { MixPanel } from '../../player/mix-panel';
 import { fragmentosDeVoz } from '@/lib/salon-voz';
 import { transcribir } from '@/lib/acta-consentimiento';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import MandoPaseo from './MandoPaseo';
 import { Footprints, Aperture, FileText, LockKeyhole } from 'lucide-react';
@@ -194,12 +195,17 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     document.addEventListener('visibilitychange',visibilidad);
     return ()=>{document.removeEventListener('visibilitychange',visibilidad);fin();};
   },[]);
-  const {status,dj,current,analyser,toggle,step,seek}=useAudio();
+  const {status,dj,analyser,seek}=useAudio();
   const proxima=dj && (dj.lista[dj.indice+1] || (dj.bucle && dj.lista[0]));
   const adelantar=dj && proxima && dj.lista.length>1 && status==='playing' &&
     !dj.cruce && dj.duracion-dj.tiempo>12;
-  const estadoDj=status==='error'?'Error de audio':status==='ended'?'Fin de la lista':
-    status==='paused'?'En pausa':status!=='playing'?'Cargando':dj?.cruce?'Fundido':dj?.protegeVoz?'Voz sin solapar':'Mezclando';
+  const setOpenMix=useContext(MixPanel);
+  const disponible=!!dj && !llamada.activa && !finVoz;
+  useEffect(()=>{
+    if(!disponible || !setOpenMix) return;
+    setOpenMix(()=>()=>abrir('mezcla'));
+    return ()=>setOpenMix(null);
+  },[disponible,setOpenMix]);
   const ocupado=llamada.activa || ['loading','playing','buffering'].includes(status);
   const zona=zonas.find(z=>z.id===lugar);
   const plano=mapa || vista==='plano';
@@ -364,6 +370,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
         aria-label={'Cambiar plano a '+planos[lugar][siguiente][0]} title={'Ver '+planos[lugar][siguiente][0]}>
         <Aperture/>{planos[lugar][siguiente][0]}
       </button>}
+    <div className={paseo?'astra-strip':'astra-free'}>
     {vista==='3d' && !plano && <button className="sbo-lente sbo-girar" onClick={()=>motor.current?.girar()} aria-label="Mirar atrás" title="Media vuelta · R"><Orbit/>360° · Girar</button>}
     {vista==='3d' && !plano && !paseo && lugar==='esclusa' && <button className="sbo-lente sbo-bailar" aria-pressed={bailando} onClick={()=>ir('esclusa',!bailando)}>{bailando?'Ver salón':'Bailar'}</button>}
     {vista==='3d' && !plano && !paseo && <button className="sbo-lente sbo-andar" title="Explorar a pie" onClick={caminar}><Footprints/>Caminar</button>}
@@ -373,12 +380,8 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     {vista==='3d' && !plano && paseo && !llamada.activa && !finVoz && adelantar &&
       <button className="sbo-lente sbo-mezclar" title="Avanzar a los últimos 10 segundos de este tema"
         onClick={()=>seek(dj.duracion-10)}>{dj.protegeVoz?'Ir al relevo':'Ir al fundido'}</button>}
+    </div>
     <div className="sbo-base">
-      {dj && !llamada.activa && !finVoz && <div className="sbo-pulso">
-        <button aria-label="Abrir mi sesión DJ" title={proxima?`Después · ${proxima.titulo}`:undefined} onClick={()=>abrir('mezcla')}><Disc3/><span><small>DJ Astroturista · {estadoDj}</small>{current.titulo}</span></button>
-        <button aria-label="Pausa o reproducción DJ" onClick={toggle}>{status==='playing'?<Pause/>:<Play/>}</button>
-        <button aria-label="Siguiente tema" onClick={()=>step(1)}><ChevronRight/></button>
-      </div>}
       {finVoz && <button className="sbo-acta" onClick={()=>{revisar(true);abrir('acta');}}><FileText/>Transcripción y acta</button>}
       {!paseo && (!plano || lugar==='mando') && !llamada.activa && !finVoz && !dj && <div className="sbo-relato">
         <button onClick={()=>pasar(1-frase)} aria-label="Cambiar turno de la guía">
