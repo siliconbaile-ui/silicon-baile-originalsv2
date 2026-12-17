@@ -220,5 +220,5 @@ export function crearTraje(capsula='recepcion') {
     }
   }
   posar();
-  return {grupo,posar};
+  return {grupo,posar,control:{tronco,casco,miembros,rig}};
 }
