@@ -11,3 +11,15 @@ Base ec9b2d1. La fase 1 de temas ya está en main. Se conserva el reproductor, l
 | LUZ-26 | SceneDirector y salón Three.js | Presupuesto adaptativo, liberación de recursos y visibilidad a ambos lados del salón. No presentar resultados de GPU emulada como medición de un móvil físico. |
 
 Pruebas de cada fase con typecheck, lint, build, test:sdd y recorridos locales en los tamaños de la especificación. Revisión en rama de Base44 sin publicar.
+
+## Extensión del contrato de personajes y transporte a Blender
+
+1. Permitir material corporal con procedencia y licencia. Conservar el original fuera de la compilación. Capa base de movimiento capturado, reloj en pulsos, articulaciones y acentos aditivos, apoyo y amortiguación al soltar.
+2. Exportar un viajero de revisión GLB con su movimiento para inspección en Blender. Validar la vuelta por GLTFLoader, las cotas, los nombres de articulación, texturas, materiales y la duración. Ningún archivo arbitrario sustituye a los anfitriones aprobados.
+3. Objetivo de producción para héroes con 52–65 huesos, influencias normalizadas (hasta cuatro), LOD, KTX2 y expresiones ARKit donde existan. Un retrato, la amplitud de voz y un dibujo de referencia no equivalen a esa captura.
+4. Comparar AgX, entorno PMREM, luces y reflejos a distintas escalas. Los efectos de pantalla completa y WebGPU requieren evidencia de coste y compatibilidad antes de activarse. Priorizar la estabilidad del flujo sobre la resolución forzada.
+
+### Procedencia del movimiento del salón
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+[CMU Graphics Lab](https://mocap.cs.cmu.edu/) · [Salsa 60_01](https://mocap.cs.cmu.edu/subjects/60/60_01.amc), SHA-256 d06e823aeb985cfa9382ac54c09a0ed4cd716e34e68a90f535065974dfc7201f. Usar dentro de la experiencia, sin revender datos. Doce curvas de gesto relativas, muestras 301–1257 cada cuatro fotogramas, empalme suave de 15 muestras. Se adaptan a un ciclo escénico de 16 pulsos a 120 BPM nominales, sin atribuir ese tempo a la grabación original. Los ejes se normalizan y limitan para el traje. Las pisadas dependen del control y del apoyo local. No es una reconstrucción literal del bailarín.
