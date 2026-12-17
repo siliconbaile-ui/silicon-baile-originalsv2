@@ -517,7 +517,7 @@ export function flight(canvas, route) {
     const w = canvas.clientWidth || 1,
       h = canvas.clientHeight || 1;
     camera.aspect = w / h;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.4, Math.sqrt(1600000 / w / h)));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, w<800 ? 1.5 : 2, Math.sqrt(3600000 / w / h)));
     renderer.setSize(w, h, false);
     if (last !== undefined) draw(last);
   }
