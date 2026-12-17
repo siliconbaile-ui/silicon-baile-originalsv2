@@ -14,9 +14,9 @@ const audio=(name,hz)=>{
 test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito', {timeout:240000}, async t=>{
   const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']});
   t.after(()=>browser.close());
-  for(const width of [390,1346]){
+  for(const width of [390,1440]){
     const mobile=width===390;
-    const p=await browser.newPage({viewport:{width,height:mobile?844:906},reducedMotion:mobile?'reduce':'no-preference',hasTouch:mobile});
+    const p=await browser.newPage({viewport:{width,height:mobile?844:900},reducedMotion:mobile?'reduce':'no-preference',hasTouch:mobile});
     p.setDefaultTimeout(32000);
     const errores=[],post=[];
     p.on('pageerror',e=>errores.push(e.message));
@@ -80,21 +80,21 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await f.locator('canvas[data-baile=true][data-cerca=esclusa]').waitFor();
     await btn('Ir al fundido').waitFor();
     await frame.waitForFunction(()=>window.platos.some(a=>!a.paused && a.currentTime>0));
-    assert.ok(await f.locator('.sbo-pulso').evaluate(n=>{
+    assert.ok(await f.locator('.sb-player .astra-dock').evaluate(n=>{
       const r=n.getBoundingClientRect(),b=document.querySelector('.sb-acciones-paseo').getBoundingClientRect();
-      return r.bottom<=b.top && r.left>=0 && r.right<=innerWidth+1 && b.bottom<innerHeight;
+      return document.querySelectorAll('.sb-player').length===1 && r.top>=b.bottom && r.left>=0 && r.right<=innerWidth+1 && b.bottom<innerHeight;
     }));
     const controlesVisibles=()=>f.locator('.sbo').evaluate(n=>{
       const shell=n.closest('.sb-shell');
       const dentro=selector=>{
-        const el=n.querySelector(selector);
+        const el=shell.querySelector(selector);
         const r=el.getBoundingClientRect();
         return r.left>=0 && r.right<=innerWidth+1 && r.top>=0 && r.bottom<=innerHeight+1 &&
           el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
       };
       const extras=['.sb-gravedad>div button:last-child','.sbo-mezclar'].filter(sel=>n.querySelector(sel));
       return extras.every(dentro) && shell.scrollWidth<=shell.clientWidth+1 && shell.scrollLeft===0 &&
-        ['.sb-palanca','.sb-gravedad>button','.sbo-pulso button','.sbo-top a'].every(dentro);
+        ['.sb-palanca','.sb-gravedad>button','.sb-player .astra-dock','.sbo-top a'].every(dentro);
     });
     assert.ok(await controlesVisibles(),'El título largo debe caber sin desplazar el mando');
     if(!mobile){
@@ -107,9 +107,9 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await shot('bailando');
     await btn('Ir al fundido').click();
     await frame.waitForFunction(()=>window.platos.filter(a=>!a.paused&&a.currentTime>0).length===2);
-    await f.locator('.sbo-pulso').filter({hasText:'Fundido'}).waitFor();
+    await f.locator('.sb-player .astra-dock').filter({hasText:'Fundido'}).waitFor();
     await shot('fundido');
-    await f.locator('.sbo-pulso').filter({hasText:'Marea.wav'}).waitFor();
+    await f.locator('.sb-player .astra-dock').filter({hasText:'Marea.wav'}).waitFor();
     assert.equal(await traje.getAttribute('data-baile'),'true');
     await btn('Abrir mi sesión DJ').click();
     await btn('Volver a bailar').click();
@@ -132,21 +132,21 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await p.mouse.up();
     await shot('gravedad');
     if(mobile){
-      for(const [w,h] of [[320,568],[844,390],[390,844]]){
+      for(const [w,h] of [[320,568],[844,390],[375,812],[390,844]]){
         await p.setViewportSize({width:w,height:h});
         await frame.waitForFunction(v=>innerWidth===v,w);
         await shot('mando'+w+'-');
         assert.ok(await controlesVisibles(),'Mando accesible en '+w+' × '+h);
       }
     }
-    await f.locator('.sbo-pulso').filter({hasText:'Entrevista.wav'}).waitFor();
+    await f.locator('.sb-player .astra-dock').filter({hasText:'Entrevista.wav'}).waitFor();
     await frame.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>.25));
     assert.equal(await frame.evaluate(()=>window.solape),false);
     await btn('Ir al relevo').click();
     await btn('Aterrizar').click();
     await f.locator('canvas[data-gravedad="0.00"][data-flotantes="0"]').waitFor();
     await btn(/^(?:E\s*)?Bailar$/).click();
-    await f.locator('.sbo-pulso').filter({hasText:'Bahía.wav'}).waitFor();
+    await f.locator('.sb-player .astra-dock').filter({hasText:'Bahía.wav'}).waitFor();
     assert.equal(await frame.evaluate(()=>window.solape),false);
     assert.equal(await traje.getAttribute('data-baile'),'true');
     if(mobile){
@@ -158,7 +158,7 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     }
     await frame.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>1));
     assert.equal(new URL(frame.url()).hash,'');
-    await btn('Pausa o reproducción DJ').click();
+    await btn('Pausar').click();
     await link('Volver al observatorio').click();
     await link('Volver a Orbital Radio').click();
     await link('Embarcar desde Valparaíso').waitFor();
