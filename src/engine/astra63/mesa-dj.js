@@ -9,3 +9,9 @@ export function gestoDj({mesaManual,consola,cruce,sonando,esVoz,habla}) {
   if(cruce)return 'fundido';
   return consola?.plato==='b'?'plato-b':'plato-a';
 }
+
+export function giraPlato(lado,{mesaManual,consola,cruce,sonando}){
+  const manual=mesaManual?.current;
+  if(manual)return Boolean(manual[lado]);
+  return Boolean(sonando && (cruce || lado===(consola?.plato ?? 'a')));
+}
