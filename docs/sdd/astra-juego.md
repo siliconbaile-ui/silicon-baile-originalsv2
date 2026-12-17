@@ -23,3 +23,18 @@ Pruebas de cada fase con typecheck, lint, build, test:sdd y recorridos locales e
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 [CMU Graphics Lab](https://mocap.cs.cmu.edu/) · [Salsa 60_01](https://mocap.cs.cmu.edu/subjects/60/60_01.amc), SHA-256 d06e823aeb985cfa9382ac54c09a0ed4cd716e34e68a90f535065974dfc7201f. Usar dentro de la experiencia, sin revender datos. Doce curvas de gesto relativas, muestras 301–1257 cada cuatro fotogramas, empalme suave de 15 muestras. Se adaptan a un ciclo escénico de 16 pulsos a 120 BPM nominales, sin atribuir ese tempo a la grabación original. Los ejes se normalizan y limitan para el traje. Las pisadas dependen del control y del apoyo local. No es una reconstrucción literal del bailarín.
+
+## Integración de Blender en la nave
+
+| Historia | Implementación | Comprobación |
+| --- | --- | --- |
+| BL-01 | `scripts/astra-exportar.py` lee una escena ya guardada. Exporta únicamente Viajero y su armadura, sin el plató. | Exigir 52 huesos, visor separado, tres acciones útiles y origen Blender. Reabrir el GLB en Three.js. |
+| BL-02 | Cargar el traje desde la misma aplicación solo al caminar. Una figura por visitante, su rumbo y su posición se mantienen al resolver la carga. | Comparar altura, suela y orientación con el traje de reserva. Sin iluminación o cámara heredadas. Un archivo inválido conserva el control local. |
+| BL-03 | Un mismo personaje cruza el salón, las escaleras y la mezcla. Se libera el esqueleto al abandonar la escena. | Dos cápsulas, pausa, movimiento reducido, subida, aterrizaje, recarga del marco sin envío y continuidad musical. |
+| BL-04 | Proyecto de Blender con escenario independiente del GLB. | Abrir una copia aparte, comprobar marcadores de baile, flotación y marcha. Ningún cambio del archivo de trabajo original. |
+
+### Entrega del viajero
+
+- La fuente de edición es `SiliconBaile-Salon.blend`. El archivo de juego se obtiene con Blender en segundo plano, `--disable-autoexec --python-exit-code 1 --python scripts/astra-exportar.py -- Viajero-Salon.glb`. Copiar el resultado `Viajero-Salon.glb.gz` como `src/components/silicon/radio/nave/viajero.glb.gz` y ejecutar `node --test tests/astra-blender.test.js` antes de actualizar la revisión.
+- La cabina conserva la cámara y las luces del juego. Se usa gzip nativo y se admite un servidor que ya lo haya descomprimido. La prueba del marco conserva la política de scripts restrictiva y bloquea una descarga a propósito para comprobar el traje de reserva.
+- Los gestos de brazos, muñecas y manos siguen los clips de Blender. La posición, los apoyos en pendiente, la pelvis y el giro responden al control del visitante. Las acciones de edición duran ocho, cuatro y dos segundos. La referencia de movimiento se mantiene en los metadatos del GLB.
