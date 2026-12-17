@@ -331,3 +331,15 @@
   .sbo[data-paseo]:not([data-paseo=""]) .sbo-top a span { display:none; }
   .sbo .astra-strip button.sbo-lente { font-size:11px; padding:5px 8px; }
 }
+
+.sbo .astra-tempo {
+  position:absolute; top:114px; left:12px; padding:5px 10px;
+  border-radius:100px; background:var(--bg-hud-glass); border:1px solid var(--border-hairline);
+  pointer-events:none; font:500 11px var(--font-mono); font-variant-numeric:tabular-nums;
+}
+.sbo .astra-tempo:empty { display:none; }
+@container salon (width >= 900px) { .sbo .astra-tempo {top:72px;} }
+@container salon (height < 435px) { .sbo .astra-tempo {display:none;} }
+
+/* El contraste del espacio no cambia al alternar el tema del panel. */
+.sbo .sbo-lienzo { filter:contrast(1.14) saturate(1.12); }
