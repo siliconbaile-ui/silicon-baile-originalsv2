@@ -33,6 +33,8 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     return {audio,graph,index:-1,url:null,intento:null};
   };
   let a=crear(), b=crear();
+  const primerPlato=a;
+  const consola={plato:"a",fader:0};
   const canales=[a.graph,b.graph];
   const reloj=setInterval(()=>{if(vivo && estado==='playing') actualizarCruce();},45);
   const activo=()=>estado==='playing'||estado==='loading';
@@ -42,7 +44,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
   const cruzando=()=>estado==='playing' && a.sonando && b.sonando;
   const publicar=()=>{
     if(!vivo)return;
-    notificar({lista,indice,estado,bucle,canales,vozActual:Boolean(a.voz),cruce:cruzando(),protegeVoz:a.voz||b.voz,
+    notificar({lista,indice,estado,bucle,canales,consola,vozActual:Boolean(a.voz),cruce:cruzando(),protegeVoz:a.voz||b.voz,
       tiempo:a.audio.currentTime,duracion:duracion(a),analyser:a.graph?.analyser});
   };
   function nivel(deck,g,inmediato=false){
@@ -75,6 +77,8 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
   const ventana=()=>a.voz||b.voz?0:Math.min(5,duracion(a)/3,duracion(b)/3);
   function ajustar(inmediato=false){
     const x=cruzando() && b.ventana>0?acotar(1-restante()/b.ventana):0;
+    consola.plato=a===primerPlato?'a':'b';
+    consola.fader=a===primerPlato?x:1-x;
     let salida=Math.cos(x*Math.PI/2);
     // When adjacent to speech only the music is shaped. Speech never starts
     // under a playing deck, including if it is already buffered.
