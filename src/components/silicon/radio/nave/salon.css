@@ -41,7 +41,7 @@
 /* Solo el HUD lleva vidrio. Se conserva el lienzo y el velo de la escena. */
 :root[data-theme='dark'] .sbo { --sbo-glass-filter:blur(16px) saturate(130%); }
 :root[data-theme='light'] .sbo { --sbo-glass-filter:blur(16px); }
-.sbo :is(.sbo-title,.sbo-load,.sbo-lente,.sbo-caption,.sbo-call,.sbo-pulso,.sb-palanca,.sb-instruccion),
+.sbo :is(.sbo-title,.sbo-load,.sbo-lente,.sbo-caption,.sbo-call,.sb-palanca,.sb-instruccion),
 .sbo nav,.sbo-top :is(a,button),.sbo-relato button,.sbo-base>button,
 .sbo :is(.sb-pilotaje,.sbo-destinos>.sbo-row) button:where(:not(.sbo-primary)) {
   background:var(--bg-hud-glass);
@@ -195,15 +195,9 @@
 .sbo .sbo-acta-panel .sb-subtitulos p + p { margin-top:6px; }
 .sbo .sbo-acta { color:var(--accent-champagne); }
 .sbo button.sbo-girar {left:2cqw;right:auto}
-.sbo-pulso{display:flex;align-items:center;gap:4px;border:1px solid var(--border-hairline);padding:4px;border-radius:18px;max-width:min(90cqw,450px)}
-.sbo-pulso button{background:none;border:0;padding:5px 10px}
-.sbo-pulso button:first-child{justify-content:flex-start;min-width:0;text-align:left;flex:1}
-.sbo-pulso span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.sbo-pulso small{color:var(--accent-champagne);display:block;font-size:11px}
-.sbo-pulso button:first-child svg{color:var(--accent-champagne)}
 .sbo .sb-set-grid>div{min-width:0}
 .sbo dialog .sb-set label{display:flex}
-@container salon (width < 450px){.sbo .sb-set-modos button{padding:6px 10px}.sbo .sb-set-list button{min-height:34px}.sbo-pulso small{font-size:10px}}
+@container salon (width < 450px){.sbo .sb-set-modos button{padding:6px 10px}.sbo .sb-set-list button{min-height:34px}}
 .sbo button.sbo-bailar {left:50%;right:auto;transform:translateX(-50%);background:var(--accent-champagne);color:var(--accent-champagne-text);border-color:var(--accent-champagne)}
 .sbo button.sbo-mezclar {left:50%;right:auto;transform:translateX(-50%);background:var(--accent-champagne);color:var(--accent-champagne-text);border-color:var(--accent-champagne);font-weight:700}
 @container salon (width < 365px) {
@@ -253,30 +247,18 @@
 @container salon (width < 380px) {
   .sbo[data-paseo]:not([data-paseo=""]) .sbo-top [aria-label="Ver corte local SB001"] {display:none}
 }
-/* El transporte comparte la rejilla con el mando. Evita superponerlo sobre
-   las acciones de proximidad, que a veces ocupan dos filas. */
-.sbo[data-vista="3d"]:not([data-paseo=""]) .sbo-base:has(.sbo-pulso) {
-  grid-template-columns:minmax(0,1fr);gap:clamp(4px,1.1cqh,10px);
-}
-.sbo-pulso span,.sb-pasos-paseo {min-width:0}
+.sb-pasos-paseo {min-width:0}
 @container salon (height < 540px) or (width < 400px) {
-  .sbo-pulso + .sb-pilotaje .sb-instruccion {display:none}
-  .sbo-pulso + .sb-pilotaje .sb-gravedad>div {flex-direction:row;gap:3px}
-  .sbo-pulso + .sb-pilotaje .sb-gravedad>div button {min-width:35px;padding-inline:4px}
-  .sbo-pulso + .sb-pilotaje .sb-gravedad {gap:4px}
-  .sbo-pulso + .sb-pilotaje .sb-pasos-paseo {padding-bottom:0}
-  .sbo-pulso + .sb-pilotaje .sb-acciones-paseo button {padding-inline:6px;min-height:36px}
+  .sb-pilotaje .sb-instruccion {display:none}
+  .sb-pilotaje .sb-gravedad>div {flex-direction:row;gap:3px}
+  .sb-pilotaje .sb-gravedad>div button {min-width:35px;padding-inline:4px}
+  .sb-pilotaje .sb-gravedad {gap:4px}
+  .sb-pilotaje .sb-pasos-paseo {padding-bottom:0}
+  .sb-pilotaje .sb-acciones-paseo button {padding-inline:6px;min-height:36px}
 }
 @container salon (height < 360px) {
   .sbo .sb-pasos-paseo {padding-bottom:0}
-  .sbo-pulso {padding:2px}
-  .sbo-pulso button {padding:3px 7px}
-  .sbo-pulso + .sb-pilotaje {--palanca:64px}
-}
-@container salon (height < 280px) and (width >= 500px) {
-  .sbo[data-vista="3d"]:not([data-paseo=""]) .sbo-pulso {
-    position:absolute;left:50%;top:50px;transform:translateX(-50%);max-width:min(45cqw,370px);
-  }
+  .sb-pilotaje {--palanca:64px}
 }
 :root[data-theme='dark'] .sbo[data-suspension=true] .sbo-title small:first-child {color:var(--accent-cyan-micro)}
 .sbo[data-suspension=true] .sb-palanca {border-color:var(--border-active)}
@@ -284,8 +266,8 @@
 .sbo .sb-gravedad button:active {background:var(--bg-surface-2);color:var(--text-primary)}
 .sbo .sbo-caption span + span {display:block}
 @container salon (width < 760px) and (height >= 430px) {
-  .sbo .sb-gravedad>div button,.sbo .sbo-pulso + .sb-pilotaje .sb-gravedad>div button {min-width:42px;min-height:44px}
-  .sbo .sb-gravedad>button,.sbo .sb-acciones-paseo button,.sbo .sbo-pulso + .sb-pilotaje .sb-acciones-paseo button {min-height:43px}
+  .sbo .sb-gravedad>div button{min-width:42px;min-height:44px}
+  .sbo .sb-gravedad>button,.sbo .sb-acciones-paseo button{min-height:43px}
   .sbo .sb-gravedad {width:max(88px,var(--palanca))}
   .sbo .sb-gravedad>div {flex-direction:row;gap:4px}
   .sbo .sb-gravedad>button {justify-self:stretch;justify-content:center;padding-inline:5px}
@@ -301,9 +283,51 @@
 @container salon (height < 430px) {
   .sbo .sb-gravedad {width:98px}
   .sbo .sb-gravedad button {padding-inline:7px;min-height:40px}
-  .sbo .sb-gravedad>div button,.sbo .sbo-pulso + .sb-pilotaje .sb-gravedad>div button {min-width:42px}
+  .sbo .sb-gravedad>div button{min-width:42px}
 }
 @container salon (height < 280px) and (width >= 500px) {
-  .sbo[data-paseo]:not([data-paseo=""]):has(.sbo-pulso) button.sbo-mezclar {top:98px;left:2cqw;transform:none}
   .sbo[data-paseo]:not([data-paseo=""]) .sbo-title small + h1 + small {display:none}
+}
+.astra-free { display:contents; }
+.sbo .astra-strip {
+  position:absolute; z-index:2; top:clamp(60px,10cqh,88px); left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; max-width:98cqw; gap:3px; border-radius:44px; padding:4px;
+  border:1px solid var(--border-hairline); background:var(--bg-hud-glass); backdrop-filter:blur(12px);
+  box-shadow:0 4px 16px #0002;
+}
+.sbo .astra-strip:empty { display:none; }
+.sbo .astra-strip button.sbo-lente { position:static; transform:none; min-height:38px; border:0; font-weight:600; white-space:nowrap; padding:6px 14px; }
+.sbo .astra-strip button:not(.sbo-mezclar) { background:none; }
+.sbo .astra-strip .sbo-mezclar { order:1; }
+.sbo .astra-strip .sbo-lente:not(.sbo-mezclar,.sbo-girar) { order:2; }
+.sbo .astra-strip:not(:has(.sbo-mezclar)) .sbo-girar { border-right:1px solid var(--border-hairline); border-radius:30px 0 0 30px; }
+.sbo .sbo-title { border-radius:12px; padding:4px 9px; box-shadow:none; }
+@container salon (width < 580px) {
+  .sbo .astra-strip { top:62px; padding:2px; gap:0 }
+  .sbo .astra-strip button.sbo-lente { font-size:11px; padding:4px 9px; min-height:40px; }
+  .sbo .sbo-title { margin:0 auto 0 0; padding:4px 6px; }
+  .sbo .sbo-title small { letter-spacing:.06em; font-size:9px; }
+  .sbo .sbo-title h1 { font-size:16px; }
+}
+@container salon (width < 345px) {
+  .sbo .astra-strip button.sbo-lente { padding-inline:7px; }
+  .sbo .astra-strip button.sbo-lente svg { display:none; }
+}
+@container salon (height < 330px) {
+  .sbo .astra-strip { top:48px; }
+  .sbo .astra-strip button.sbo-lente { min-height:29px; padding-block:3px; }
+}
+
+/* La franja ocupa el ancho seguro, fuera del eje de la cabina. */
+.sbo[data-paseo]:not([data-paseo=""]) .sbo-top { margin-top:10px; }
+.sbo[data-paseo]:not([data-paseo=""]) .sbo-title small:last-child { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+@container salon (width >= 900px) {
+  .sbo .astra-strip { top:12px; }
+  .sbo[data-paseo]:not([data-paseo=""]) .sbo-top a span { display:none; }
+  .sbo[data-paseo]:not([data-paseo=""]) .sbo-title h1 { font-size:20px; }
+}
+@container salon (height < 350px) and (width >= 670px) {
+  .sbo .astra-strip { top:55px; right:2%; left:auto; transform:none; }
+  .sbo[data-paseo]:not([data-paseo=""]) .sbo-top a span { display:none; }
+  .sbo .astra-strip button.sbo-lente { font-size:11px; padding:5px 8px; }
 }
