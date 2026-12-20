@@ -172,3 +172,94 @@ test('DJ-07.2 · el segundo plato no se reinicia si la pista termina durante pla
   assert.equal(leer().estado,'playing');
   assert.equal(b.intentos,1);
 });
+
+function relojDeEnsayo(t){
+  t.mock.timers.enable({apis:['Date','setInterval']});
+  t.after(()=>t.mock.timers.reset());
+  return ms=>{
+    // Advance the date independently of the timer callback scheduler.
+    t.mock.timers.setTime(Date.now()+ms);
+    t.mock.timers.tick(45);
+  };
+}
+
+test('EST-01 · una firma que no responde reintenta una vez e ignora la respuesta vencida',async t=>{
+  const avanzarReloj=relojDeEnsayo(t);
+  const firmas=[];
+  const {a,leer}=cabina(t,[banco,musica],()=>new Promise(ok=>firmas.push(ok)));
+  avanzarReloj(5000);
+  assert.equal(leer().espera,'demora');
+  avanzarReloj(7000);
+  assert.equal(firmas.length,2);
+  assert.equal(leer().espera,'reintento');
+  firmas[0]('https://example.invalid/vencida');
+  await Promise.resolve();
+  assert.equal(a.intentos,0);
+  avanzarReloj(12000);
+  assert.equal(leer().estado,'error');
+  firmas[1]('https://example.invalid/tardia');
+  await Promise.resolve();
+  assert.equal(a.intentos,0);
+});
+
+test('EST-01 · pausar suspende la espera y saltar invalida el intento anterior',t=>{
+  const avanzarReloj=relojDeEnsayo(t);
+  const {a,leer,motor}=cabina(t,[musica,{id:'c'}]);
+  a.avanzar(3);
+  a.onwaiting();
+  avanzarReloj(5000);
+  assert.equal(leer().espera,'demora');
+  motor.pausa();
+  avanzarReloj(30000);
+  assert.equal(leer().estado,'paused');
+  assert.equal(a.intentos,1);
+  motor.toggle();
+  assert.equal(leer().tiempo,3);
+  a.onwaiting();
+  avanzarReloj(12000);
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,3);
+  const errorAnterior=a.onerror;
+  motor.mover(1);
+  errorAnterior();
+  assert.equal(leer().estado,'playing');
+  assert.equal(leer().indice,1);
+});
+
+test('EST-02 · cortes a 350 ms agotan la vuelta y se puede salir manualmente',t=>{
+  const {a,leer,motor}=cabina(t,[musica,{id:'c'}]);
+  a.avanzar(.35);
+  a.onerror();
+  assert.equal(leer().indice,1);
+  a.avanzar(.35);
+  a.onerror();
+  assert.equal(leer().estado,'error');
+  assert.equal(a.intentos,2);
+  motor.mover(1);
+  assert.equal(leer().estado,'playing');
+  assert.equal(leer().indice,0);
+});
+
+test('EST-02 · diez segundos reproducidos recuperan el margen de fallos',t=>{
+  const {a,leer}=cabina(t,[musica,{id:'c'}]);
+  a.avanzar(.35);
+  a.onerror();
+  a.avanzar(10.1);
+  a.onerror();
+  assert.equal(leer().estado,'playing');
+  assert.equal(leer().indice,0);
+  a.avanzar(.35);
+  a.onerror();
+  assert.equal(leer().estado,'error');
+});
+
+test('EST-01 · una búsqueda que no termina también activa la recuperación',t=>{
+  const avanzarReloj=relojDeEnsayo(t);
+  const {a,leer,motor}=cabina(t,[musica,{id:'c'}]);
+  motor.buscar(3);
+  a.seeking=true;
+  avanzarReloj(12000);
+  assert.equal(leer().espera,'reintento');
+  avanzarReloj(12000);
+  assert.equal(leer().estado,'error');
+});

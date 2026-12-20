@@ -24,9 +24,15 @@ export default function ColaDj({catalogo,banco,entregar,bailar}){
   const tocando=status==='playing'||status==='loading';
   const siguiente=dj && dj.lista[dj.indice+1] || (dj?.bucle?dj.lista[0]:null);
   const relevo=dj?.cruce?'Fundiendo':dj?.protegeVoz?'Al terminar':'Sigue';
+  const estadoMezcla={
+    demora:'La pista tarda en cargar. Puedes pasar a la siguiente.',
+    reintento:'Reintentando la pista…',
+    permiso:'Pulsa reproducir para continuar.',
+    pista:'No se pudo abrir la pista. Puedes reintentar o pasar a otra.',
+  };
   return <section className="sb-set" aria-label="Lista de DJ Astroturista">
     <header><Disc3/><div><strong>{dj?current.titulo:'Arma tu sesión'}</strong>
-      <small role="status">{dj?(status==='error'?'No se pudo abrir la pista. Prueba la siguiente.':siguiente?relevo+' · '+siguiente.titulo:'Fin de la lista'):'Combina música y pódcast. El DJ funde las canciones y respeta las pausas de la voz.'}</small></div>
+      <small role="status">{dj?(estadoMezcla[dj.error || dj.espera] || (siguiente?relevo+' · '+siguiente.titulo:'Fin de la lista')):'Combina música y pódcast. El DJ funde las canciones y respeta las pausas de la voz.'}</small></div>
       {dj && <><button aria-label={tocando?'Pausar mezcla':'Reanudar mezcla'} onClick={toggle}>{tocando?<Pause/>:<Play/>}</button>
       <button aria-label="Saltar en la mezcla" onClick={()=>step(1)}><SkipForward/></button></>}
     </header>
