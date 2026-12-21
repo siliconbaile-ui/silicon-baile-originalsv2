@@ -54,3 +54,7 @@ Pendiente EST-06: asegurar un recorrido amplio reproducible sin que las rotacion
 ## EST-06 · Cierre del recorrido automatizado
 
 Se completaron dos recorridos del navegador, móvil 390×844 y escritorio 1440×900 con movimiento reducido, incluyendo mezcla musical, pistas Voz de 23 y 18 s reproducidas íntegramente según `HTMLMediaElement.played`, edición Cancelar/Terminar/Saltar y fin de la última pista retirada incluso en bucle. No se observó solape de pistas Voz. Las limitaciones del render por software y los comandos reproducibles están en [pista-v9.md](pista-v9.md). No se alteró el motor de EST-05. Pendiente escucha humana y escritorio con animación normal.
+
+## EST-07 · Convivencia de mezcla y conversación
+
+La llamada adquiere un permiso exclusivo de foco del transporte antes de iniciar la conexión. El motor DJ conserva el plato pausado, deshabilita cambios de reproducción y solo lo reanuda si era el mismo motor activo, turno y cuenta. No reanuda una pausa manual. La cabina manual queda detenida hasta una acción explícita del usuario. Dos pruebas integradas con mezcla y voz simuladas (móvil/escritorio) y una prueba de radio pública pasaron; [evidencia y límites](voz-alfi-v9.md).
