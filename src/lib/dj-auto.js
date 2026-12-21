@@ -55,6 +55,8 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
   const siguiente=()=>indice+1<lista.length?indice+1:bucle && (!retirarActual || lista.length>1)?0:-1;
   const duracion=d=>Number.isFinite(d.audio.duration)?d.audio.duration:0;
   const restante=()=>duracion(a)-a.audio.currentTime;
+  // La fuente nueva aún puede estar esperando firma o metadata.
+  const posicionDeCarga=d=>d.desdePendiente ?? d.audio.currentTime;
   const cruzando=()=>estado==='playing' && a.sonando && b.sonando;
   const publicar=()=>{
     if(!vivo)return;
@@ -76,6 +78,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
   }
   function limpiar(deck){
     deck.carga=null;
+    deck.desdePendiente=null;
     deck.index=-1;
     deck.voz=false;
     deck.entrada=false;
@@ -148,7 +151,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
         detenerPorError('demora');
         return;
       }
-      const posicion=a.audio.currentTime;
+      const posicion=posicionDeCarga(a);
       const entrada=a.entrada;
       reintento=true;
       espera='reintento';
@@ -208,6 +211,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     d.index=i;
     d.voz=protegeVoz(pista);
     d.entrada=entrada;
+    d.desdePendiente=desde>0?desde:null;
     const carga=d.carga={};
     const vigente=()=>vivo && d.carga===carga;
     d.graph?.ctx.resume().catch(()=>{});
@@ -216,9 +220,13 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     audio.onerror=()=>{if(vigente())fallo(d);};
     audio.onloadedmetadata=()=>{
       if(!vigente())return;
-      if(desde>0 && desde<duracion(d)){
-        audio.currentTime=desde;
-        if(d===a)recordarPosicion(desde);
+      const objetivo=d.desdePendiente;
+      if(objetivo!==null){
+        if(objetivo<duracion(d)){
+          audio.currentTime=objetivo;
+          if(d===a)recordarPosicion(objetivo);
+        }
+        d.desdePendiente=null;
       }
       if(d===a)publicar();
     };
@@ -360,7 +368,10 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     toggle(){
       if(activo())return pausa();
       if(estado==='ended' && retirarActual)return saltar(lista.findIndex((_,i)=>i!==indice));
-      if(estado!=='paused'){fallos=0;return cargar(estado==='ended'?0:indice);}
+      if(estado!=='paused'){
+        fallos=0;
+        return cargar(estado==='ended'?0:indice,estado==='error'?posicionDeCarga(a):0);
+      }
       estado='loading';
       recordarPosicion();
       sonar(a);
@@ -376,6 +387,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     buscar(s){
       if(!duracion(a))return;
       if(b.intento||b.ventana)preparar(b,siguiente());
+      a.desdePendiente=null;
       a.audio.currentTime=Math.max(0,Math.min(s,duracion(a)));
       recordarPosicion();
       ajustar(true);publicar();

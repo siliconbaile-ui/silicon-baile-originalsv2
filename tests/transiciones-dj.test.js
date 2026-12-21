@@ -6,7 +6,7 @@ const musica={id:'m',titulo:'Mar'};
 const voz={id:'v',titulo:'Bitácora',modoDj:'voz'};
 const banco={id:'b',titulo:'Mar abierto',privada:true};
 
-function cabina(t,lista,firmar){
+function cabina(t,lista,firmar,desde=0){
   let estado;
   const platos=[];
   const motor=crearDj(s=>estado=s,0.8,()=>{
@@ -26,7 +26,7 @@ function cabina(t,lista,firmar){
     return audio;
   },firmar);
   t.after(()=>motor.destruir());
-  motor.iniciar(lista);
+  motor.iniciar(lista,0,desde);
   return {motor,a:platos[0],b:platos[1],leer:()=>estado};
 }
 
@@ -322,4 +322,70 @@ test('EST-03 · retirar la última pista y acabarla desactiva su repetición',t=
   assert.equal(leer().estado,'ended');
   motor.toggle();
   assert.equal(a.intentos,1);
+});
+
+test('EST-04 · relevo desde 9.25 s conserva el destino si la primera firma vence',async t=>{
+  const reloj=relojDeEnsayo(t);
+  const firmas=[];
+  const {a,leer}=cabina(t,[banco,musica],()=>new Promise(ok=>firmas.push(ok)),9.25);
+  reloj(12000);
+  assert.equal(firmas.length,2);
+  firmas[0]('https://example.invalid/obsoleta');
+  await Promise.resolve();
+  assert.equal(a.intentos,0);
+  firmas[1]('https://example.invalid/recuperada');
+  await Promise.resolve();
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,9.25);
+  assert.equal(leer().tiempo,9.25);
+  a.avanzar(11);
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,11);
+});
+
+test('EST-04 · reintento manual tras agotar la demora conserva el punto del relevo',async t=>{
+  const reloj=relojDeEnsayo(t);
+  const firmas=[];
+  const {motor,a,leer}=cabina(t,[banco,musica],()=>new Promise(ok=>firmas.push(ok)),6);
+  reloj(12000);
+  reloj(12000);
+  assert.equal(leer().estado,'error');
+  motor.toggle();
+  assert.equal(firmas.length,3);
+  firmas[1]('https://example.invalid/obsoleta');
+  await Promise.resolve();
+  assert.equal(a.intentos,0);
+  firmas[2]('https://example.invalid/manual');
+  await Promise.resolve();
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,6);
+  assert.equal(leer().estado,'playing');
+});
+
+test('EST-04 · reintento manual de una carga interrumpida conserva el avance confirmado',t=>{
+  const reloj=relojDeEnsayo(t);
+  const {motor,a,leer}=cabina(t,[musica,{id:'c'}]);
+  a.avanzar(8);
+  a.onwaiting();
+  reloj(12000);
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,8);
+  a.onwaiting();
+  reloj(12000);
+  assert.equal(leer().estado,'error');
+  motor.toggle();
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,8);
+});
+
+test('EST-04 · saltar a otra pista descarta la posición pendiente y la firma anterior',async t=>{
+  const firmas=[];
+  const {motor,a,leer}=cabina(t,[banco,musica],()=>new Promise(ok=>firmas.push(ok)),9);
+  motor.saltar(1);
+  a.onloadedmetadata();
+  firmas[0]('https://example.invalid/obsoleta');
+  await Promise.resolve();
+  assert.equal(a.currentTime,0);
+  assert.equal(a.src,'/api/audio/m');
+  assert.equal(leer().indice,1);
 });
