@@ -13,7 +13,8 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   const url='wss://duo.invalid/privada';
   const fixture=await abrirFixture({salon:true});
   t.after(fixture.close);
-  const b=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']});
+  const canal=process.env.DJ_BROWSER_CHANNEL||'msedge';
+  const b=await chromium.launch({...(canal==='chromium'?{}:{channel:canal}),args:['--enable-unsafe-swiftshader']});
   t.after(()=>b.close());
   const p=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
   p.setDefaultTimeout(12000);
