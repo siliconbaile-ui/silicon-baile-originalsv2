@@ -7,17 +7,19 @@ import { abrirFixture, cuentasStartupFixture } from './fixtures/base44-local.js'
 import { VERSION_ACTA_DUO, VERSION_CONSENTIMIENTO_ACTA } from '../src/lib/acta-consentimiento.js';
 import { VERSION_CONSENTIMIENTO_LLAMADA } from '../src/lib/agente-consentimiento.js';
 import { VERSION_DUO } from '../src/lib/salon-voz.js';
+import { crearWav } from '../src/lib/orbital-wav.js';
 
-test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e interrupción', {timeout:65000},async t=>{
+test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e interrupción', {timeout:240000},async t=>{
   const origen='http://127.0.0.1:8796';
   const url='wss://duo.invalid/privada';
   const fixture=await abrirFixture({salon:true});
   t.after(fixture.close);
-  const canal=process.env.DJ_BROWSER_CHANNEL||'msedge';
-  const b=await chromium.launch({...(canal==='chromium'?{}:{channel:canal}),args:['--enable-unsafe-swiftshader']});
+  const navegadorCanal=process.env.DJ_BROWSER_CHANNEL||'msedge';
+  const b=await chromium.launch({...(navegadorCanal==='chromium'?{}:{channel:navegadorCanal}),args:['--enable-unsafe-swiftshader']});
   t.after(()=>b.close());
-  const p=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
-  p.setDefaultTimeout(12000);
+  const width=Number(process.env.DJ_TEST_WIDTH||390);
+  const p=await b.newPage({viewport:{width,height:width===390?844:900},deviceScaleFactor:width===390?1:.5,reducedMotion:'reduce',hasTouch:width===390,serviceWorkers:'block'});
+  p.setDefaultTimeout(24000);
   const rpc=await resolverRpc('actaLlamada','sesionSalon','cerrarAgente','iniciarAgente','estadoVozPruebaLya');
   const acciones=[],errores=[],individuales=[],actas=[],contextos=[];
   const lya='wss://lya.invalid/cabina';
@@ -27,6 +29,9 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   await p.addInitScript(()=>{
     localStorage.setItem('base44_access_token','qa-local-emisor');
     window.pistas=[];
+    window.qaPlatos=[];
+    const AudioBase=window.Audio;
+    window.Audio=class extends AudioBase{constructor(...args){super(...args);window.qaPlatos.push(this);}};
     navigator.mediaDevices.getUserMedia=async()=>{
       const s=new AudioContext().createMediaStreamDestination().stream;
       window.pistas.push(s.getAudioTracks()[0]);
@@ -79,6 +84,29 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   });
   const btn=name=>p.getByRole('button',{name,exact:true});
   await p.goto(origen+'/orbital-radio');
+  const wav=(name,hz)=>{
+    const pcm=new Int16Array(120*16000);
+    for(let i=0;i<pcm.length;i++)pcm[i]=2200*Math.sin(i*hz*Math.PI/8000);
+    return {name,mimeType:'audio/wav',buffer:Buffer.from(crearWav(new Uint8Array(pcm.buffer)))};
+  };
+  // EST-07: entregar una mezcla privada al transporte persistente antes de la llamada.
+  await p.getByRole('link',{name:'Embarcar desde Valparaíso',exact:true}).click();
+  await p.getByLabel('Entrar sin animación').check();
+  await p.getByRole('button',{name:/Azul/}).click();
+  await p.locator('canvas[data-paseo]').waitFor();
+  await btn('Mezclar').click();
+  await p.getByLabel('Añadir archivos a la lista').setInputFiles([wav('Música EST-07.wav',330),wav('Siguiente EST-07.wav',440)]);
+  await btn('Mezclar con DJ Astroturista e ir a pista').click();
+  await p.waitForFunction(()=>window.qaPlatos.some(a=>!a.paused&&a.currentTime>.5));
+  await p.evaluate(()=>{
+    window.qaActivo=window.qaPlatos.find(a=>!a.paused&&a.currentTime>.5);
+    window.qaFuente=window.qaActivo.src;
+  });
+  const posicion=()=>p.evaluate(()=>({tiempo:window.qaActivo.currentTime,pausado:window.qaActivo.paused,mismo:window.qaActivo.src===window.qaFuente}));
+  const play=p.locator('.sb-player .sb-transport').getByRole('button',{name:'Reproducir',exact:true});
+  const pause=p.locator('.sb-player .sb-transport').getByRole('button',{name:'Pausar',exact:true});
+  await p.getByRole('link',{name:'Volver al observatorio',exact:true}).click();
+  await p.getByRole('link',{name:'Volver a Orbital Radio',exact:true}).click();
   await p.getByRole('link',{name:'Hablar con Lya y Alfi',exact:true}).click();
   await p.getByText('Ajustes por revisar en Base44 (4)',{exact:true}).click();
   for(const nombre of diagnostico.ajustes) await p.getByText(nombre,{exact:true}).waitFor();
@@ -100,6 +128,12 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   assert.deepEqual(await pistas(),['live']);
   assert.deepEqual(acciones,[{accion:'comprobar'},{accion:'comprobar'},{accion:'llamar',aceptado:true,version:VERSION_DUO}]);
   assert.equal(conexiones,1);
+  const pausaVoz=await posicion();
+  assert.ok(pausaVoz.pausado&&pausaVoz.mismo,'La voz debe pausar el mismo plato');
+  assert.equal(await play.isDisabled(),true,'EST-07: el transporte no puede reanudarse durante una llamada');
+  assert.equal(await p.locator('.sb-transport').getByRole('button',{name:'Pista siguiente'}).isDisabled(),true);
+  await play.evaluate(n=>n.click());
+  assert.deepEqual(await posicion(),pausaVoz);
   assert.equal(await p.locator('.sb-call-dock').isVisible(),false);
   await btn('Subtítulos').click();
   assert.equal(await p.locator('.sb-subtitulos p').count(),1);
@@ -123,6 +157,9 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   await btn('Hablar con Lya y Alfi').waitFor();
   assert.deepEqual(await pistas(),['ended']);
   assert.equal(cierres,1);
+  await p.waitForFunction(t=>!window.qaActivo.paused&&window.qaActivo.currentTime>t,pausaVoz.tiempo);
+  assert.ok((await posicion()).mismo);
+  console.log('EST-07',width,'mismo plato recuperado tras colgar');
   await btn('Transcripción y acta').click();
   await p.getByText(/Última llamada con Lya y Alfi/).waitFor();
   const guardarDuo=btn('Generar y guardar acta');
@@ -143,6 +180,10 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   assert.equal(doble.mensajes.at(-1).texto,'Mi frase privada');
   assert.equal(await sala.locator('.sbo-caption').count(),0);
   assert.deepEqual(individuales,[]);
+  // Si el usuario pausa, ni el rechazo ni una llamada individual deben arrancar la música.
+  await pause.click();
+  const pausaManual=await posicion();
+  assert.ok(pausaManual.pausado);
 
   // SB-S4-05 · Alfi no está autorizado. Solo la elección expresa inicia a Lya.
   diagnostico={estado:'vinculo',ajustes:['ELEVENLABS_GRANT_WORKSPACE_ID']};
@@ -184,6 +225,8 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   await btn('Colgar').click();
   await btn('Hablar con Lya y Alfi').waitFor();
   assert.deepEqual(await pistas(),['ended','ended']);
+  assert.deepEqual(await posicion(),pausaManual);
+  assert.ok(!(await play.isDisabled()));
   assert.equal(acciones.filter(a=>a.accion==='llamar').length,1);
   await btn('Transcripción y acta').click();
   const guardar=btn('Generar y guardar acta');
