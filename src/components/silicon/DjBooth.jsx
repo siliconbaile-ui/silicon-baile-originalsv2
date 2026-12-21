@@ -287,7 +287,10 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
       const pista=primeroB?pistaB:pistaA;
       const otra=primeroB?pistaA:pistaB;
       const cola=colaDeRelevo(pista,seleccionDj,otra);
-      if(cola.length)entregar(cola,0,(primeroB?audioB:audioA).current.currentTime,true);
+      if(!cola.length)return;
+      cambiar('auto');
+      mostrarSeleccion(false);
+      entregar(cola,0,(primeroB?audioB:audioA).current.currentTime,true);
     }}>Dejar los platos al DJ y bailar</button>}
     {local && <button type="button" className="sb-btn" aria-expanded={editarSeleccion} onClick={()=>mostrarSeleccion(!editarSeleccion)}>{editarSeleccion?'Ocultar selección':'Editar selección'}</button>}
     {local && editarSeleccion && <ColaDj catalogo={catalogo} banco={banco} soloSeleccion/>}

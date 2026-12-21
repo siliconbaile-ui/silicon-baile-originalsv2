@@ -187,11 +187,12 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await btn('Abrir mi sesión DJ').click();
     await btn('Mezclar a mano').click();
     const manual=f.locator('#cabina-dj');
-    await manual.locator('[data-deck=a] input[type=file]').setInputFiles(pistaA);
-    await manual.locator('[data-deck=b] input[type=file]').setInputFiles(pistaB);
+    await manual.locator('[data-deck=A] input[type=file]').setInputFiles(pistaA);
+    await manual.locator('[data-deck=B] input[type=file]').setInputFiles(pistaB);
+    await btn('Reproducir tornamesa A').click();
     if(mobile)await btn('Deck B').click();
-    await f.getByLabel('Crossfader').fill('1');
     await btn('Reproducir tornamesa B').click();
+    await f.getByLabel('Crossfader').press('End');
     await frame.waitForFunction(()=>document.querySelectorAll('#cabina-dj audio')[1].currentTime>0);
     await frame.evaluate(()=>{document.querySelectorAll('#cabina-dj audio')[1].currentTime=10;});
     await btn('Editar selección').click();
@@ -209,6 +210,7 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await frame.waitForFunction(t=>window.platos.at(-2).currentTime>=t,antes);
     await f.locator('canvas[data-baile=true]').waitFor();
     await btn('Abrir mi sesión DJ').click();
+    await btn('Reproducir desde Cabina-B.wav').waitFor();
     assert.deepEqual(await f.locator('.sb-set-track>button:first-child span').allTextContents(),
       ['Cabina-B.wav','Cabina-A.wav','Entrevista EST-03.wav','Cierre EST-03.wav']);
     await btn('Subir Cabina-A.wav').click();
