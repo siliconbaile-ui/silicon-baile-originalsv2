@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {join} from 'node:path';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
 import {crearWav} from '../src/lib/orbital-wav.js';
 
 const origen='http://127.0.0.1:8798';
@@ -14,6 +16,15 @@ const audio=(name,hz)=>{
 test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito', {timeout:300000}, async t=>{
   const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']});
   t.after(()=>browser.close());
+  const carpeta=await mkdtemp(join(tmpdir(),'silicon-relevo-'));
+  t.after(()=>rm(carpeta,{recursive:true,force:true}));
+  const [pistaA,pistaB,entrevista,cierre]=await Promise.all([
+    audio('Cabina-A.wav',330),audio('Cabina-B.wav',440),audio('Entrevista EST-03.wav',220),audio('Cierre EST-03.wav',550),
+  ].map(async ({name,buffer})=>{
+    const ruta=join(carpeta,name);
+    await writeFile(ruta,buffer);
+    return ruta;
+  }));
   for(const width of [390,1440]){
     const mobile=width===390;
     const p=await browser.newPage({viewport:{width,height:mobile?844:900},reducedMotion:mobile?'reduce':'no-preference',hasTouch:mobile,colorScheme:'dark'});
@@ -175,14 +186,10 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await frame.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>1));
     await btn('Abrir mi sesión DJ').click();
     await btn('Mezclar a mano').click();
-    const pistaA=audio('Cabina-A.wav',330);
-    const pistaB=audio('Cabina-B.wav',440);
-    const entrevista=audio('Entrevista EST-03.wav',220);
-    const cierre=audio('Cierre EST-03.wav',550);
     const manual=f.locator('#cabina-dj');
     await manual.locator('[data-deck=a] input[type=file]').setInputFiles(pistaA);
     await manual.locator('[data-deck=b] input[type=file]').setInputFiles(pistaB);
-    await btn('Deck B').click();
+    if(mobile)await btn('Deck B').click();
     await f.getByLabel('Crossfader').fill('1');
     await btn('Reproducir tornamesa B').click();
     await frame.waitForFunction(()=>document.querySelectorAll('#cabina-dj audio')[1].currentTime>0);
