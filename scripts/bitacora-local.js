@@ -9,6 +9,7 @@ import { abrirFixture, cuentasStartupFixture } from '../tests/fixtures/base44-lo
 const host = '127.0.0.1';
 // Select a second loopback port to exercise the same entry with test data off.
 const ensayo = !process.argv.includes('--sin-ensayo');
+const medirRelevo = !ensayo && process.argv.includes('--medir-relevo');
 const port = ensayo ? 8797 : 8798;
 const origen = 'http://' + host + ':' + port;
 const qa = 'qa-local-emisor';
@@ -103,6 +104,23 @@ const server = createServer((req, res) => {
   const url = new URL(req.url, origen);
   if (url.origin !== origen || url.pathname !== req.url.split('?')[0]
     || [...url.searchParams.keys()].some(k => /token|password|api[_-]?key/i.test(k))) return terminar(res, 400);
+  // Solo QA de loopback: el worklet mide bloques postganancia y emite cero.
+  // Los módulos de AudioWorklet no siempre pasan por las rutas de Playwright.
+  if(medirRelevo && url.pathname==='/qa-relevo-meter.js'){
+    res.writeHead(200,{'Content-Type':'application/javascript'});
+    return res.end(`
+      class Medidor extends AudioWorkletProcessor {
+        process(inputs){
+          const canal=inputs[0]?.[0];
+          const n=canal?.length||128;
+          const rms=canal?Math.sqrt(canal.reduce((s,x)=>s+x*x,0)/n):0;
+          this.port.postMessage({rms,tiempo:currentTime,ms:n/sampleRate*1000});
+          return true;
+        }
+      }
+      registerProcessor('qa-relevo-meter',Medidor);
+    `);
+  }
   const audio = /^\/_maqueta\/((?:0[1-9]|1[01])\.mp3)$/.exec(req.url);
   if (audio) return servirAudio(req, res, audio[1]).catch(() => terminar(res, 404));
   if (url.pathname.startsWith('/_maqueta')) return terminar(res, 404);

@@ -34,18 +34,6 @@ test('EST-05 · los platos reales y la salida Web Audio sobreviven al relevo A/B
     await p.route('**/*',async route=>{
       const url=new URL(route.request().url());
       if(url.origin!==origen||/analytics|app-logs/.test(url.pathname))return route.abort();
-      if(url.pathname==='/qa-relevo-meter.js')return route.fulfill({contentType:'application/javascript',body:`
-        class Medidor extends AudioWorkletProcessor {
-          process(inputs){
-            const canal=inputs[0]?.[0];
-            const n=canal?.length||128;
-            const rms=canal?Math.sqrt(canal.reduce((s,x)=>s+x*x,0)/n):0;
-            this.port.postMessage({rms,tiempo:currentTime,ms:n/sampleRate*1000});
-            return true; // La salida permanece a cero.
-          }
-        }
-        registerProcessor('qa-relevo-meter',Medidor);
-      `});
       if(route.request().method()!=='GET')post.push(url.pathname);
       return route.continue();
     });
