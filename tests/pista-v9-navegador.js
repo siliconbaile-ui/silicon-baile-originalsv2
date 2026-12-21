@@ -217,7 +217,11 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await btn('Subir Cabina-B.wav').click();
     await btn('Quitar Cabina-B.wav').click();
     await btn('Aplicar selección e ir a pista').click();
-    await btn('Terminar esta pista').waitFor();
+    await btn('Terminar esta pista').scrollIntoViewIfNeeded();
+    assert.ok(await btn('Saltar ahora').evaluate(n=>{
+      const r=n.getBoundingClientRect();
+      return n.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+    }));
     await shot('decidir-relevo');
     await btn('Terminar esta pista').click();
     await f.locator('.sb-player .astra-dock').filter({hasText:'Cabina-B.wav'}).waitFor();

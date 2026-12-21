@@ -76,20 +76,19 @@ export default function ColaDj({catalogo,banco,entregar,bailar,soloSeleccion=fal
         {!soloSeleccion && continuar && <button onClick={()=>entregar(unirPistas([continuar],lista),0,time)}>Continuar el audio actual y luego mezclar</button>}
       </div>
     </div>
-    {!soloSeleccion && <footer>
-      {dj && <><button onClick={repetirDj} aria-pressed={dj.bucle}>{dj.bucle?'En bucle':'Una vuelta'}</button><button onClick={pararDj}>Detener sesión</button></>}
-      {dj && !coincide && <button className="sbo-primary" onClick={()=>aplicar()}>Aplicar selección{bailar?' e ir a pista':''}</button>}
-      {!dj && <button className="sbo-primary" disabled={!lista.length} onClick={()=>entregar(lista,0,0,!!bailar)}>Mezclar con DJ Astroturista{bailar?' e ir a pista':''}</button>}
-      {dj && bailar && <button className="sbo-primary" onClick={bailar}>Volver a bailar</button>}
-    </footer>}
-    {confirmar && dj && !coincide && <section aria-label="Decidir qué hacer con la pista en curso">
-      <p>Quitaste «{current.titulo}» de la selección. ¿Qué quieres hacer con la reproducción en curso?</p>
-      <footer>
+    {!soloSeleccion && <footer aria-label={confirmar?'Decidir qué hacer con la pista en curso':undefined}>
+      {confirmar && dj && !coincide ? <>
+        <p className="basis-full text-center text-sm">Quitaste «{current.titulo}». ¿Qué hacemos con la pista en curso?</p>
         <button onClick={()=>aplicar('terminar')}>Terminar esta pista</button>
         <button onClick={()=>aplicar('saltar')}>Saltar ahora</button>
         <button onClick={()=>pedirDecision(false)}>Cancelar</button>
-      </footer>
-    </section>}
+      </> : <>
+        {dj && <><button onClick={repetirDj} aria-pressed={dj.bucle}>{dj.bucle?'En bucle':'Una vuelta'}</button><button onClick={pararDj}>Detener sesión</button></>}
+        {dj && !coincide && <button className="sbo-primary" onClick={()=>aplicar()}>Aplicar selección{bailar?' e ir a pista':''}</button>}
+        {!dj && <button className="sbo-primary" disabled={!lista.length} onClick={()=>entregar(lista,0,0,!!bailar)}>Mezclar con DJ Astroturista{bailar?' e ir a pista':''}</button>}
+        {dj && bailar && <button className="sbo-primary" onClick={bailar}>Volver a bailar</button>}
+      </>}
+    </footer>}
     <small>Sesión privada en esta pestaña. Sigue al salir de la consola y termina al recargar. Tus archivos se quedan en el equipo.</small>
   </section>;
 }
