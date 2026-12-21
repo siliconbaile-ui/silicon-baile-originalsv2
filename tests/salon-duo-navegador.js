@@ -320,8 +320,8 @@ test('EST-07 · radio pública, permiso de micrófono rechazado y retorno de la 
   t.after(()=>b.close());
   const p=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
   p.setDefaultTimeout(20000);
-  const rpc=await resolverRpc('sesionSalon','cerrarAgente','iniciarAgente','estadoVozPruebaLya');
-  let rechazar=true,canal,conexiones=0,cierres=0;
+  const rpc=await resolverRpc('sesionSalon','cerrarAgente','iniciarAgente','estadoVozPruebaLya','registrarReproduccion');
+  let canal,conexiones=0,cierres=0;
   const errores=[];
   p.on('pageerror',e=>errores.push(e.message));
   await p.addInitScript(()=>{
@@ -357,7 +357,9 @@ test('EST-07 · radio pública, permiso de micrófono rechazado y retorno de la 
     if(req.method()==='POST'){
       if(u.pathname.includes('/analytics/')||u.pathname.includes('/app-logs/'))return r.fulfill({status:204});
       // Las mediciones de escucha se simulan y no se escriben en Base44.
-      return r.fulfill({json:{result:{ok:true}}});
+      if(u.pathname===rpc.registrarReproduccion)return r.fulfill({json:{result:{ok:true}}});
+      errores.push('POST no previsto: '+u.pathname);
+      return r.abort();
     }
     return r.continue({headers:{...req.headers(),'Base44-App-Id':'fixture-sdd-local','Base44-Api-Url':fixture.origin,'Base44-Service-Authorization':'Bearer fixture','X-Data-Env':'dev'}});
   });
@@ -381,7 +383,6 @@ test('EST-07 · radio pública, permiso de micrófono rechazado y retorno de la 
   assert.equal(conexiones,0);
   assert.equal(await p.evaluate(()=>window.qaSolicitudes),1);
   await p.evaluate(()=>window.qaRechazar=false);
-  rechazar=false;
   await hablar.click();
   await p.locator('.sbo-call').getByText(/En llamada/).waitFor();
   const pausa=await p.evaluate(()=>({tiempo:window.qaRadio.currentTime,pausado:window.qaRadio.paused,fuente:window.qaRadio.src}));
@@ -396,6 +397,5 @@ test('EST-07 · radio pública, permiso de micrófono rechazado y retorno de la 
   assert.equal(cierres,1);
   assert.equal(conexiones,1);
   assert.deepEqual(errores,[]);
-  assert.equal(rechazar,false);
   console.log('EST-07 radio: rechazo de permiso sin socket, recuperación, foco bloqueado y cierre 1011');
 });
