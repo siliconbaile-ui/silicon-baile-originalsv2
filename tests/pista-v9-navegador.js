@@ -14,7 +14,8 @@ const audio=(name,hz)=>{
 };
 
 test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito', {timeout:300000}, async t=>{
-  const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']});
+  const canal=process.env.DJ_BROWSER_CHANNEL||'msedge';
+  const browser=await chromium.launch({...(canal==='chromium'?{}:{channel:canal}),args:['--enable-unsafe-swiftshader']});
   t.after(()=>browser.close());
   const carpeta=await mkdtemp(join(tmpdir(),'silicon-relevo-'));
   t.after(()=>rm(carpeta,{recursive:true,force:true}));
