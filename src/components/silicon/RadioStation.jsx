@@ -34,7 +34,7 @@ export default function RadioStation({ data }) {
   const [pestanas, setPestanas] = useState({ actual: 'radio', visitadas: ['radio'] });
   const [llegada, situar] = useState(null);
   const [viaje, setViaje] = useState('');
-  const { escucharSenal, current, status, toggle } = useAudio();
+  const { escucharSenal, current, status, toggle, vozBloquea } = useAudio();
   const programaActual = programaEn(data.programas, ahoraChile().minuto);
   const opciones = data.ensayoOrbital ? [...modos, ensayo] : modos;
   const activo = opciones.some(modo => modo.id === pestanas.actual) ? pestanas.actual : 'radio';
@@ -141,7 +141,7 @@ export default function RadioStation({ data }) {
             <strong>{escuchaActiva ? current.titulo : data.senal.disponible ? 'Orbital Radio' : disponible ? 'Originales de la estación' : 'Aún no hay audio disponible'}</strong>
           </div>
           <div className="sb-orbital-cover-actions">
-            <button type="button" className="sb-orbital-listen sb-primary" onClick={accion}>
+            <button type="button" className="sb-orbital-listen sb-primary" disabled={vozBloquea&&(disponible||escuchaActiva)} onClick={accion}>
               {ocupado && escuchaActiva ? <Pause aria-hidden="true" /> : !disponible && !escuchaActiva ? <CalendarDays aria-hidden="true"/> : <Play aria-hidden="true" />}{tituloBoton}
             </button>
             <Link to="/a-la-carta" className="sb-orbital-on-demand sb-btn"><TvMinimal aria-hidden="true" />A la carta</Link>

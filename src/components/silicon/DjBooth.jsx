@@ -17,7 +17,7 @@ const tiempo = segundos => {
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 };
 
-function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, onArchivo, onPlay, onPausa, onDetener, onSeek }) {
+function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, onArchivo, onPlay, onPausa, onDetener, onSeek, bloqueoVoz }) {
   const tocando = estado === 'reproduciendo';
   const id = `dj-pista-${lado}`;
   const seekId = `dj-seek-${lado}`;
@@ -53,7 +53,7 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
           <div className="flex justify-between text-xs text-muted-foreground"><time>{tiempo(tiempoActual)}</time><time>{tiempo(duracion)}</time></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="sb-primary" onClick={tocando ? onPausa : onPlay} disabled={!pista} aria-label={`${tocando ? 'Pausar' : 'Reproducir'} tornamesa ${lado}`}>
+          <button type="button" className="sb-primary" onClick={tocando ? onPausa : onPlay} disabled={!pista||(!tocando&&bloqueoVoz)} aria-label={`${tocando ? 'Pausar' : 'Reproducir'} tornamesa ${lado}`}>
             {tocando ? <Pause /> : <Play />}{tocando ? 'Pausar' : 'Reproducir'}
           </button>
           <button type="button" className="sb-btn" onClick={onDetener} disabled={!pista} aria-label={`Detener tornamesa ${lado}`}><Square />Detener</button>
@@ -65,12 +65,13 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
 
 export default function DjBooth({ catalogo = [], programaActual = null, local = false, bailar, alMezclarAMano }) {
   const { user } = useAuth();
-  const { refrescarEstacion, pausar: pausarRadio, mezclar, dj, seleccionDj, volumen } = useAudio();
+  const { refrescarEstacion, pausar: pausarRadio, mezclar, dj, seleccionDj, volumen, vozBloquea } = useAudio();
   const [modo,cambiar]=useState(local?'auto':'manual');
   const [editarSeleccion,mostrarSeleccion]=useState(false);
   const banco=useQuery({queryKey:['dj-privado',user?.id],queryFn:()=>bancoDj(),enabled:user?.role==='admin' && (local||modo==='auto'),retry:false,gcTime:0});
   const opciones=local?unirPistas(catalogo,banco.data||[]):catalogo;
   function entregar(lista,indice=0,desde=0,salir=false){
+    if(vozBloquea)return;
     pausar('a');pausar('b');
     mezclar(lista,indice,desde);
     if(salir)bailar?.();
@@ -82,6 +83,9 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
   const platosHost = useRef(null);
   const eventos = useRef({});
   const intentosManual = useRef({a:0,b:0});
+  const focoManual=useRef(vozBloquea);
+  focoManual.current=vozBloquea;
+  useEffect(()=>{if(vozBloquea){pausar('a');pausar('b');}},[vozBloquea]);
   const mezclaRef = useRef(null);
   const audioContext = useRef(null);
   const archivos = useRef({});
@@ -236,9 +240,9 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
 
   async function reproducir(lado) {
     const audio=referencia(lado).current;
-    if(!audio?.src)return;
+    if(focoManual.current||!audio?.src)return;
     const intento=++intentosManual.current[lado];
-    const vigente=()=>referencia(lado).current===audio && intentosManual.current[lado]===intento;
+    const vigente=()=>!focoManual.current && referencia(lado).current===audio && intentosManual.current[lado]===intento;
     try {
       await asegurarContexto()?.resume();
       if(!vigente())return;
@@ -274,6 +278,7 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
     setDecks(actual => ({ ...actual, [lado]: { ...actual[lado], ...cambios } }));
   }
   function cederPlatos(){
+    if(focoManual.current)return;
     const descriptor=(lado,pista)=>{
       const audio=referencia(lado).current;
       const src=audio?.getAttribute('src');
@@ -340,11 +345,11 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
             aria-pressed={deckActivo === lado} onClick={() => setDeckActivo(lado)}>Deck {lado}</button>)}
         </div>
         <div className="sb-dj-decks grid gap-4" data-activo={deckActivo}>
-          <Deck lado="A" pista={pistaA} pistas={opciones} estado={decks.a.estado} tiempoActual={decks.a.actual} duracion={decks.a.duracion}
+          <Deck bloqueoVoz={vozBloquea} lado="A" pista={pistaA} pistas={opciones} estado={decks.a.estado} tiempoActual={decks.a.actual} duracion={decks.a.duracion}
             onArchivo={local ? archivo => elegirArchivo('a', archivo) : undefined}
             onElegir={id => elegir('a', id)} onPlay={() => reproducir('a')} onPausa={() => pausar('a')} onDetener={() => detener('a')}
             onSeek={valor => { if (audioA.current) audioA.current.currentTime = valor; }} />
-          <Deck lado="B" pista={pistaB} pistas={opciones} estado={decks.b.estado} tiempoActual={decks.b.actual} duracion={decks.b.duracion}
+          <Deck bloqueoVoz={vozBloquea} lado="B" pista={pistaB} pistas={opciones} estado={decks.b.estado} tiempoActual={decks.b.actual} duracion={decks.b.duracion}
             onArchivo={local ? archivo => elegirArchivo('b', archivo) : undefined}
             onElegir={id => elegir('b', id)} onPlay={() => reproducir('b')} onPausa={() => pausar('b')} onDetener={() => detener('b')}
             onSeek={valor => { if (audioB.current) audioB.current.currentTime = valor; }} />
@@ -362,7 +367,7 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
           {publicacion.error && <p className="text-sm text-destructive" role="alert">{publicacion.error.message || 'No se pudo agregar el set a la parrilla.'}</p>}
         </div>}
       </>}
-    {local && (pistaA||pistaB) && <button className="sbo-primary" onClick={cederPlatos}>Dejar los platos al DJ y bailar</button>}
+    {local && (pistaA||pistaB) && <button className="sbo-primary" disabled={vozBloquea} onClick={cederPlatos}>Dejar los platos al DJ y bailar</button>}
     {local && <button type="button" className="sb-btn" aria-expanded={editarSeleccion} onClick={()=>mostrarSeleccion(!editarSeleccion)}>{editarSeleccion?'Ocultar selección':'Editar selección'}</button>}
     {local && editarSeleccion && <ColaDj catalogo={catalogo} banco={banco} soloSeleccion/>}
     {dj && <small>La preescucha manual pausa la sesión automática.</small>}

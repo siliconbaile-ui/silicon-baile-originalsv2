@@ -37,6 +37,8 @@ export default function AudioEngine({ children }) {
   const motorDj=useRef(null);
   const platosDjHost=useRef(null);
   const [dj,verDj]=useState(null);
+  const focoVoz=useRef(null);
+  const [vozBloquea,indicarFocoVoz]=useState(false);
   const [seleccionDj,elegirDj]=useState([]);
   function pararDj(){
     motorDj.current?.destruir();
@@ -91,8 +93,13 @@ export default function AudioEngine({ children }) {
     setStatus('error');
     setError(err?.name === 'NotAllowedError' ? 'El navegador bloqueó el inicio. Pulsa play otra vez.' : 'No se pudo iniciar la reproducción.');
   };
-  const sonar = src => { el.current.src = src; el.current.play().catch(fallo); };
+  const sonar = src => {
+    el.current.src=src;
+    if(focoVoz.current){el.current.pause();setStatus('paused');return;}
+    el.current.play().catch(fallo);
+  };
   const iniciar = async (items, index, desde = 0, lineal = false, conVoz = true) => {
+    if(focoVoz.current)return;
     const pista = items[index];
     if (!pista) return;
     pararDj();
@@ -126,6 +133,7 @@ export default function AudioEngine({ children }) {
   };
   const entregar = () => { const p = presentando.current; presentando.current = null; setLocucion(null); setTime(0); setDuration(p.duracion); sonar(p.src); };
   const toggle = () => {
+    if(focoVoz.current)return;
     if (!current) {
       if (estacion.senal.disponible) return iniciar([pistaDeSenal(estacion.senal)], 0);
       const items = colaEstacion(estacion);
@@ -136,6 +144,7 @@ export default function AudioEngine({ children }) {
     if (el.current.paused) { graph.current?.ctx.resume(); el.current.play().catch(fallo); } else el.current.pause();
   };
   const step = dir => {
+    if(focoVoz.current)return;
     const n = cola.items.length;
     if (!n) return;
     let i = cola.index + dir;
@@ -170,15 +179,19 @@ export default function AudioEngine({ children }) {
   };
   function diferir(fn,t){
     const inicio=turno.current;
-    setTimeout(()=>{if(el.current && inicio===turno.current && !motorDj.current)fn();},t);
+    setTimeout(()=>{if(el.current && inicio===turno.current && !motorDj.current && !focoVoz.current)fn();},t);
   }
   const handlers = {
     onLoadedMetadata: e => { const a = e.currentTarget; if (Number.isFinite(a.duration)) setDuration(a.duration); if (salto.current) { a.currentTime = Number.isFinite(a.duration) && salto.current >= a.duration ? 0 : salto.current; salto.current = 0; } },
     onTimeUpdate: e => { setTime(e.currentTarget.currentTime); recordar(e.currentTarget); verificar(e.currentTarget); },
-    onPlaying: () => { setStatus('playing'); setError(''); intentos.current = 0; },
-    onWaiting: () => setStatus('buffering'),
+    onPlaying: () => {
+      if(focoVoz.current){el.current.pause();setStatus('paused');return;}
+      setStatus('playing');setError('');intentos.current=0;
+    },
+    onWaiting: () => {if(!focoVoz.current)setStatus('buffering');},
     onPause: e => { recordar(e.currentTarget, true); if (!e.currentTarget.ended && !e.currentTarget.error) setStatus('paused'); },
     onEnded: () => {
+      if(focoVoz.current)return;
       if (presentando.current) return entregar();
       if (!cola.lineal) { try { guardarPosicion(window.sessionStorage, current, 0); } catch { /* Storage is optional. */ } }
       // A live signal should not end: reconnect instead of leaving the listener in silence.
@@ -187,6 +200,7 @@ export default function AudioEngine({ children }) {
       if (cola.index < cola.items.length - 1 || data.repeat) step(1); else setStatus('ended');
     },
     onError: e => {
+      if(focoVoz.current){setStatus('paused');return;}
       if (presentando.current) return entregar();
       // A dropped connection mid-grid must not silence the station: retry once, then keep the emission going.
       if (cola.lineal && e.currentTarget.error?.code === 2 && intentos.current < 1) {
@@ -210,7 +224,7 @@ export default function AudioEngine({ children }) {
     },
   };
   function mezclar(lista=seleccionDj,indice=0,desde=0,relevo=null){
-    if(!lista[indice])return;
+    if(focoVoz.current||!lista[indice])return;
     turno.current++;
     presentando.current=null;
     el.current.pause();
@@ -226,18 +240,46 @@ export default function AudioEngine({ children }) {
     motorDj.current.iniciar(lista,indice,desde);
   }
   function aplicarColaDj(lista,decision){
-    if(!motorDj.current)return false;
+    if(focoVoz.current||!motorDj.current)return false;
     if(!lista.length && (decision==='saltar' || dj?.estado==='ended')){
       pararDj();
       return true;
     }
     return motorDj.current.actualizarCola(lista,decision);
   }
+  // Un permiso de foco identifica el transporte que se pausó. Una llamada
+  // no puede arrancar otra cola, ni reactivar la de otra cuenta o sesión.
+  function bloquearPorLlamada(){
+    if(focoVoz.current)return null;
+    const motor=motorDj.current;
+    const permiso={motor,turno:turno.current,usuario:user?.id,
+      reanudar:['playing','loading','buffering'].includes(motor?dj?.estado:status)};
+    focoVoz.current=permiso;
+    indicarFocoVoz(true);
+    if(motor)motor.pausa();
+    else{
+      el.current?.pause();
+      if(permiso.reanudar)setStatus('paused');
+    }
+    return permiso;
+  }
+  function desbloquearPorLlamada(permiso){
+    if(!permiso||focoVoz.current!==permiso)return;
+    focoVoz.current=null;
+    indicarFocoVoz(false);
+    if(!permiso.reanudar||permiso.usuario!==user?.id||permiso.turno!==turno.current||permiso.motor!==motorDj.current)return;
+    if(permiso.motor)permiso.motor.toggle();
+    else if(el.current?.getAttribute('src') && el.current.paused){
+      graph.current?.ctx.resume().catch(()=>{});
+      el.current.play().catch(fallo);
+    }
+  }
   const value = {
+    vozBloquea,bloquearPorLlamada,desbloquearPorLlamada,
     dj,seleccionDj,elegirDj,mezclar,pararDj,aplicarColaDj,volumen:data.volume/100,
     current, cola, status, time, duration, error, estacion, toggle, step, locucion, refrescarEstacion,
     pausar: () => { el.current?.pause(); },
-    seek: s => { if (current?.kind === 'archivo' && !presentando.current) { el.current.currentTime = s; setTime(s); } },
+    seek: s => { if (!focoVoz.current && current?.kind === 'archivo' && !presentando.current) { el.current.currentTime = s; setTime(s); } },
     reproducir: (items, i = 0) => {
       const pistas = items.map(pistaDeArchivo);
       let desde = 0;
@@ -256,10 +298,12 @@ export default function AudioEngine({ children }) {
     current:{...dj.lista[dj.indice],kind:'dj',autoria:'DJ Astroturista · Mezcla privada'},
     cola:{items:dj.lista,index:dj.indice},status:dj.estado,time:dj.tiempo,duration:dj.duracion,
     error:dj.estado==='error'?'No se pudo reproducir la mezcla. Prueba otra pista.':'',
-    toggle:()=>motorDj.current?.toggle(),step:dir=>motorDj.current?.mover(dir),
-    pausar:()=>motorDj.current?.pausa(),seek:s=>motorDj.current?.buscar(s),
-    reintentar:()=>motorDj.current?.toggle(),analyser:()=>dj.analyser,
-    repetirDj:()=>motorDj.current?.repetir(),irDj:i=>motorDj.current?.saltar(i),
+    toggle:()=>{if(!focoVoz.current)motorDj.current?.toggle();},
+    step:dir=>{if(!focoVoz.current)motorDj.current?.mover(dir);},
+    pausar:()=>motorDj.current?.pausa(),seek:s=>{if(!focoVoz.current)motorDj.current?.buscar(s);},
+    reintentar:()=>{if(!focoVoz.current)motorDj.current?.toggle();},analyser:()=>dj.analyser,
+    repetirDj:()=>{if(!focoVoz.current)motorDj.current?.repetir();},
+    irDj:i=>{if(!focoVoz.current)motorDj.current?.saltar(i);},
   });
   return <Engine.Provider value={value}>{children}<div ref={platosDjHost} hidden /><audio ref={el} crossOrigin="anonymous" preload="none" hidden {...(dj?{}:handlers)} /></Engine.Provider>;
 }
