@@ -42,7 +42,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
   let retirarActual=false, colaAplicada=[];
   let entrega=null;
   const crear=heredado=>{
-    if(heredado)return {...heredado,index:-1,intento:null};
+    if(heredado)return {...heredado,index:-1,intento:null,sonando:false,voz:false,ventana:0};
     const audio=nuevoAudio();
     audio.crossOrigin='anonymous';
     audio.preload='auto';
