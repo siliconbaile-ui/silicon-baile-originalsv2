@@ -11,7 +11,7 @@ const audio=(name,hz)=>{
   return {name,mimeType:'audio/wav',buffer:Buffer.from(crearWav(new Uint8Array(pcm.buffer)))};
 };
 
-test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito', {timeout:240000}, async t=>{
+test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito', {timeout:300000}, async t=>{
   const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']});
   t.after(()=>browser.close());
   for(const width of [390,1440]){
@@ -173,6 +173,47 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
       await f.locator('canvas[data-baile=true][data-cerca=esclusa]').waitFor();
     }
     await frame.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>1));
+    await btn('Abrir mi sesión DJ').click();
+    await btn('Mezclar a mano').click();
+    const pistaA=audio('Cabina-A.wav',330);
+    const pistaB=audio('Cabina-B.wav',440);
+    const entrevista=audio('Entrevista EST-03.wav',220);
+    const cierre=audio('Cierre EST-03.wav',550);
+    const manual=f.locator('#cabina-dj');
+    await manual.locator('[data-deck=a] input[type=file]').setInputFiles(pistaA);
+    await manual.locator('[data-deck=b] input[type=file]').setInputFiles(pistaB);
+    await btn('Deck B').click();
+    await f.getByLabel('Crossfader').fill('1');
+    await btn('Reproducir tornamesa B').click();
+    await frame.waitForFunction(()=>document.querySelectorAll('#cabina-dj audio')[1].currentTime>0);
+    await frame.evaluate(()=>{document.querySelectorAll('#cabina-dj audio')[1].currentTime=10;});
+    await btn('Editar selección').click();
+    for(const nombre of ['Entrevista.wav','Marea.wav']){
+      await btn('Quitar '+nombre).click();
+    }
+    await f.getByRole('button',{name:/Quitar Bahía/}).click();
+    await f.getByLabel('Añadir archivos a la lista').setInputFiles([pistaA,pistaB,cierre,entrevista]);
+    await btn('Subir Entrevista EST-03.wav').click();
+    await f.getByLabel('Transición de Entrevista EST-03.wav').selectOption('voz');
+    const antes=await frame.evaluate(()=>document.querySelectorAll('#cabina-dj audio')[1].currentTime);
+    assert.ok(antes>=10);
+    await btn('Dejar los platos al DJ y bailar').click();
+    await f.locator('.sb-player .astra-dock').filter({hasText:'Cabina-B.wav'}).waitFor();
+    await frame.waitForFunction(t=>window.platos.at(-2).currentTime>=t,antes);
+    await f.locator('canvas[data-baile=true]').waitFor();
+    await btn('Abrir mi sesión DJ').click();
+    assert.deepEqual(await f.locator('.sb-set-track>button:first-child span').allTextContents(),
+      ['Cabina-B.wav','Cabina-A.wav','Entrevista EST-03.wav','Cierre EST-03.wav']);
+    await btn('Subir Cabina-A.wav').click();
+    await btn('Subir Cabina-B.wav').click();
+    await btn('Quitar Cabina-B.wav').click();
+    await btn('Aplicar selección e ir a pista').click();
+    await btn('Terminar esta pista').waitFor();
+    await shot('decidir-relevo');
+    await btn('Terminar esta pista').click();
+    await f.locator('.sb-player .astra-dock').filter({hasText:'Cabina-B.wav'}).waitFor();
+    assert.ok(await frame.evaluate(t=>window.platos.at(-2).currentTime>=t,antes));
+    await f.locator('canvas[data-baile=true]').waitFor();
     assert.equal(new URL(frame.url()).hash,'');
     await btn('Pausar').click();
     await f.locator('canvas[data-dj-gesto=espera]').waitFor();

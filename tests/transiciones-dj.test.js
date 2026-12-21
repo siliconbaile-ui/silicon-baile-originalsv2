@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {crearDj, pistasLocales, protegeVoz} from '../src/lib/dj-auto.js';
+import {colaDeRelevo, crearDj, pistasLocales, protegeVoz} from '../src/lib/dj-auto.js';
 
 const musica={id:'m',titulo:'Mar'};
 const voz={id:'v',titulo:'Bitácora',modoDj:'voz'};
@@ -262,4 +262,64 @@ test('EST-01 · una búsqueda que no termina también activa la recuperación',t
   assert.equal(leer().espera,'reintento');
   avanzarReloj(12000);
   assert.equal(leer().estado,'error');
+});
+
+test('EST-03 · relevo B conserva toda la selección privada y el tratamiento de voz',()=>{
+  const file=new File(['x'],'B.wav');
+  const pistaB=pistasLocales([file])[0];
+  const final={id:'final',titulo:'Última'};
+  const a={id:'a',titulo:'A'};
+  assert.deepEqual(colaDeRelevo({local:true,file},[a,voz,final,pistaB],a),[pistaB,a,voz,final]);
+});
+
+test('EST-03 · editar mientras suena B conserva posición, volumen y entrevista íntegra',t=>{
+  const b={id:'b2',titulo:'B'};
+  const final={id:'final',titulo:'Última'};
+  const {motor,a,b:reserva,leer}=cabina(t,[musica,b,final,voz]);
+  motor.saltar(1);
+  a.avanzar(8);
+  const intentos=a.intentos;
+  const nueva=[musica,b,voz,final];
+  assert.equal(motor.actualizarCola(nueva),true);
+  assert.equal(leer().colaAplicada,nueva);
+  assert.equal(a.intentos,intentos);
+  assert.equal(a.currentTime,8);
+  assert.equal(a.volume,0.8);
+  a.avanzar(19.99);
+  assert.equal(reserva.intentos,0);
+  a.onended();
+  assert.equal(leer().lista[leer().indice],voz);
+  assert.equal(reserva.currentTime,0);
+  reserva.avanzar(19.99);
+  assert.equal(reserva.volume,0.8);
+  assert.equal(a.intentos,intentos);
+  reserva.onended();
+  assert.equal(leer().lista[leer().indice],final);
+});
+
+test('EST-03 · quitar la pista activa espera una decisión y conserva el destino',t=>{
+  const final={id:'final',titulo:'Última'};
+  const {motor,a,b,leer}=cabina(t,[musica,voz,final]);
+  a.avanzar(7);
+  assert.equal(motor.actualizarCola([voz,final]),false);
+  assert.equal(a.currentTime,7);
+  assert.equal(motor.actualizarCola([voz,final],'terminar'),true);
+  assert.equal(a.currentTime,7);
+  a.onended();
+  assert.deepEqual(leer().lista,[voz,final]);
+  assert.equal(leer().lista[leer().indice],voz);
+  assert.equal(motor.actualizarCola([final],'saltar'),true);
+  assert.equal(leer().lista[leer().indice],final);
+  assert.equal(b.currentTime,0);
+});
+
+test('EST-03 · retirar la última pista y acabarla desactiva su repetición',t=>{
+  const {motor,a,b,leer}=cabina(t,[musica]);
+  assert.equal(motor.actualizarCola([],'terminar'),true);
+  a.avanzar(19.5);
+  assert.equal(b.intentos,0);
+  a.onended();
+  assert.equal(leer().estado,'ended');
+  motor.toggle();
+  assert.equal(a.intentos,1);
 });

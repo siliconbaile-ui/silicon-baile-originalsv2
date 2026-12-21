@@ -4,10 +4,19 @@ import {useAudio} from '@/lib/audio-engine';
 import {pistasLocales, protegeVoz, unirPistas} from '@/lib/dj-auto';
 import './cola-dj.css';
 
-export default function ColaDj({catalogo,banco,entregar,bailar}){
-  const {seleccionDj:lista,elegirDj:set,dj,pararDj,step,toggle,irDj,repetirDj,current,time,status}=useAudio();
+export default function ColaDj({catalogo,banco,entregar,bailar,soloSeleccion=false}){
+  const {seleccionDj:lista,elegirDj:set,dj,pararDj,step,toggle,irDj,repetirDj,aplicarColaDj,current,time,status}=useAudio();
   const [busqueda,buscar]=useState('');
-  const coincide=dj && dj.lista===lista;
+  const [confirmar,pedirDecision]=useState(false);
+  const coincide=dj && dj.colaAplicada===lista;
+  function aplicar(decision){
+    if(!aplicarColaDj(lista,decision)){
+      pedirDecision(true);
+      return;
+    }
+    pedirDecision(false);
+    bailar?.();
+  }
   const disponibles=unirPistas(banco.data||[],catalogo);
   const visibles=disponibles.filter(p=>p.titulo.toLowerCase().includes(busqueda.trim().toLowerCase()));
   const agregar=p=>set(prev=>unirPistas(prev,p));
@@ -22,7 +31,7 @@ export default function ColaDj({catalogo,banco,entregar,bailar}){
   const continuar=current?.kind==='archivo' && !current.revision && !dj &&
     (lista.find(p=>p.id===current.id) || catalogo.find(p=>p.id===current.id));
   const tocando=status==='playing'||status==='loading';
-  const siguiente=dj && dj.lista[dj.indice+1] || (dj?.bucle?dj.lista[0]:null);
+  const siguiente=dj && dj.lista[dj.indice+1] || (dj?.bucle && dj.colaAplicada.length?dj.lista[0]:null);
   const relevo=dj?.cruce?'Fundiendo':dj?.protegeVoz?'Al terminar':'Sigue';
   const estadoMezcla={
     demora:'La pista tarda en cargar. Puedes pasar a la siguiente.',
@@ -31,11 +40,11 @@ export default function ColaDj({catalogo,banco,entregar,bailar}){
     pista:'No se pudo abrir la pista. Puedes reintentar o pasar a otra.',
   };
   return <section className="sb-set" aria-label="Lista de DJ Astroturista">
-    <header><Disc3/><div><strong>{dj?current.titulo:'Arma tu sesión'}</strong>
+    {!soloSeleccion && <header><Disc3/><div><strong>{dj?current.titulo:'Arma tu sesión'}</strong>
       <small role="status">{dj?(estadoMezcla[dj.error || dj.espera] || (siguiente?relevo+' · '+siguiente.titulo:'Fin de la lista')):'Combina música y pódcast. El DJ funde las canciones y respeta las pausas de la voz.'}</small></div>
       {dj && <><button aria-label={tocando?'Pausar mezcla':'Reanudar mezcla'} onClick={toggle}>{tocando?<Pause/>:<Play/>}</button>
       <button aria-label="Saltar en la mezcla" onClick={()=>step(1)}><SkipForward/></button></>}
-    </header>
+    </header>}
     <div className="sb-set-grid">
       <div><strong>Biblioteca</strong>
         <input type="search" value={busqueda} onChange={e=>buscar(e.target.value)} aria-label="Buscar en la biblioteca" placeholder="Buscar música o pódcast"/>
@@ -52,8 +61,8 @@ export default function ColaDj({catalogo,banco,entregar,bailar}){
         {!!lista.length && <small>Elige Fundir para música o Voz para escuchar cada palabra sin superponer pistas.</small>}
         <div className="sb-set-list">
           {!lista.length && <small>Elige las pistas en el orden que quieras. Puedes moverlas antes de comenzar.</small>}
-          {lista.map((p,i)=><div key={p.id} className="sb-set-track" data-current={!!coincide && dj.indice===i}>
-            <button aria-label={'Reproducir desde '+p.titulo} onClick={()=>coincide?irDj(i):entregar(lista,i)}><b>{String(i+1).padStart(2,'0')}</b><span>{p.titulo}</span></button>
+          {lista.map((p,i)=><div key={p.id} className="sb-set-track" data-current={!!dj && current?.id===p.id}>
+            {soloSeleccion?<span>{p.titulo}</span>:<button aria-label={'Reproducir desde '+p.titulo} onClick={()=>coincide?irDj(dj.lista.findIndex(t=>t.id===p.id)):entregar(lista,i)}><b>{String(i+1).padStart(2,'0')}</b><span>{p.titulo}</span></button>}
             <select aria-label={'Transición de '+p.titulo} value={protegeVoz(p)?'voz':'fundir'}
               onChange={e=>tratamiento(p.id,e.target.value)}>
               <option value="fundir">Fundir</option>
@@ -64,14 +73,23 @@ export default function ColaDj({catalogo,banco,entregar,bailar}){
           </div>)}
         </div>
         {!!banco.data?.length && <button onClick={()=>agregar(banco.data)}>Añadir todo el banco DJ</button>}
-        {continuar && <button onClick={()=>entregar(unirPistas([continuar],lista),0,time)}>Continuar el audio actual y luego mezclar</button>}
+        {!soloSeleccion && continuar && <button onClick={()=>entregar(unirPistas([continuar],lista),0,time)}>Continuar el audio actual y luego mezclar</button>}
       </div>
     </div>
-    <footer>
+    {!soloSeleccion && <footer>
       {dj && <><button onClick={repetirDj} aria-pressed={dj.bucle}>{dj.bucle?'En bucle':'Una vuelta'}</button><button onClick={pararDj}>Detener sesión</button></>}
-      {(!coincide||!bailar) && <button className="sbo-primary" disabled={!lista.length} onClick={()=>entregar(lista,0,0,!!bailar)}>{dj?'Aplicar selección':'Mezclar con DJ Astroturista'}{bailar?' e ir a pista':''}</button>}
+      {dj && !coincide && <button className="sbo-primary" onClick={()=>aplicar()}>Aplicar selección{bailar?' e ir a pista':''}</button>}
+      {!dj && <button className="sbo-primary" disabled={!lista.length} onClick={()=>entregar(lista,0,0,!!bailar)}>Mezclar con DJ Astroturista{bailar?' e ir a pista':''}</button>}
       {dj && bailar && <button className="sbo-primary" onClick={bailar}>Volver a bailar</button>}
-    </footer>
+    </footer>}
+    {confirmar && dj && !coincide && <section aria-label="Decidir qué hacer con la pista en curso">
+      <p>Quitaste «{current.titulo}» de la selección. ¿Qué quieres hacer con la reproducción en curso?</p>
+      <footer>
+        <button onClick={()=>aplicar('terminar')}>Terminar esta pista</button>
+        <button onClick={()=>aplicar('saltar')}>Saltar ahora</button>
+        <button onClick={()=>pedirDecision(false)}>Cancelar</button>
+      </footer>
+    </section>}
     <small>Sesión privada en esta pestaña. Sigue al salir de la consola y termina al recargar. Tus archivos se quedan en el equipo.</small>
   </section>;
 }

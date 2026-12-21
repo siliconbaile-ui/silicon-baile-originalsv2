@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import ColaDj from './ColaDj';
 import { bancoDj, escucharBanco } from '@/lib/banco-dj.functions';
-import { pistasLocales, unirPistas } from '@/lib/dj-auto';
+import { colaDeRelevo, unirPistas } from '@/lib/dj-auto';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { AudioLines, Disc3, Loader2, Pause, Play, Radio, RotateCcw, Square } from 'lucide-react';
@@ -63,8 +63,9 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
 
 export default function DjBooth({ catalogo = [], programaActual = null, local = false, bailar, alMezclarAMano }) {
   const { user } = useAuth();
-  const { refrescarEstacion, pausar: pausarRadio, mezclar, dj } = useAudio();
+  const { refrescarEstacion, pausar: pausarRadio, mezclar, dj, seleccionDj, volumen } = useAudio();
   const [modo,cambiar]=useState(local?'auto':'manual');
+  const [editarSeleccion,mostrarSeleccion]=useState(false);
   const banco=useQuery({queryKey:['dj-privado',user?.id],queryFn:()=>bancoDj(),enabled:user?.role==='admin' && (local||modo==='auto'),retry:false,gcTime:0});
   const opciones=local?unirPistas(catalogo,banco.data||[]):catalogo;
   function entregar(lista,indice=0,desde=0,salir=false){
@@ -158,17 +159,16 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
     return ()=>{cancelado=true;};
   }, [pistaA, pistaB,modo]);
 
-  function actualizarMezcla(valor) {
-    setMezcla(valor);
-    const posicion = (valor + 1) / 2;
+  useEffect(() => {
+    const posicion = (mezcla + 1) / 2;
     if (mezclaRef.current) {
-      mezclaRef.current.gananciaA.gain.value = Math.cos(posicion * Math.PI / 2);
-      mezclaRef.current.gananciaB.gain.value = Math.sin(posicion * Math.PI / 2);
+      mezclaRef.current.gananciaA.gain.value = Math.cos(posicion * Math.PI / 2) * volumen;
+      mezclaRef.current.gananciaB.gain.value = Math.sin(posicion * Math.PI / 2) * volumen;
     } else {
-      if (audioA.current) audioA.current.volume = Math.cos(posicion * Math.PI / 2);
-      if (audioB.current) audioB.current.volume = Math.sin(posicion * Math.PI / 2);
+      if (audioA.current) audioA.current.volume = Math.cos(posicion * Math.PI / 2) * volumen;
+      if (audioB.current) audioB.current.volume = Math.sin(posicion * Math.PI / 2) * volumen;
     }
-  }
+  }, [mezcla, volumen]);
 
   function asegurarContexto() {
     if (audioContext.current || !audioA.current || !audioB.current) return audioContext.current;
@@ -183,8 +183,8 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
       nodoA.connect(gananciaA).connect(ctx.destination);
       nodoB.connect(gananciaB).connect(ctx.destination);
       const posicion = (mezcla + 1) / 2;
-      gananciaA.gain.value = Math.cos(posicion * Math.PI / 2);
-      gananciaB.gain.value = Math.sin(posicion * Math.PI / 2);
+      gananciaA.gain.value = Math.cos(posicion * Math.PI / 2) * volumen;
+      gananciaB.gain.value = Math.sin(posicion * Math.PI / 2) * volumen;
       audioA.current.volume = 1;
       audioB.current.volume = 1;
       audioContext.current = ctx;
@@ -200,7 +200,6 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
     if (!audio?.src) return;
     try {
       await asegurarContexto()?.resume();
-      if (!mezclaRef.current) actualizarMezcla(mezcla);
       pausarRadio();
       await audio.play();
     } catch {
@@ -272,7 +271,7 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
         </div>
         <div className="sb-dj-mix grid gap-3 rounded-xl border border-border bg-well p-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><label htmlFor="dj-crossfader" className="sb-h3 flex items-center gap-2"><RotateCcw className="h-4 w-4 text-primary" />Crossfader</label><p className="sb-note">Equilibra el volumen entre ambas pistas.</p></div><span className="sb-chip">A {porcentajeA}% · B {porcentajeB}%</span></div>
-          <div className="grid gap-1"><input id="dj-crossfader" type="range" min="-1" max="1" step="0.01" value={mezcla} onChange={e => actualizarMezcla(Number(e.target.value))} aria-valuetext={`Deck A ${porcentajeA} por ciento, Deck B ${porcentajeB} por ciento`} className="w-full accent-orange-500" /><div className="flex justify-between text-xs text-muted-foreground"><span>Deck A</span><span>Centro</span><span>Deck B</span></div></div>
+          <div className="grid gap-1"><input id="dj-crossfader" type="range" min="-1" max="1" step="0.01" value={mezcla} onChange={e => setMezcla(Number(e.target.value))} aria-valuetext={`Deck A ${porcentajeA} por ciento, Deck B ${porcentajeB} por ciento`} className="w-full accent-orange-500" /><div className="flex justify-between text-xs text-muted-foreground"><span>Deck A</span><span>Centro</span><span>Deck B</span></div></div>
         </div>
         {admin && !local && <div className="grid gap-2 rounded-xl border border-border p-4">
           <p className="sb-note">{programaActual ? `Bloque programado: ${programaActual.nombre}. El set se agregará al final de su secuencia para oyentes que inicien o reconecten la señal.` : 'No hay un bloque programado a esta hora. La parrilla no se puede modificar desde la cabina en este momento.'}</p>
@@ -285,10 +284,13 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
       </>}
     {local && (pistaA||pistaB) && <button className="sbo-primary" onClick={()=>{
       const primeroB=pistaB && (!pistaA || (audioA.current.paused && !audioB.current.paused) || (!audioB.current.paused && mezcla>0));
-      const pares=primeroB?[pistaB,pistaA]:[pistaA,pistaB];
-      const pistas=pares.filter(Boolean).map(p=>p.file?pistasLocales([p.file])[0]:p).filter(Boolean);
-      entregar(unirPistas([],pistas),0,(primeroB?audioB:audioA).current.currentTime,true);
+      const pista=primeroB?pistaB:pistaA;
+      const otra=primeroB?pistaA:pistaB;
+      const cola=colaDeRelevo(pista,seleccionDj,otra);
+      if(cola.length)entregar(cola,0,(primeroB?audioB:audioA).current.currentTime,true);
     }}>Dejar los platos al DJ y bailar</button>}
+    {local && <button type="button" className="sb-btn" aria-expanded={editarSeleccion} onClick={()=>mostrarSeleccion(!editarSeleccion)}>{editarSeleccion?'Ocultar selección':'Editar selección'}</button>}
+    {local && editarSeleccion && <ColaDj catalogo={catalogo} banco={banco} soloSeleccion/>}
     {dj && <small>La preescucha manual pausa la sesión automática.</small>}
     </>}
     <audio crossOrigin="anonymous" ref={audioA} preload="none" hidden onLoadedMetadata={e => actualizar('a', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('a', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('a', { estado: 'reproduciendo' })} onPause={e => actualizar('a', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('a')} onError={() => actualizar('a', { estado: 'error' })} />
