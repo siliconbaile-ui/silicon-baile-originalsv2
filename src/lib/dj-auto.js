@@ -31,22 +31,25 @@ const rampaVoz=1.5;
 const demoraMs=5000;
 const limiteMs=12000;
 const reproduccionEstable=10;
+const relevoMs=180;
 
 // Two private decks, owned by the app audio engine rather than by the console.
 // Files stay in memory. Only the two cued tracks need object URLs.
-export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolverPrivada) {
+export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolverPrivada, herencia=null) {
   let lista=[], indice=0, estado='idle', bucle=true, fallos=0, vivo=true;
   let desdeUltimoAvance=0, ultimaPosicion=0, segundosEstables=0;
   let espera=null, reintento=false, error=null;
   let retirarActual=false, colaAplicada=[];
-  const crear=()=>{
+  let entrega=null;
+  const crear=heredado=>{
+    if(heredado)return {...heredado,index:-1,intento:null};
     const audio=nuevoAudio();
     audio.crossOrigin='anonymous';
     audio.preload='auto';
     const graph=conectarAnalizador(audio,0);
     return {audio,graph,index:-1,url:null,intento:null};
   };
-  let a=crear(), b=crear();
+  let a=crear(herencia?.actual), b=crear(herencia?.otro);
   const primerPlato=a;
   const consola={plato:"a",fader:0};
   const canales=[a.graph,b.graph];
@@ -91,6 +94,15 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     if(deck.url)URL.revokeObjectURL(deck.url);
     deck.url=null;
   }
+  // Durante la entrega, B conserva temporalmente el plato manual saliente.
+  // No es aún el siguiente tema de la cola. No se crea una tercera salida.
+  function acabarEntrega(precargar=true){
+    if(!entrega)return;
+    entrega=null;
+    nivel(b,0,true);
+    if(precargar)preparar(b,siguiente());
+    else limpiar(b);
+  }
   const ventana=()=>a.voz||b.voz?0:Math.min(5,duracion(a)/3,duracion(b)/3);
   function ajustar(inmediato=false){
     const x=cruzando() && b.ventana>0?acotar(1-restante()/b.ventana):0;
@@ -105,11 +117,19 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
       if(duracion(a)>0 && b.voz && b.audio.getAttribute('src') && b.audio.readyState>=2)
         salida*=Math.sin(acotar(restante()/tramo)*Math.PI/2);
     }
+    if(entrega){
+      const t=acotar((Date.now()-entrega.inicio)/relevoMs);
+      const actual=Math.sqrt((1-t)*entrega.nivelActual**2+t*salida**2);
+      nivel(a,actual,inmediato);
+      nivel(b,entrega.nivelOtro*Math.sqrt(1-t),inmediato);
+      if(t===1)acabarEntrega();
+      return;
+    }
     nivel(a,salida,inmediato);
     nivel(b,Math.sin(x*Math.PI/2),inmediato);
   }
   function actualizarCruce(){
-    if(a.sonando && b.index>=0 && !b.intento && ventana()>0 && restante()<=ventana())sonar(b);
+    if(!entrega && a.sonando && b.index>=0 && !b.intento && ventana()>0 && restante()<=ventana())sonar(b);
     ajustar();
   }
   function quitarActual(){
@@ -156,6 +176,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
       reintento=true;
       espera='reintento';
       estado='loading';
+      acabarEntrega();
       if(b.intento || b.ventana)preparar(b,siguiente());
       recordarPosicion(0);
       preparar(a,indice,posicion,entrada);
@@ -171,6 +192,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     if(estado==='playing')actualizarCruce();
   }
   function detenerPorError(motivo){
+    acabarEntrega(false);
     estado='error';
     espera=null;
     error=motivo;
@@ -204,19 +226,20 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
       }else fallo(d);
     });
   }
-  function preparar(d,i,desde=0,entrada=false){
-    limpiar(d);
+  function preparar(d,i,desde=0,entrada=false,conservar=false){
+    if(!conservar)limpiar(d);
     if(i<0)return;
     const pista=lista[i];
     d.index=i;
     d.voz=protegeVoz(pista);
     d.entrada=entrada;
+    d.ventana=0;
     d.desdePendiente=desde>0?desde:null;
     const carga=d.carga={};
     const vigente=()=>vivo && d.carga===carga;
-    d.graph?.ctx.resume().catch(()=>{});
+    if(!conservar)d.graph?.ctx.resume().catch(()=>{});
     const audio=d.audio;
-    if(pista.file)d.url=URL.createObjectURL(pista.file);
+    if(!conservar && pista.file)d.url=URL.createObjectURL(pista.file);
     audio.onerror=()=>{if(vigente())fallo(d);};
     audio.onloadedmetadata=()=>{
       if(!vigente())return;
@@ -247,6 +270,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
       if(!vigente()||!d.sonando||!activo())return;
       d.sonando=false;
       if(d===a){
+        acabarEntrega();
         estado='loading';
         segundosEstables=0;
         if(b.intento)suspender(b);
@@ -263,6 +287,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     audio.onended=()=>{
       if(!vigente()||!activo())return;
       if(d===b)return fallo(d);
+      acabarEntrega();
       fallos=0;
       reintento=false;
       espera=null;
@@ -284,6 +309,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
       sonar(a);
       publicar();
     };
+    if(conservar)return;
     if(pista.privada){
       resolverPrivada(pista.id).then(url=>{
         if(!vigente())return;
@@ -297,6 +323,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     audio.load();
   }
   function cargar(i,desde=0){
+    acabarEntrega(false);
     if(i!==indice && retirarActual){
       const pista=lista[i];
       quitarActual();
@@ -316,6 +343,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
   }
   function pausa(){
     if(!activo())return;
+    acabarEntrega();
     estado='paused';
     espera=null;
     for(const d of [a,b])suspender(d);
@@ -333,6 +361,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     const nuevaPosicion=pistas.findIndex(p=>p.id===actual.id);
     if(nuevaPosicion<0 && decision!=='terminar' && decision!=='saltar')return false;
     if(!pistas.length && (estado==='ended' || decision==='saltar'))return false;
+    acabarEntrega();
     colaAplicada=pistas;
     if(estado==='ended' || (nuevaPosicion<0 && decision==='saltar')){
       retirarActual=false;
@@ -362,7 +391,26 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
       lista=colaAplicada=pistas;
       retirarActual=false;
       fallos=0;
-      cargar(i,desde);
+      if(!herencia)return cargar(i,desde);
+      const recibidos=herencia;
+      herencia=null;
+      indice=i;
+      estado='playing';
+      preparar(a,i,0,false,true);
+      a.sonando=true;
+      a.intento={}; // Ya reproduce: no llamar a play() ni cambiar src/currentTime.
+      recordarPosicion();
+      const nivelActual=acotar(recibidos.nivelActual);
+      const nivelOtro=acotar(recibidos.nivelOtro);
+      if(!a.voz && !recibidos.vozOtro && (nivelActual<1 || nivelOtro>0)){
+        entrega={inicio:Date.now(),nivelActual,nivelOtro};
+        if(!nivelOtro){nivel(b,0,true);limpiar(b);}
+      }else{
+        nivel(b,0,true);
+        preparar(b,siguiente());
+      }
+      ajustar(true);
+      publicar();
     },
     pausa,
     toggle(){
@@ -386,6 +434,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     },
     buscar(s){
       if(!duracion(a))return;
+      acabarEntrega();
       if(b.intento||b.ventana)preparar(b,siguiente());
       a.desdePendiente=null;
       a.audio.currentTime=Math.max(0,Math.min(s,duracion(a)));
@@ -394,14 +443,18 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     },
     repetir(){
       bucle=!bucle;
+      acabarEntrega();
       if(b.index!==siguiente()){preparar(b,siguiente());ajustar();}
       publicar();
     },
     volumen(v){volumen=v;ajustar();},
     destruir(){
       vivo=false;
+      entrega=null;
       clearInterval(reloj);
-      for(const d of [a,b]){limpiar(d);d.graph?.ctx.close().catch(()=>{});}
+      const contextos=new Set([a.graph?.ctx,b.graph?.ctx].filter(Boolean));
+      for(const d of [a,b]){limpiar(d);d.audio.remove?.();}
+      for(const ctx of contextos)ctx.close().catch(()=>{});
     },
   };
 }

@@ -389,3 +389,115 @@ test('EST-04 · saltar a otra pista descarta la posición pendiente y la firma a
   assert.equal(a.src,'/api/audio/m');
   assert.equal(leer().indice,1);
 });
+
+// Platos que ya están sonando en la cabina. La prueba conserva su identidad,
+// fuente y contador, en vez de simular una segunda carga de la misma pista.
+function platosDeRelevo(t, nivelA, nivelB, pistas=[musica,{id:'c'}], soloA=false){
+  let estado;
+  const reloj=relojDeEnsayo(t);
+  const crear=(id,nivel,posicion,paused=false)=>({
+    src:'/api/audio/'+id, currentTime:posicion, duration:20, readyState:4,
+    paused, volume:nivel*0.8, cargas:0, pausas:0, arranques:0,
+    getAttribute(k){return this[k];},removeAttribute(k){delete this[k];},
+    load(){this.cargas++;this.currentTime=0;},
+    pause(){this.pausas++;this.paused=true;},
+    async play(){this.arranques++;this.paused=false;this.onplaying?.();},
+    avanzar(s){this.currentTime=s;this.ontimeupdate?.();}
+  });
+  const a=crear(pistas[0].id,nivelA,8);
+  const b=crear(pistas[1].id,nivelB,4,soloA);
+  const dominante=nivelB>nivelA&&!soloA?b:a;
+  const otro=dominante===a?b:a;
+  const lista=dominante===a?pistas:[pistas[1],pistas[0]];
+  const relevo={
+    actual:{audio:dominante,graph:null,url:null},
+    otro:{audio:otro,graph:null,url:null},
+    nivelActual:dominante===a?nivelA:nivelB,
+    nivelOtro:otro.paused?0:dominante===a?nivelB:nivelA,
+    vozOtro:protegeVoz(lista[1])
+  };
+  let creados=0;
+  const motor=crearDj(s=>estado=s,0.8,()=>{creados++;return crear('nuevo',0,0,true);},undefined,relevo);
+  t.after(()=>motor.destruir());
+  motor.iniciar(lista,0,dominante.currentTime);
+  return {motor,dominante,otro,reloj,leer:()=>estado,creados:()=>creados};
+}
+
+for(const [nombre,ga,gb,posicion] of [['A',1,0,8],['B',0,1,4]]){
+  test('EST-05 · relevo en '+nombre+' sin pausar, buscar ni recargar el plato activo',t=>{
+    const {dominante,otro,leer,creados,motor}=platosDeRelevo(t,ga,gb);
+    assert.equal(creados(),0);
+    assert.equal(leer().estado,'playing');
+    assert.equal(leer().tiempo,posicion);
+    assert.equal(dominante.cargas,0);
+    assert.equal(dominante.pausas,0);
+    assert.equal(dominante.arranques,0);
+    assert.equal(dominante.volume,.8);
+    assert.equal(otro.paused,true);
+    dominante.avanzar(posicion+.5);
+    assert.equal(leer().tiempo,posicion+.5);
+    motor.pausa();
+    assert.equal(dominante.paused,true);
+    motor.toggle();
+    assert.equal(dominante.currentTime,posicion+.5);
+  });
+}
+
+test('EST-05 · centro conserva potencia y transfiere ambos platos sin una tercera salida',t=>{
+  const centro=Math.SQRT1_2;
+  const {dominante,otro,leer,reloj,creados}=platosDeRelevo(t,centro,centro);
+  assert.equal(creados(),0);
+  assert.equal(dominante.volume,centro*.8);
+  assert.equal(otro.volume,centro*.8);
+  assert.equal(leer().cruce,false);
+  const comprobar=()=>assert.ok(Math.abs(dominante.volume**2+otro.volume**2-.64)<1e-9);
+  comprobar();
+  reloj(60);comprobar();
+  assert.ok(dominante.volume>centro*.8 && otro.volume<centro*.8);
+  assert.equal(otro.paused,false);
+  reloj(220);comprobar();
+  assert.equal(dominante.volume,.8);
+  assert.equal(otro.volume,0);
+  assert.equal(otro.paused,true);
+  assert.equal(dominante.cargas,0);
+  assert.equal(dominante.pausas,0);
+  assert.equal(dominante.arranques,0);
+  assert.equal(otro.src,'/api/audio/c');
+  dominante.avanzar(16);
+  assert.equal(leer().cruce,true);
+});
+
+test('EST-05 · si solo suena A en el centro, sube gradualmente al volumen general',t=>{
+  const centro=Math.SQRT1_2;
+  const {dominante,otro,reloj}=platosDeRelevo(t,centro,centro,[musica,{id:'c'}],true);
+  assert.equal(dominante.volume,centro*.8);
+  assert.equal(otro.paused,true);
+  reloj(60);
+  assert.ok(dominante.volume>centro*.8 && dominante.volume<.8);
+  reloj(220);
+  assert.equal(dominante.volume,.8);
+});
+
+test('EST-05 · la palabra no mantiene otro plato audible tras el relevo',t=>{
+  const centro=Math.SQRT1_2;
+  const {dominante,otro,leer}=platosDeRelevo(t,centro,centro,[voz,musica]);
+  assert.equal(leer().vozActual,true);
+  assert.equal(dominante.volume,.8);
+  assert.equal(otro.paused,true);
+  assert.equal(otro.volume,0);
+  assert.equal(dominante.cargas,0);
+});
+
+test('EST-05 · pausar durante la entrega interrumpe ambos platos y no resucita el saliente',t=>{
+  const centro=Math.SQRT1_2;
+  const {motor,dominante,otro,leer,reloj}=platosDeRelevo(t,centro,centro);
+  motor.pausa();
+  reloj(300);
+  assert.equal(leer().estado,'paused');
+  assert.equal(dominante.paused,true);
+  assert.equal(otro.paused,true);
+  motor.toggle();
+  assert.equal(dominante.paused,false);
+  assert.equal(otro.paused,true);
+  assert.equal(dominante.currentTime,8);
+});
