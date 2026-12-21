@@ -33,7 +33,7 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     // El sandbox usa WebGL por software. Mantener el viewport CSS y permitir
     // bajar solamente la resolución del lienzo en el ensayo de escritorio.
     const escala=Number(process.env.DJ_TEST_DPR||1);
-    const p=await browser.newPage({viewport:{width,height:mobile?844:900},deviceScaleFactor:escala,reducedMotion:mobile?'reduce':'no-preference',hasTouch:mobile,colorScheme:'dark'});
+    const p=await browser.newPage({viewport:{width,height:mobile?844:900},deviceScaleFactor:escala,reducedMotion:mobile||process.env.DJ_TEST_REDUCED==='1'?'reduce':'no-preference',hasTouch:mobile,colorScheme:'dark'});
     p.setDefaultTimeout(32000);
     const errores=[],post=[];
     p.on('pageerror',e=>errores.push(e.message));
@@ -175,10 +175,12 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
         assert.ok(await controlesVisibles(),'Barra y mandos visibles a '+w+' px');
       }
       assert.ok((await dock.innerText()).includes('Bahía.wav'));
+      // Capturar antes de reanudar: el render por software puede consumir
+      // incluso una pista larga mientras la captura está en curso.
+      await shot('bailando');
       await play.click();
-    }
+    }else await shot('bailando');
     console.log('EST-06',width,'geometría inicial');
-    await shot('bailando');
     await btn('Ir al fundido').click();
     await frame.waitForFunction(()=>{
       const dj=document.querySelector('canvas[data-dj-gesto=fundido]');
