@@ -58,6 +58,7 @@ export default function AudioEngine({ children }) {
   const presentando = useRef(null);
   const ultimoGuardado = useRef(-1);
   const turno = useRef(0);
+  const fuenteTurno = useRef(-1);
   const [locucion, setLocucion] = useState(null);
   const estacionConsultada = useQuery(estacionPublicaQuery);
   const estacion = {
@@ -94,6 +95,7 @@ export default function AudioEngine({ children }) {
     setError(err?.name === 'NotAllowedError' ? 'El navegador bloqueó el inicio. Pulsa play otra vez.' : 'No se pudo iniciar la reproducción.');
   };
   const sonar = src => {
+    fuenteTurno.current=turno.current;
     el.current.src=src;
     if(focoVoz.current){el.current.pause();setStatus('paused');return;}
     el.current.play().catch(fallo);
@@ -269,7 +271,7 @@ export default function AudioEngine({ children }) {
     indicarFocoVoz(false);
     if(!permiso.reanudar||permiso.usuario!==user?.id||permiso.turno!==turno.current||permiso.motor!==motorDj.current)return;
     if(permiso.motor)permiso.motor.toggle();
-    else if(el.current?.getAttribute('src') && el.current.paused){
+    else if(fuenteTurno.current===permiso.turno && el.current?.getAttribute('src') && el.current.paused){
       graph.current?.ctx.resume().catch(()=>{});
       el.current.play().catch(fallo);
     }

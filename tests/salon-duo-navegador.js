@@ -305,3 +305,97 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   assert.deepEqual(errores,[]);
   console.log('EST-07',width,'PCM real sintético, silencio, recuperación tras rechazo y código 1011; micrófonos liberados');
 });
+
+// EST-07 · El transporte a la carta también debe respetar el foco de voz.
+// No se abre la conexión real con ElevenLabs: todos los RPC y el socket
+// de llamada se resuelven dentro de este fixture.
+test('EST-07 · radio pública, permiso de micrófono rechazado y retorno de la misma fuente',{timeout:90000},async t=>{
+  const origen='http://127.0.0.1:8796';
+  const url='wss://lya-radio.invalid/privada';
+  const fixture=await abrirFixture({salon:true});
+  t.after(fixture.close);
+  fixture.prepararCatalogoDev();
+  const navegadorCanal=process.env.DJ_BROWSER_CHANNEL||'msedge';
+  const b=await chromium.launch({...(navegadorCanal==='chromium'?{}:{channel:navegadorCanal}),args:['--enable-unsafe-swiftshader']});
+  t.after(()=>b.close());
+  const p=await b.newPage({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'});
+  p.setDefaultTimeout(20000);
+  const rpc=await resolverRpc('sesionSalon','cerrarAgente','iniciarAgente','estadoVozPruebaLya');
+  let rechazar=true,canal,conexiones=0,cierres=0;
+  const errores=[];
+  p.on('pageerror',e=>errores.push(e.message));
+  await p.addInitScript(()=>{
+    localStorage.setItem('base44_access_token','qa-local-emisor');
+    window.qaPistas=[];
+    window.qaRechazar=true;
+    window.qaSolicitudes=0;
+    navigator.mediaDevices.getUserMedia=async()=>{
+      window.qaSolicitudes++;
+      if(window.qaRechazar)throw new DOMException('Permiso sintético denegado','NotAllowedError');
+      const s=new AudioContext().createMediaStreamDestination().stream;
+      window.qaPistas.push(s.getAudioTracks()[0]);
+      return s;
+    };
+  });
+  const pcm=new Int16Array(90*16000);
+  for(let i=0;i<pcm.length;i++)pcm[i]=2200*Math.sin(i*440*Math.PI/8000);
+  const medio=Buffer.from(crearWav(new Uint8Array(pcm.buffer)));
+  await p.route('**/*',r=>{
+    const req=r.request(),u=new URL(req.url());
+    if(u.origin!==origen)return r.abort();
+    if(u.pathname.endsWith('/entities/User/me'))return r.fulfill({json:{...cuentasStartupFixture.emisor,role:'admin'}});
+    if(u.pathname===rpc.estadoVozPruebaLya)return r.fulfill({json:{result:{enPruebas:true,configurada:true,vozHabitual:false,perfil:{listo:true}}}});
+    if(u.pathname===rpc.sesionSalon)return r.fulfill({json:{result:{estado:'vinculo',ajustes:[]}}});
+    if(u.pathname===rpc.iniciarAgente)return r.fulfill({json:{result:{disponible:true,signed_url:url,variables:{}}}});
+    if(u.pathname===rpc.cerrarAgente){cierres++;return r.fulfill({json:{result:{ok:true}}});}
+    if(u.pathname.startsWith('/api/audio/')){
+      const rango=/^bytes=(\d+)-(\d*)$/.exec(req.headers().range||'');
+      if(!rango)return r.fulfill({status:200,contentType:'audio/wav',body:medio,headers:{'accept-ranges':'bytes'}});
+      const a=Number(rango[1]),fin=Math.min(medio.length-1,rango[2]?Number(rango[2]):medio.length-1);
+      return r.fulfill({status:206,contentType:'audio/wav',body:medio.subarray(a,fin+1),headers:{'accept-ranges':'bytes','content-range':'bytes '+a+'-'+fin+'/'+medio.length}});
+    }
+    if(req.method()==='POST'){
+      if(u.pathname.includes('/analytics/')||u.pathname.includes('/app-logs/'))return r.fulfill({status:204});
+      // Las mediciones de escucha se simulan y no se escriben en Base44.
+      return r.fulfill({json:{result:{ok:true}}});
+    }
+    return r.continue({headers:{...req.headers(),'Base44-App-Id':'fixture-sdd-local','Base44-Api-Url':fixture.origin,'Base44-Service-Authorization':'Bearer fixture','X-Data-Env':'dev'}});
+  });
+  await p.routeWebSocket(/.*/,ws=>{
+    if(ws.url()!==url){errores.push('Socket externo');return ws.close();}
+    conexiones++;canal=ws;
+    ws.onMessage(raw=>{
+      if(JSON.parse(raw).type==='conversation_initiation_client_data')ws.send(JSON.stringify({type:'conversation_initiation_metadata',conversation_initiation_metadata_event:{conversation_id:'conv_radio_qa'}}));
+    });
+  });
+  const btn=name=>p.getByRole('button',{name,exact:true});
+  await p.goto(origen+'/orbital-radio');
+  await btn('Escuchar originales').click();
+  await p.waitForFunction(()=>{const a=document.querySelector('audio[hidden]');return a&&!a.paused&&a.currentTime>.5;});
+  await p.evaluate(()=>{window.qaRadio=document.querySelector('audio[hidden]');window.qaSrc=window.qaRadio.src;});
+  await p.getByRole('link',{name:'Hablar con Lya y Alfi',exact:true}).click();
+  const hablar=btn('Aceptar y hablar con Lya de prueba');
+  await hablar.click();
+  await p.getByText(/Necesitas permitir el micrófono/).waitFor();
+  await p.waitForFunction(()=>!window.qaRadio.paused&&window.qaRadio.src===window.qaSrc);
+  assert.equal(conexiones,0);
+  assert.equal(await p.evaluate(()=>window.qaSolicitudes),1);
+  await p.evaluate(()=>window.qaRechazar=false);
+  rechazar=false;
+  await hablar.click();
+  await p.locator('.sbo-call').getByText(/En llamada/).waitFor();
+  const pausa=await p.evaluate(()=>({tiempo:window.qaRadio.currentTime,pausado:window.qaRadio.paused,fuente:window.qaRadio.src}));
+  assert.ok(pausa.pausado);
+  const play=p.locator('.sb-transport').getByRole('button',{name:'Reproducir',exact:true});
+  assert.ok(await play.isDisabled());
+  await play.evaluate(n=>n.click());
+  assert.equal(await p.evaluate(()=>window.qaRadio.currentTime),pausa.tiempo);
+  await canal.close({code:1011,reason:'Desconexión de prueba'});
+  await p.waitForFunction(t=>!window.qaRadio.paused&&window.qaRadio.currentTime>t&&window.qaRadio.src===window.qaSrc,pausa.tiempo);
+  assert.equal(await p.evaluate(()=>window.qaPistas[0].readyState),'ended');
+  assert.equal(cierres,1);
+  assert.equal(conexiones,1);
+  assert.deepEqual(errores,[]);
+  assert.equal(rechazar,false);
+  console.log('EST-07 radio: rechazo de permiso sin socket, recuperación, foco bloqueado y cierre 1011');
+});
