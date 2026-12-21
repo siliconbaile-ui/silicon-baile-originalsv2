@@ -19,23 +19,30 @@ test('G-01 · ascenso escalonado y centros separados, incluso bajo la galería',
   }
 });
 
-test('G-01 · grupo articulado, sombra en suelo y aterrizaje exacto en el mismo lote',()=>{
+test('G-01 · grupo articulado, sombra en suelo y aterrizaje exacto sin recrear los lotes',()=>{
   const escena=new Group(), posar=crearPublico(escena), lote=escena.children[0];
   assert.equal(posar(1),0);
-  const matrices=lote.instanceMatrix.array;
-  const inicio=matrices.slice();
+  const lotes=escena.children.slice();
+  assert.equal(lotes.length,4);
+  const sombras=lotes.find(obj=>obj.geometry.type==='PlaneGeometry');
+  const suelo=sombras.instanceMatrix.array;
+  const inicio=lotes.map(obj=>obj.instanceMatrix.array.slice());
   const inicioVuelo=posar(1,.12);
   assert.ok(inicioVuelo>0 && inicioVuelo<32);
   assert.equal(posar(1,1),32);
-  assert.ok(matrices.every(Number.isFinite));
-  assert.equal(matrices[13],inicio[13]);
-  assert.ok(matrices[29]>inicio[29]+.65);
-  const aire=matrices.slice();
+  assert.equal(sombras.count,reparto.length);
+  for(let i=13;i<suelo.length;i+=16) assert.equal(suelo[i],inicio[lotes.indexOf(sombras)][i]);
+  assert.ok(lote.instanceMatrix.array[13]>inicio[0][13]+.65);
+  const aire=lotes.map(obj=>obj.instanceMatrix.array.slice());
+  for(const data of aire)assert.ok(data.every(Number.isFinite));
   posar(1,1);
-  assert.deepEqual(matrices,aire);
+  lotes.forEach((obj,i)=>assert.deepEqual(obj.instanceMatrix.array,aire[i]));
   posar(1,0);
-  assert.deepEqual(matrices,inicio);
-  assert.equal(escena.children.length,1);
+  assert.equal(escena.children.length,lotes.length);
+  lotes.forEach((obj,i)=>{
+    assert.equal(escena.children[i],obj);
+    assert.deepEqual(obj.instanceMatrix.array,inicio[i]);
+  });
 });
 
 test('G-02 · manos y auriculares suben junto con el DJ',()=>{

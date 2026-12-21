@@ -1,7 +1,7 @@
 // Adaptado del vuelo de B2Bytes Originals · 4a93553, con autorización del proyecto.
 import { crearTraje } from '../traje-orbital';
 import { orbital } from './orbital';
-import { itinerary, flightSeconds, transferAt } from './boardingIntent';
+import { itinerary, flightSeconds, transferAt, calidadVuelo } from './boardingIntent';
 import * as T from 'three';
 
 // Puerto → Océano → apuntar a la esclusa. Los metros son escénicos.
@@ -58,7 +58,7 @@ function outside(scene) {
   scene.add(sky);
   return sky;
 }
-export function flight(canvas, route) {
+export function flight(canvas, route, onFailure) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const camera = new T.PerspectiveCamera(62, 1, 0.6, 14000);
   const scene = new T.Scene(),
@@ -512,21 +512,32 @@ export function flight(canvas, route) {
       ring.material.opacity = power * 0.49 * Math.sin(f * Math.PI);
     });
   }
-  let last;
+  let last, scale = 1;
+  const adjust = calidadVuelo();
   function resize() {
     const w = canvas.clientWidth || 1,
       h = canvas.clientHeight || 1;
     camera.aspect = w / h;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.4, Math.sqrt(1600000 / w / h)));
-    renderer.setSize(w, h, false);
-    if (last !== undefined) draw(last);
+    const ratio = Math.min(devicePixelRatio, w < 800 ? 1.5 : 2, Math.sqrt(3600000 / w / h)) * scale;
+    if (canvas.width === Math.floor(w * ratio) && canvas.height === Math.floor(h * ratio)) return false;
+    renderer.setDrawingBufferSize(w, h, ratio);
+    return true;
   }
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  resize();
   const end = point(0, 1000, -1282);
   const next = orbital(renderer, route);
-  function draw(position) {
+  const observer = new ResizeObserver(() => {
+    try {
+      if (resize() && last !== undefined) draw(last);
+    } catch { onFailure(); }
+  });
+  resize();
+  observer.observe(canvas);
+  function draw(position, deltaMs = 0) {
+    const quality = adjust(deltaMs);
+    if (quality) {
+      scale = quality;
+      resize();
+    }
     last = position;
     const { segment: t, second } = itinerary(position);
     if (second) {

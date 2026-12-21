@@ -21,9 +21,24 @@ export const etapas = [
   ['Nave madre', 'Maniobra de atraque'],
 ];
 
-// Solo cuenta el tiempo visible de vuelo. No saltar etapas tras una pestaña inactiva.
+// El reloj se reinicia al volver de segundo plano. Incluso a 1 FPS se ve
+// cada etapa (la más corta dura 1,74 s). Trata bloqueos largos como una pausa.
 export function avance(ruta, progreso, deltaMs) {
   if (!Object.hasOwn(flightSeconds, ruta)) return null;
-  const dt = Number.isFinite(deltaMs) ? Math.max(0, Math.min(deltaMs, 250)) : 0;
+  const dt = Number.isFinite(deltaMs) ? Math.max(0, Math.min(deltaMs, deltaMs > 3000 ? 250 : 1000)) : 0;
   return Math.min(1, progreso + dt / (flightSeconds[ruta] * 1000));
+}
+
+// Baja la resolución solo ante lentitud persistente. Un cuadro de compilación
+// al cambiar de escena no debería reducir la calidad del viaje entero.
+export function calidadVuelo() {
+  let lentos = 0, escala = 1;
+  return (deltaMs) => {
+    if (deltaMs > 65 && deltaMs <= 3000) lentos++;
+    else lentos = 0;
+    if (lentos < 5 || escala <= 0.5) return null;
+    lentos = 0;
+    escala = Math.max(0.5, escala - 0.25);
+    return escala;
+  };
 }

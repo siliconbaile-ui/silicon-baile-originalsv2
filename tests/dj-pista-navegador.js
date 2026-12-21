@@ -43,15 +43,15 @@ test('DJ-07 · mezclar, bailar y salir de la nave con el mismo transporte',{time
     await p.getByLabel('Añadir archivos a la lista').setInputFiles([archivo('Piloto.wav',7),archivo('Órbita.wav',24)]);
     await foto('lista');
     await btn('Mezclar con DJ Astroturista e ir a pista').click();
-    await p.locator('.sbo[data-lugar=esclusa] .sbo-pulso').waitFor();
+    await p.locator('.sb-shell:has(.sbo[data-lugar=esclusa]) .sb-player .astra-dock').waitFor();
     await btn('Ver salón').waitFor();
     await foto('baile');
     await p.waitForFunction(()=>window.platos.some(a=>!a.paused&&a.currentTime>0));
     await p.waitForFunction(()=>window.platos.filter(a=>!a.paused).length===2);
     await p.locator('.sb-now strong').filter({hasText:'Órbita.wav'}).waitFor();
-    await btn('Pausa o reproducción DJ').click();
+    await btn('Pausar').click();
     assert.ok(await p.evaluate(()=>window.platos.every(a=>a.paused)));
-    await btn('Pausa o reproducción DJ').click();
+    await btn('Reproducir').click();
     await p.getByRole('link',{name:'Volver al observatorio'}).click();
     await p.waitForFunction(()=>!document.querySelector('.sbo')&&window.platos.some(a=>!a.paused&&a.currentTime>2));
     assert.equal(await p.locator('.sb-now strong').textContent(),'Órbita.wav');

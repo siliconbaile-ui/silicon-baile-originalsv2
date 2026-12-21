@@ -18,6 +18,7 @@ export default function Embarque({ alLlegar }) {
   const [directo, omitir] = useState(() => matchMedia(reducir).matches);
   const [pausado, pausar] = useState(false);
   const [estado, indicar] = useState('cargando');
+  const [intento, reintentar] = useState(0);
   const [fx, activar] = useState(false);
   const [sinEfectos, fallar] = useState(false);
   const [tramo, mostrar] = useState(0);
@@ -52,24 +53,32 @@ export default function Embarque({ alLlegar }) {
     const canvas = lienzo.current;
     salto.current?.focus({ preventScroll:true });
     let vigente = true;
-    const perder = () => { if (vigente) indicar('fallo'); };
+    const aviso = setTimeout(() => { if (vigente) indicar('demora'); }, 8000);
+    const perder = () => {
+      if (!vigente) return;
+      vigente = false;
+      clearTimeout(aviso);
+      indicar('fallo');
+    };
     canvas.addEventListener('webglcontextlost', perder);
     import('./lift').then(({ flight }) => {
       if (!vigente) return;
-      const escena = flight(canvas, ruta);
+      const escena = flight(canvas, ruta, perder);
       motor.current = escena;
-      escena.draw(0);
-      indicar('listo');
+      escena.draw(tiempo.current);
+      clearTimeout(aviso);
+      if (vigente) indicar('listo');
     }).catch(perder);
     return () => {
       vigente = false;
+      clearTimeout(aviso);
       canvas.removeEventListener('webglcontextlost', perder);
       motor.current?.dispose();
       motor.current = null;
       sonido.current?.close();
       sonido.current = null;
     };
-  }, [ruta]);
+  }, [ruta, intento]);
 
   useEffect(() => {
     if (!fx || ocupado || parado) sonido.current?.pause();
@@ -81,14 +90,20 @@ export default function Embarque({ alLlegar }) {
     if (!ruta || parado) return;
     let id, anterior, fase = itinerary(tiempo.current).leg;
     function dibujar(ahora) {
-      if (document.hidden || !motor.current) return;
-      const p = avance(ruta, tiempo.current, ahora - (anterior ?? ahora));
+      if (!motor.current) return;
+      if (document.hidden) {
+        anterior = undefined;
+        id = requestAnimationFrame(dibujar);
+        return;
+      }
+      const deltaMs = ahora - (anterior ?? ahora);
+      const p = avance(ruta, tiempo.current, deltaMs);
       anterior = ahora;
-      tiempo.current = p;
       const { leg, second, fade } = itinerary(p);
-      if (fase !== leg) { fase = leg; mostrar(leg); }
       try {
-        const altura = motor.current.draw(p);
+        const altura = motor.current.draw(p, deltaMs);
+        tiempo.current = p;
+        if (fase !== leg) { fase = leg; mostrar(leg); }
         cota.current.textContent = second ? 'En órbita' : Math.round(altura) + ' m';
         barra.current.style.transform = 'scaleX(' + p + ')';
         halo.current.style.opacity = fade;
@@ -100,6 +115,14 @@ export default function Embarque({ alLlegar }) {
     id = requestAnimationFrame(dibujar);
     return () => cancelAnimationFrame(id);
   }, [ruta, parado, fx, ocupado]);
+
+  // Aprovechar el tramo en órbita para descargar el destino sin montar un
+  // segundo contexto WebGL. Ahorrar datos si el dispositivo lo solicita.
+  useEffect(()=>{
+    if(tramo!==3 || parado || navigator.connection?.saveData)return;
+    void import('../SalonOrbital').catch(()=>{});
+    void import('../salon-3d').catch(()=>{});
+  },[tramo,parado]);
 
   function efectos() {
     if (ocupado) return;
@@ -127,13 +150,18 @@ export default function Embarque({ alLlegar }) {
         </button>)}</div>
       <label><input type="checkbox" checked={directo} onChange={e=>omitir(e.target.checked)}/>Entrar sin animación</label>
     </div> : <>
-      <canvas ref={lienzo} aria-hidden="true"/>
+      <canvas key={intento} ref={lienzo} aria-hidden="true"/>
       <div className="sb-halo" ref={halo}/>
       <div className="sb-panel-vuelo">
         <div className="sb-telemetria"><small>0{tramo+1} / 05 · {etapas[tramo][0]}</small><span ref={cota}/></div>
-        <h1 aria-live="polite">{estado === 'fallo' ? 'Vuelo 3D no disponible' : estado === 'listo' ? etapas[tramo][1] : 'Preparando el vuelo…'}</h1>
+        <h1 aria-live="polite">{estado === 'fallo' ? 'Vuelo 3D interrumpido' : estado === 'demora' ? 'El vuelo aún está cargando…' : estado === 'listo' ? etapas[tramo][1] : 'Preparando el vuelo…'}</h1>
         <div className="sb-traza"><i ref={barra}/></div>
         <div className="sb-mandos-vuelo">
+          {(estado === 'fallo' || estado === 'demora') && <button onClick={() => {
+            indicar('cargando');
+            activar(false);
+            reintentar(n => n + 1);
+          }}>Reintentar vuelo</button>}
           {estado === 'listo' && <>
             <button onClick={()=>pausar(!pausado)} aria-label={pausado?'Reanudar vuelo':'Pausar vuelo'}>{pausado?<Play/>:<Pause/>}{pausado?'Reanudar':'Pausa'}</button>
             {!ocupado && !sinEfectos && <button onClick={efectos} aria-label="Sonido de vuelo" title="Sonido de vuelo" aria-pressed={fx}>{fx?<Volume2/>:<VolumeX/>}</button>}

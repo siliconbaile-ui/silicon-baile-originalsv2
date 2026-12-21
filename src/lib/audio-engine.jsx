@@ -221,8 +221,16 @@ export default function AudioEngine({ children }) {
     motorDj.current=crearDj(verDj,data.volume/100,undefined,id=>escucharBanco({data:{id}}));
     motorDj.current.iniciar(lista,indice,desde);
   }
+  function aplicarColaDj(lista,decision){
+    if(!motorDj.current)return false;
+    if(!lista.length && (decision==='saltar' || dj?.estado==='ended')){
+      pararDj();
+      return true;
+    }
+    return motorDj.current.actualizarCola(lista,decision);
+  }
   const value = {
-    dj,seleccionDj,elegirDj,mezclar,pararDj,
+    dj,seleccionDj,elegirDj,mezclar,pararDj,aplicarColaDj,volumen:data.volume/100,
     current, cola, status, time, duration, error, estacion, toggle, step, locucion, refrescarEstacion,
     pausar: () => { el.current?.pause(); },
     seek: s => { if (current?.kind === 'archivo' && !presentando.current) { el.current.currentTime = s; setTime(s); } },

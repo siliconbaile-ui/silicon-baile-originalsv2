@@ -99,8 +99,18 @@ export function orbital(renderer, route) {
   );
   lights.scale.setScalar(0.9);
   sky.add(lights);
-  const worldMap = new T.TextureLoader().load(atlas);
-  textures.push(worldMap);
+  // Océano con nubes y atmósfera mientras llega la imagen, incluso sin red.
+  // Una respuesta tardía nunca debe volver a enlazar una textura ya liberada.
+  const ocean = new T.DataTexture(new Uint8Array([4, 25, 63, 255]), 1, 1);
+  ocean.needsUpdate = true;
+  const land = { value: ocean };
+  let disposed = false;
+  const worldMap = new T.TextureLoader().load(atlas, (map) => {
+    if (!disposed) land.value = map;
+  }, undefined, () => {
+    if (!disposed) land.value = ocean;
+  });
+  textures.push(ocean, worldMap);
   const earth = new T.SphereGeometry(1, 144, 96);
   const vertexShader = `varying vec2 q;varying vec3 n;varying vec3 dir;
     void main(){vec4 p=modelMatrix*vec4(position,1.);dir=cameraPosition-p.xyz;
@@ -109,7 +119,7 @@ export function orbital(renderer, route) {
     scene,
     earth,
     new T.ShaderMaterial({
-      uniforms: { land: { value: worldMap }, sun: { value: sunDir } },
+      uniforms: { land, sun: { value: sunDir } },
       vertexShader,
       fragmentShader: `varying vec2 q;varying vec3 n;varying vec3 dir;uniform sampler2D land;uniform vec3 sun;
     float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
@@ -433,6 +443,7 @@ export function orbital(renderer, route) {
     renderer.render(scene, eye);
   }
   function dispose() {
+    disposed = true;
     const resources = new Set([...textures, ...batches]);
     scene.traverse((o) => {
       if (o.geometry) resources.add(o.geometry);

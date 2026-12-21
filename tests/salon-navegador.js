@@ -40,7 +40,7 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
   await p.locator('.sbo[data-vista="3d"]').waitFor();
   await p.locator('canvas[data-tripulacion="b2bytes"]').waitFor();
   for(const [zona,planos] of [['Pista',['Balcón','Galería de estribor','Pista central']],['Mando',['Vista al club','Contraplano desde popa','Mirador']],
-    ['Consola',['Mezclador','Escenario']],['Estudio',['Lya','Alfi','Mesa']]]) {
+    ['Consola',['Mezclador','Desde la cabina','Escenario']],['Estudio',['Lya','Alfi','Mesa']]]) {
     await btn(zona).click();
     for(const nombre of planos) {
       await btn('Cambiar plano a '+nombre).click();
@@ -65,6 +65,11 @@ test('Salón · dos pisos, revisión de vídeo local y toma con dispositivo sint
   await mezcla.getByRole('slider',{name:'Crossfader'}).focus();
   await p.keyboard.press('End');
   await mezcla.getByText('A 0% · B 100%',{exact:true}).waitFor();
+  const djManual=p.locator('canvas[data-dj-modelo=blender][data-dj-gesto=manual]');
+  await djManual.and(p.locator('[data-dj-fader="1.00"]')).waitFor({state:'attached'});
+  await p.keyboard.press('Home');
+  await mezcla.getByText('A 100% · B 0%',{exact:true}).waitFor();
+  await djManual.and(p.locator('[data-dj-fader="0.00"]')).waitFor({state:'attached'});
   assert.equal(await mezcla.getByRole('button',{name:/Enviar secuencia/}).count(),0);
   await foto(p,'mezcla-local');
   const elementos=await audio.elementHandles();

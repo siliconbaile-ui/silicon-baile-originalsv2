@@ -1,6 +1,75 @@
 import * as T from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 
+// Un mapa de luz sobre el pavimento conserva los reflejos difusos en móvil.
+// La posición de cada luminaria está en metros respecto del centro de la pista.
+function luzCubierta(ctx, ancho, alto) {
+  ctx.translate(ancho / 2, alto / 2);
+  ctx.scale(ancho / 18, alto / 18);
+  function reflejo(x, z, radio, largo, color) {
+    ctx.save();
+    ctx.translate(x, z);
+    ctx.scale(radio, largo);
+    const gradiente = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gradiente.addColorStop(0, color + 'aa');
+    gradiente.addColorStop(.23, color + '63');
+    gradiente.addColorStop(.52, color + '22');
+    gradiente.addColorStop(1, color + '00');
+    ctx.fillStyle = gradiente;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (const lado of [-1, 1]) {
+    const tono = lado < 0 ? '#ffb56f' : '#74bde4';
+    reflejo(lado * 1.6, -2.4, 2.9, 4, tono);
+    for (const z of [-1.8, 1.4, 4.9]) {
+      reflejo(lado * 4.76, z, 1.8, 2.1, '#efa063');
+      reflejo(lado * 4.76, z, .21, 1.7, '#ffdfa7');
+    }
+    for (const z of [1.4, 4.25]) reflejo(lado * 6.1, z, .42, 2.7, tono);
+    reflejo(lado * 1.08, 7, .32, 2.1, '#ffcf8c');
+  }
+  // Doble halo de la cornisa y divisiones de latón enrasadas en el anillo.
+  for (const radio of [3.36, 4.48]) {
+    const arco = ctx.createRadialGradient(0, 0, radio - .46, 0, 0, radio + .46);
+    arco.addColorStop(0, '#ffc47c00');
+    arco.addColorStop(.42, '#ffc47c2a');
+    arco.addColorStop(.5, '#ffdfa667');
+    arco.addColorStop(.58, '#ffc47c2a');
+    arco.addColorStop(1, '#ffc47c00');
+    ctx.strokeStyle = arco;
+    ctx.lineWidth = .92;
+    ctx.beginPath();
+    ctx.arc(0, 0, radio, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let marca = 0; marca < 96; marca++) {
+    ctx.rotate(Math.PI / 48);
+    ctx.fillStyle = marca % 4 === 0 ? '#ffeed9ed' : '#e2aa7285';
+    ctx.fillRect(3.78, -.014, marca % 4 === 0 ? .32 : .11, .028);
+  }
+}
+
+function vidrio(ctx, ancho, alto) {
+  const luz = ctx.createLinearGradient(0, 0, 0, alto);
+  luz.addColorStop(0, '#efc497');
+  luz.addColorStop(.07, '#c6e0ed75');
+  luz.addColorStop(.5, '#5686ae52');
+  luz.addColorStop(.9, '#82b4ddbd');
+  luz.addColorStop(1, '#ecf7ff');
+  ctx.fillStyle = luz;
+  ctx.fillRect(0, 0, ancho, alto);
+  const reflejo = ctx.createLinearGradient(0, 0, ancho, alto / 2);
+  for (const inicio of [.08, .24, .67]) {
+    reflejo.addColorStop(inicio, '#ffffff00');
+    reflejo.addColorStop(inicio + .008, '#fff5ddac');
+    reflejo.addColorStop(inicio + .13, '#e5f6ff00');
+  }
+  ctx.fillStyle = reflejo;
+  ctx.fillRect(0, 0, ancho, alto);
+}
+
 // El vidrio del mirador se orienta hacia la pista. La carta es una ilustración local.
 function carta(c,w,h) {
   const cielo=c.createLinearGradient(0,0,w,h);
@@ -34,7 +103,15 @@ function carta(c,w,h) {
 export function arquitectura({ mundo, render, objeto, dibujo, caja, halo, cilindro, cobre, ambar, negro, azul, nogal, cristal, blanco }) {
   const pi=Math.PI;
   const acero = new T.MeshStandardMaterial({color:0x373344,metalness:.52,roughness:.33});
-  const lateral=new T.MeshBasicMaterial({color:0x86bdcd,transparent:true,opacity:.11,depthWrite:false,side:T.DoubleSide});
+  const lateral=new T.MeshBasicMaterial({
+    map:dibujo(256,128,vidrio), transparent:true,opacity:.28,depthWrite:false,
+  });
+  const luzSuelo = new T.MeshBasicMaterial({
+    map:dibujo(1024,1024,luzCubierta), transparent:true, depthWrite:false,
+    blending:T.AdditiveBlending, toneMapped:false, opacity:.56,
+  });
+  const pavimento = objeto(new T.PlaneGeometry(18,18), luzSuelo, 0,.009,5);
+  pavimento.rotation.x = -pi / 2;
   const arco=new T.TorusGeometry(9.06,.14,8,80,pi);
   const filo=new T.TorusGeometry(8.86,.019,6,80,pi);
   // Costillas continuas de los dos costados y ventanas del entrepiso.
@@ -56,10 +133,55 @@ export function arquitectura({ mundo, render, objeto, dibujo, caja, halo, cilind
       caja(lateral,s*4.71,4.06,z,.022,.81,5.1);
       for(let i=-3;i<=3;i++) caja(acero,s*4.72,3.98,z+i*.82,.055,1.05,.055);
     }
-    // Continuación de la galería sobre la entrada, para la contravista de Mando.
-    caja(negro,s*7.6,5.08,13.2,2.52,1.33,.1);
-    for(let i=0;i<11;i++) caja(i%3?cobre:ambar,s*(6.45+.235*i),5.08,13.12,.04,1.2,.03);
+    // Zanca y pasamanos desde la cubierta inferior hasta los dos descansos.
+    // Los montantes quedan fuera de la banda transitable de 5,59 a 7,53 m.
+    const pendiente = Math.atan2(3.6, 6.12);
+    for (const x of [5.23,7.88]) {
+      caja(lateral,s*x,2.26,1.73,.025,.77,7.04,pendiente);
+      caja(negro,s*x,1.69,1.73,.129,.25,7.09,pendiente);
+      caja(cobre,s*x,1.79,1.73,.14,.058,7.09,pendiente);
+      caja(ambar,s*x,2.635,1.73,.08,.018,7.09,pendiente);
+    }
+    for (let i=0; i<14; i++) {
+      const altura = .16 + i*.227;
+      const z = 4.47 - i*.397;
+      caja(acero, s*5.218, altura/2, z, .035, altura, .32);
+      caja(cobre, s*5.191, altura/2, z, .028, altura, .029);
+    }
+    // Suspendida bajo la pasarela, la línea clara se refleja en la pista.
+    caja(negro,s*4.744,3.25,9.88,.16,.17,10.16);
+    caja(cobre,s*4.655,3.237,9.88,.021,.083,10.16);
+    caja(blanco,s*4.638,3.247,9.88,.014,.018,10.16);
+    for(const z of [6.4,9.25,12.2,14.65]) {
+      caja(negro,s*4.74,3.136,z,.26,.071,.39);
+      caja(ambar,s*4.74,3.088,z,.16,.025,.23);
+    }
+    // Ojo de buey panorámico. Dos costados biselados dejan Saturno en el eje.
+    caja(negro,s*7.1,6.96,16.67,3.96,6.8,.28);
+    caja(nogal,s*7.1,6.96,16.495,3.73,6.7,.052);
+    for (let i=0;i<16;i++) {
+      caja(acero,s*(5.38+i*.23),6.96,16.433,.105,6.6,.049);
+    }
+    caja(cobre,s*5.13,5.57,16.36,.181,4.18,.31);
+    caja(ambar,s*5.02,5.57,16.36,.043,4.18,.25);
+    caja(cobre,s*4.4,8.38,16.36,.18,2.14,.31,0,0,s*pi/4);
+    caja(ambar,s*4.292,8.32,16.36,.044,2.12,.25,0,0,s*pi/4);
+    halo(s*5.04,5.87,16.18,2.4,6.2,0xffb161,.43).rotation.y=pi;
+    // La estrella de cuatro puntas está en relieve sobre la placa de popa.
+    const x = s*6.97;
+    caja(cobre,x,5.72,16.408,2.18,3.47,.088);
+    caja(negro,x,5.72,16.33,2.09,3.37,.113);
+    for (const i of [-1,1]) {
+      caja(ambar,x+i*.99,5.72,16.249,.017,3.24,.037);
+      for (const j of [-1,1]) {
+        caja(blanco,x+i*.34,5.72+j*.086,16.24,.675,.033,.052,0,0,-i*j*.239);
+        caja(ambar,x+i*.079,5.72+j*.475,16.24,.032,.912,.052,0,0,i*j*.164);
+      }
+    }
+    halo(x,5.72,16.187,2.6,3.12,0xffad69,.49).rotation.y=pi;
   }
+  caja(cobre,0,9.12,16.36,7.37,.19,.31);
+  caja(ambar,0,9.007,16.36,7.37,.03,.25);
   caja(nogal,0,3.4,15.78,17.92,.28,2.26);
   caja(cobre,0,3.5,14.62,17.88,.09,.067);
   caja(ambar,0,3.26,14.63,17.88,.027,.03);
@@ -125,6 +247,7 @@ export function arquitectura({ mundo, render, objeto, dibujo, caja, halo, cilind
       mundo.add(espejo);
     }
     if(espejo) espejo.visible=activo;
+    luzSuelo.opacity=espejo?.visible ? .34 : .56;
   }
   return { reflejar, liberar:()=>espejo?.getRenderTarget().dispose() };
 }

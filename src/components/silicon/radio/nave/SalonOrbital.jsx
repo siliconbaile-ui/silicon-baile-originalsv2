@@ -1,20 +1,24 @@
+import { MixPanel } from '../../player/mix-panel';
 import { fragmentosDeVoz } from '@/lib/salon-voz';
 import { transcribir } from '@/lib/acta-consentimiento';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import EtapaNave from './EtapaNave';
+import { cargarEscena } from './carga-salon';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import MandoPaseo from './MandoPaseo';
-import { Footprints, Aperture, FileText, LockKeyhole } from 'lucide-react';
+import { RotateCw, Footprints, Aperture, FileText, LockKeyhole } from 'lucide-react';
 import { planos } from './planos';
 import { ArrowLeft, AudioLines, ChevronRight, Crosshair, Disc3, Film, Headphones, Map, Mic, Orbit, Pause, PhoneOff, Play, X } from 'lucide-react';
 import { useAgentCall } from '@/lib/agent-call';
+import { protegeVoz } from '@/lib/dj-auto';
 import { useAudio } from '@/lib/audio-engine';
 import TomaLocal from './TomaLocal';
 import Voces from './Voces';
 import './salon.css';
 import tripulacion from '../../art/tripulacion.webp?no-inline';
 
-const ActaLlamada = lazy(() => import('../../agent/ActaLlamada'));
-const DjBooth = lazy(() => import('../../DjBooth'));
+const cargarActaLlamada = () => import('../../agent/ActaLlamada');
+const cargarDjBooth = () => import('../../DjBooth');
 
 const zonas = [
   { id:'esclusa', nombre:'Pista', piso:'01', area:'02 · Silicon Baile', icono:Orbit, titulo:'Salón orbital',
@@ -137,6 +141,14 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
   const [bailando,bailar]=useState(false);
   const [frase, pasar]=useState(0);
   const [vista, elegir]=useState('pendiente');
+  const [intento, reiniciar]=useState(0);
+  const respaldo=useRef(null);
+  const fallo3d=({demora:'El 3D tarda en cargar',fallo:'3D no disponible',interrumpido:'3D interrumpido'})[vista];
+  function reintentar() {
+    verMapa(false);
+    elegir('pendiente');
+    reiniciar(i=>i+1);
+  }
   const [mapa, verMapa]=useState(false);
   const [panel, abrir]=useState(entradaVoz?'guia':'');
   const [revisando,revisar]=useState(false);
@@ -194,15 +206,26 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     document.addEventListener('visibilitychange',visibilidad);
     return ()=>{document.removeEventListener('visibilitychange',visibilidad);fin();};
   },[]);
-  const {status,dj,current,analyser,toggle,step,seek}=useAudio();
+  const {status,dj,analyser,seek,current}=useAudio();
+  const tempo=useRef(null);
+  const mesaManual=useRef(null);
+  const moverFader=useCallback(estado=>{
+    mesaManual.current=estado;
+    motor.current?.invalidar();
+  },[]);
   const proxima=dj && (dj.lista[dj.indice+1] || (dj.bucle && dj.lista[0]));
   const adelantar=dj && proxima && dj.lista.length>1 && status==='playing' &&
     !dj.cruce && dj.duracion-dj.tiempo>12;
-  const estadoDj=status==='error'?'Error de audio':status==='ended'?'Fin de la lista':
-    status==='paused'?'En pausa':status!=='playing'?'Cargando':dj?.cruce?'Fundido':dj?.protegeVoz?'Voz sin solapar':'Mezclando';
+  const setOpenMix=useContext(MixPanel);
+  const disponible=!!dj && !llamada.activa && !finVoz;
+  useEffect(()=>{
+    if(!disponible || !setOpenMix) return;
+    setOpenMix(()=>()=>abrir('mezcla'));
+    return ()=>setOpenMix(null);
+  },[disponible,setOpenMix]);
   const ocupado=llamada.activa || ['loading','playing','buffering'].includes(status);
   const zona=zonas.find(z=>z.id===lugar);
-  const plano=mapa || vista==='plano';
+  const plano=mapa || !!fallo3d;
   const quieto=pausa || reducido || oculto || plano || Boolean(panel);
   const habla=llamada.estado==='en_llamada' && llamada.hablando && !llamada.escuchaPrivada;
 
@@ -255,42 +278,32 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     if (fotos) { abrir(''); verMapa(false); }
   }
   useEffect(()=>{
-    opciones.current={paseo, alPiso:nivelar, alAcercar:acercar, alFlotar:flotar, alMover:bailar,
+    opciones.current={paseo,respaldo,tempo:tempo.current,canales:dj?.canales,cruce:dj?.cruce,consola:dj?.consola,mesaManual,
+      esVoz:llamada.activa || (dj?dj.vozActual:protegeVoz(current)),bpm:Number(current?.bpm), alPiso:nivelar, alAcercar:acercar, alFlotar:flotar, alMover:bailar,
       bloquearPaseo:pausa || oculto || plano || Boolean(panel), lugar,encuadre,bailando,quieto,habla,nivel:llamada.nivel,voz:llamada.vozAudible,musica:status==='playing'?analyser():null,sonando:status==='playing'};
-    if (pistaPendiente.current && paseo && !panel && !plano) {
+    if (pistaPendiente.current && motor.current && paseo && !panel && !plano) {
       pistaPendiente.current=false;
       motor.current?.aPista();
       escena.current?.focus({preventScroll:true});
     }
     motor.current?.invalidar();
-  },[paseo,pausa,oculto,plano,panel,lugar,encuadre,bailando,quieto,habla,llamada.nivel,llamada.vozAudible,status,analyser]);
+  },[paseo,pausa,oculto,plano,panel,lugar,encuadre,bailando,quieto,habla,llamada.nivel,llamada.vozAudible,llamada.activa,status,analyser,current,dj,vista]);
   useEffect(()=>{
     const m=matchMedia('(prefers-reduced-motion: reduce)');
     const movimiento=()=>reducir(m.matches);
     const visibilidad=()=>ocultar(document.hidden);
     m.addEventListener('change',movimiento);
     document.addEventListener('visibilitychange',visibilidad);
-    let vigente=true;
-    escena.current.focus({preventScroll:true});
-    function perder() {
-      if (!vigente) return;
-      motor.current?.eliminar();
-      motor.current=null;
-      elegir('plano');
-    }
-    import('./salon-3d').then(({montarSalon})=>{
-      if (!vigente) return;
-      motor.current=montarSalon(escena.current,opciones,perder);
-      elegir('3d');
-    }).catch(perder);
     return ()=>{
-      vigente=false;
-      motor.current?.eliminar();
-      motor.current=null;
       m.removeEventListener('change',movimiento);
       document.removeEventListener('visibilitychange',visibilidad);
     };
   },[]);
+  useEffect(()=>{
+    const canvas=escena.current;
+    if(!dialogo.current.open)canvas.focus({preventScroll:true});
+    return cargarEscena({canvas, motor, opciones, estado:elegir, cargar:()=>import('./salon-3d')});
+  },[intento]);
   const volverAlPaseo=useRef(false);
   useEffect(()=>{
     if (panel) {
@@ -334,7 +347,7 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
   const ultimo=llamada.mensajes.at(-1);
   const tituloPanel=panel==='acta'?'Transcripción y acta':panel==='guia'?(llamada.activa && llamada.voz==='lya'?'Lya':'Lya y Alfi'):panel==='corte'?'SB001 · Revisión local':panel==='mezcla'?'Mi mezcla privada':'Mi toma privada';
   return <section className="sbo" aria-label="Salón de Silicon Baile" data-vista={plano?'plano':vista} data-lugar={lugar} data-paseo={paseo || ''} data-plano={encuadre} data-suspension={!!paseo && flota}>
-    <canvas ref={escena} tabIndex={0} className="sbo-lienzo" aria-label="Interior 3D. Arrastra 360°. R para dar media vuelta. Flechas para recorrer."/>
+    <canvas key={intento} ref={escena} tabIndex={0} className="sbo-lienzo" aria-label="Interior 3D. Arrastra 360°. R para dar media vuelta. Flechas para recorrer."/>
     {plano && <div className="sbo-mapa" aria-label="Mapa de la nave">
       <button onClick={()=>ir('mando')}><LockKeyhole/>01 · Mando privado · Exterior</button>
       <button onClick={()=>ir('puente')}>03 Crear<br/>Estudio</button>
@@ -346,10 +359,12 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
       <a href="#observatorio" onClick={salir} aria-label="Volver al observatorio"><ArrowLeft/><span>Observatorio</span></a>
       <div className="sbo-title"><small>{paseo?(flota?'Gravedad cero':'A bordo'):zona.area} · Piso {paseo?piso:zona.piso}</small>
         <h1>{paseo ? (zonas.find(z=>z.id===cerca)?.titulo || (paseo==='cowork'?'Cowork':'Recepción')) : zona.titulo}</h1>
+        {fallo3d && <small role="status">{fallo3d} · Mapa 2D</small>}
         {cargado && !plano && <small>{cargado}</small>}
         {lugar==='esclusa' && !plano && <small>Figurantes digitales</small>}
         {lugar==='mando' && <small>{plano?'Volver a la pestaña de B2Bytes':'Exterior · Acceso privado'}</small>}</div>
       <div className="sbo-row">
+        {fallo3d && <button onClick={reintentar} aria-label="Reintentar 3D" title="Reintentar 3D" className="sbo-primary" style={{width:'auto',paddingInline:10}}><RotateCw/>3D</button>}
         <button onClick={()=>abrir('corte')} aria-label="Ver corte local SB001" title="Ver corte local SB001"><Film/></button>
         {vista==='3d' && <>
           {!plano && <button onClick={()=>motor.current?.centrar()} aria-label="Centrar vista" title="Centrar vista"><Crosshair/></button>}
@@ -358,12 +373,17 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
         {!reducido && !plano && <button aria-label={pausa?'Reanudar sala':'Pausar sala'} title={pausa?'Reanudar sala':'Pausar sala'} onClick={()=>pausar(!pausa)}>{pausa?<Play/>:<Pause/>}</button>}
       </div>
     </div>
-    {vista==='pendiente' && <p role="status" className="sbo-load">Abriendo el salón…</p>}
+    {vista==='pendiente' && !mapa && <div className="sbo-load sbo-row">
+      <span role="status">Abriendo el salón…</span>
+      <button onClick={()=>verMapa(true)}><Map/>Mapa 2D</button>
+    </div>}
     {vista==='3d' && !plano && !paseo && !(cargado && lugar==='puente') &&
       <button className="sbo-lente" onClick={()=>{bailar(false);encuadrar(siguiente);}}
         aria-label={'Cambiar plano a '+planos[lugar][siguiente][0]} title={'Ver '+planos[lugar][siguiente][0]}>
         <Aperture/>{planos[lugar][siguiente][0]}
       </button>}
+    {vista==='3d' && !plano && paseo && <span className="astra-tempo" ref={tempo} />}
+    <div className={paseo?'astra-strip':'astra-free'}>
     {vista==='3d' && !plano && <button className="sbo-lente sbo-girar" onClick={()=>motor.current?.girar()} aria-label="Mirar atrás" title="Media vuelta · R"><Orbit/>360° · Girar</button>}
     {vista==='3d' && !plano && !paseo && lugar==='esclusa' && <button className="sbo-lente sbo-bailar" aria-pressed={bailando} onClick={()=>ir('esclusa',!bailando)}>{bailando?'Ver salón':'Bailar'}</button>}
     {vista==='3d' && !plano && !paseo && <button className="sbo-lente sbo-andar" title="Explorar a pie" onClick={caminar}><Footprints/>Caminar</button>}
@@ -373,12 +393,8 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
     {vista==='3d' && !plano && paseo && !llamada.activa && !finVoz && adelantar &&
       <button className="sbo-lente sbo-mezclar" title="Avanzar a los últimos 10 segundos de este tema"
         onClick={()=>seek(dj.duracion-10)}>{dj.protegeVoz?'Ir al relevo':'Ir al fundido'}</button>}
+    </div>
     <div className="sbo-base">
-      {dj && !llamada.activa && !finVoz && <div className="sbo-pulso">
-        <button aria-label="Abrir mi sesión DJ" title={proxima?`Después · ${proxima.titulo}`:undefined} onClick={()=>abrir('mezcla')}><Disc3/><span><small>DJ Astroturista · {estadoDj}</small>{current.titulo}</span></button>
-        <button aria-label="Pausa o reproducción DJ" onClick={toggle}>{status==='playing'?<Pause/>:<Play/>}</button>
-        <button aria-label="Siguiente tema" onClick={()=>step(1)}><ChevronRight/></button>
-      </div>}
       {finVoz && <button className="sbo-acta" onClick={()=>{revisar(true);abrir('acta');}}><FileText/>Transcripción y acta</button>}
       {!paseo && (!plano || lugar==='mando') && !llamada.activa && !finVoz && !dj && <div className="sbo-relato">
         <button onClick={()=>pasar(1-frase)} aria-label="Cambiar turno de la guía">
@@ -432,13 +448,11 @@ export default function SalonOrbital({ catalogo, entradaVoz=false, llegada=null 
         <details><summary>Leer conversación</summary>
           <div className="sb-subtitulos whitespace-pre-wrap">{transcribir(llamada.mensajes,duo)}</div>
         </details>
-        <Suspense fallback={<p role="status">Abriendo transcripción…</p>}>
-          <ActaLlamada duo={duo} mensajes={llamada.mensajes}/>
-        </Suspense>
+        <EtapaNave cargar={cargarActaLlamada} nombre="la transcripción" salida={()=>abrir('')}
+          parametros={{duo,mensajes:llamada.mensajes}}/>
       </div>}
-      {panel==='mezcla' && <Suspense fallback={<p role="status">Abriendo la consola…</p>}>
-        <DjBooth catalogo={catalogo} local bailar={irAPista}/>
-      </Suspense>}
+      {panel==='mezcla' && <EtapaNave cargar={cargarDjBooth} nombre="la consola" salida={()=>abrir('')}
+        parametros={{catalogo,local:true,bailar:irAPista,alMezclarAMano:moverFader}}/>}
       <TomaLocal ocupado={ocupado} abierto={panel==='toma'} cuidar={cuidar} objetivo={objetivo} escribir={escribir}/>
       <Referencia visible={panel==='corte'} ocupado={ocupado} mostrarFotos={mostrarFotos} cargado={cargado} disponible={vista==='3d'}/>
     </dialog>

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { MixPanel } from './player/mix-panel';
 import { useRouterState } from '@tanstack/react-router';
 import SiliconSession from '@/lib/silicon-session';
 import AudioEngine from '@/lib/audio-engine';
@@ -11,13 +13,14 @@ import StackFooter from '@/components/silicon/StackFooter';
 import Vistas from './Vistas';
 
 export default function SiliconShell({ children }) {
+  const [openMix, setOpenMix] = useState(null);
   const path = useRouterState({ select: state => state.location.pathname });
   const room = path.startsWith('/agent-connect') || path === '/the-club';
   const station = path === '/orbital-radio';
   const radio = station || path === '/a-la-carta' || path.startsWith('/episodios/');
   const active = path === '/servicios' ? 'Servicios' : path.startsWith('/control') ? 'Control interno' : path === '/podcast-factory' ? 'Podcast Factory' : path === '/meeting-studio' ? 'Meeting Studio' : path === '/continuidad' ? 'Continuidad' : path.startsWith('/radio-ops') ? 'Radio Ops'
     : room ? (path === '/the-club' ? 'The Club' : 'Agent Connect') : radio ? 'Orbital Radio' : 'Startup Connect';
-  return <SiliconSession><AudioEngine><AgentCallProvider><div className={`sb-shell ${room ? 'sb-room-mode' : station ? 'sb-radio-mode' : ''}`}>
+  return <SiliconSession><AudioEngine><AgentCallProvider><MixPanel.Provider value={setOpenMix}><div className={`sb-shell ${room ? 'sb-room-mode' : station ? 'sb-radio-mode' : ''}`}>
     <a href="#contenido" className="sb-skip">Ir al contenido</a><Header mode={room ? 'room' : radio ? 'radio' : 'network'} roomName={room || !radio ? active : undefined} station={station} />
     <div className="sb-body">
       <aside className="sb-sidebar"><Navigation active={active} /></aside>
@@ -26,6 +29,6 @@ export default function SiliconShell({ children }) {
         <StackFooter />
       </div>}
     </div>
-    <PlayerBar room={room} station={station} /><PrototypeDialog active={active} /><AgentCallDock />
-  </div></AgentCallProvider></AudioEngine></SiliconSession>;
+    <PlayerBar openMix={openMix} room={room} station={station} /><PrototypeDialog active={active} /><AgentCallDock />
+  </div></MixPanel.Provider></AgentCallProvider></AudioEngine></SiliconSession>;
 }

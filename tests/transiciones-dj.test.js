@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {crearDj, pistasLocales, protegeVoz} from '../src/lib/dj-auto.js';
+import {colaDeRelevo, crearDj, pistasLocales, protegeVoz} from '../src/lib/dj-auto.js';
 
 const musica={id:'m',titulo:'Mar'};
 const voz={id:'v',titulo:'Bitácora',modoDj:'voz'};
@@ -171,4 +171,155 @@ test('DJ-07.2 · el segundo plato no se reinicia si la pista termina durante pla
   b.onplaying();
   assert.equal(leer().estado,'playing');
   assert.equal(b.intentos,1);
+});
+
+function relojDeEnsayo(t){
+  t.mock.timers.enable({apis:['Date','setInterval']});
+  t.after(()=>t.mock.timers.reset());
+  return ms=>{
+    // Advance the date independently of the timer callback scheduler.
+    t.mock.timers.setTime(Date.now()+ms);
+    t.mock.timers.tick(45);
+  };
+}
+
+test('EST-01 · una firma que no responde reintenta una vez e ignora la respuesta vencida',async t=>{
+  const avanzarReloj=relojDeEnsayo(t);
+  const firmas=[];
+  const {a,leer}=cabina(t,[banco,musica],()=>new Promise(ok=>firmas.push(ok)));
+  avanzarReloj(5000);
+  assert.equal(leer().espera,'demora');
+  avanzarReloj(7000);
+  assert.equal(firmas.length,2);
+  assert.equal(leer().espera,'reintento');
+  firmas[0]('https://example.invalid/vencida');
+  await Promise.resolve();
+  assert.equal(a.intentos,0);
+  avanzarReloj(12000);
+  assert.equal(leer().estado,'error');
+  firmas[1]('https://example.invalid/tardia');
+  await Promise.resolve();
+  assert.equal(a.intentos,0);
+});
+
+test('EST-01 · pausar suspende la espera y saltar invalida el intento anterior',t=>{
+  const avanzarReloj=relojDeEnsayo(t);
+  const {a,leer,motor}=cabina(t,[musica,{id:'c'}]);
+  a.avanzar(3);
+  a.onwaiting();
+  avanzarReloj(5000);
+  assert.equal(leer().espera,'demora');
+  motor.pausa();
+  avanzarReloj(30000);
+  assert.equal(leer().estado,'paused');
+  assert.equal(a.intentos,1);
+  motor.toggle();
+  assert.equal(leer().tiempo,3);
+  a.onwaiting();
+  avanzarReloj(12000);
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,3);
+  const errorAnterior=a.onerror;
+  motor.mover(1);
+  errorAnterior();
+  assert.equal(leer().estado,'playing');
+  assert.equal(leer().indice,1);
+});
+
+test('EST-02 · cortes a 350 ms agotan la vuelta y se puede salir manualmente',t=>{
+  const {a,leer,motor}=cabina(t,[musica,{id:'c'}]);
+  a.avanzar(.35);
+  a.onerror();
+  assert.equal(leer().indice,1);
+  a.avanzar(.35);
+  a.onerror();
+  assert.equal(leer().estado,'error');
+  assert.equal(a.intentos,2);
+  motor.mover(1);
+  assert.equal(leer().estado,'playing');
+  assert.equal(leer().indice,0);
+});
+
+test('EST-02 · diez segundos reproducidos recuperan el margen de fallos',t=>{
+  const {a,leer}=cabina(t,[musica,{id:'c'}]);
+  a.avanzar(.35);
+  a.onerror();
+  a.avanzar(10.1);
+  a.onerror();
+  assert.equal(leer().estado,'playing');
+  assert.equal(leer().indice,0);
+  a.avanzar(.35);
+  a.onerror();
+  assert.equal(leer().estado,'error');
+});
+
+test('EST-01 · una búsqueda que no termina también activa la recuperación',t=>{
+  const avanzarReloj=relojDeEnsayo(t);
+  const {a,leer,motor}=cabina(t,[musica,{id:'c'}]);
+  motor.buscar(3);
+  a.seeking=true;
+  avanzarReloj(12000);
+  assert.equal(leer().espera,'reintento');
+  avanzarReloj(12000);
+  assert.equal(leer().estado,'error');
+});
+
+test('EST-03 · relevo B conserva toda la selección privada y el tratamiento de voz',()=>{
+  const file=new File(['x'],'B.wav');
+  const pistaB=pistasLocales([file])[0];
+  const final={id:'final',titulo:'Última'};
+  const a={id:'a',titulo:'A'};
+  assert.deepEqual(colaDeRelevo({local:true,file},[a,voz,final,pistaB],a),[pistaB,a,voz,final]);
+});
+
+test('EST-03 · editar mientras suena B conserva posición, volumen y entrevista íntegra',t=>{
+  const b={id:'b2',titulo:'B'};
+  const final={id:'final',titulo:'Última'};
+  const {motor,a,b:reserva,leer}=cabina(t,[musica,b,final,voz]);
+  motor.saltar(1);
+  a.avanzar(8);
+  const intentos=a.intentos;
+  const nueva=[musica,b,voz,final];
+  assert.equal(motor.actualizarCola(nueva),true);
+  assert.equal(leer().colaAplicada,nueva);
+  assert.equal(a.intentos,intentos);
+  assert.equal(a.currentTime,8);
+  assert.equal(a.volume,0.8);
+  a.avanzar(19.99);
+  assert.equal(reserva.intentos,0);
+  a.onended();
+  assert.equal(leer().lista[leer().indice],voz);
+  assert.equal(reserva.currentTime,0);
+  reserva.avanzar(19.99);
+  assert.equal(reserva.volume,0.8);
+  assert.equal(a.intentos,intentos);
+  reserva.onended();
+  assert.equal(leer().lista[leer().indice],final);
+});
+
+test('EST-03 · quitar la pista activa espera una decisión y conserva el destino',t=>{
+  const final={id:'final',titulo:'Última'};
+  const {motor,a,b,leer}=cabina(t,[musica,voz,final]);
+  a.avanzar(7);
+  assert.equal(motor.actualizarCola([voz,final]),false);
+  assert.equal(a.currentTime,7);
+  assert.equal(motor.actualizarCola([voz,final],'terminar'),true);
+  assert.equal(a.currentTime,7);
+  a.onended();
+  assert.deepEqual(leer().lista,[voz,final]);
+  assert.equal(leer().lista[leer().indice],voz);
+  assert.equal(motor.actualizarCola([final],'saltar'),true);
+  assert.equal(leer().lista[leer().indice],final);
+  assert.equal(b.currentTime,0);
+});
+
+test('EST-03 · retirar la última pista y acabarla desactiva su repetición',t=>{
+  const {motor,a,b,leer}=cabina(t,[musica]);
+  assert.equal(motor.actualizarCola([],'terminar'),true);
+  a.avanzar(19.5);
+  assert.equal(b.intentos,0);
+  a.onended();
+  assert.equal(leer().estado,'ended');
+  motor.toggle();
+  assert.equal(a.intentos,1);
 });

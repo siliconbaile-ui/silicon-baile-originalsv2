@@ -39,13 +39,15 @@ export function manosDj(mundo,torso){
     const juntas=[tela,tela,guante].map(m=>pieza(esfera,m));
     const dedos=Array.from({length:4},()=>pieza(esfera,guante));
     const auricular=pieza(esfera,guante),aro=pieza(esfera,led);
-    return (t,ritmo,activo,elevacion)=>{
+    return (t,ritmo,activo,elevacion,gestos)=>{
       const x=torso.position.x,y=torso.position.y-1.29;
       const plato=(1+s*Math.sin(t*.84))*.5;
       hombro.set(x+s*.292,2.035+y,-2.86);
       mano.set(s*(.16+.56*plato),1.695+.075*plato+.018*ritmo+elevacion,-2.23+.16*Math.sin(t*1.42+s));
-      const levantar=activo&&s===-1?Math.max(0,Math.sin(t*.68))**10:0;
+      const levantar=activo&&s===-1?Math.max(0,Math.sin(t*.68))**10*(1-(gestos?.cross??0)):0;
       mano.lerp(anillo.set(x-.17,2.33+y,-2.77),levantar);
+      if(gestos && s===1)mano.lerp(anillo.set(.21*Math.cos(t*1.2),1.65+elevacion,-1.98),gestos.cross);
+      if(gestos && s===-1)mano.lerp(anillo.set(x-.58,2.79+y,-2.72),gestos.drop);
       codo.lerpVectors(hombro,mano,.5);
       const flexion=Math.sqrt(Math.max(.001,.44**2-hombro.distanceToSquared(mano)/4));
       direccion.subVectors(mano,hombro).normalize();
@@ -68,8 +70,8 @@ export function manosDj(mundo,torso){
     };
   });
   const direccionTemporal=new T.Vector3();
-  return (t,ritmo,activo,elevacion=0)=>{
+  return (t,ritmo,activo,elevacion=0,gestos)=>{
     grupo.visible=torso.visible;
-    if(grupo.visible)brazos.forEach(mover=>mover(t,ritmo,activo,elevacion));
+    if(grupo.visible)brazos.forEach(mover=>mover(t,ritmo,activo,elevacion,gestos));
   };
 }

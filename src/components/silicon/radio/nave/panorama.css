@@ -4,7 +4,7 @@
   overflow: hidden;
   pointer-events: none;
   container: sb-ventana / size;
-  background: #060811;
+  background: radial-gradient(ellipse at 78% 26%,#1b3450,transparent 58%),#060811;
   border-radius: inherit;
 }
 
@@ -58,3 +58,16 @@
   45% { opacity: 0.9; }
   to { opacity: 0.5; transform: translateX(3%); }
 }
+
+.sb-panorama-estado {
+  position:absolute;
+  top:24%;
+  right:var(--margen, 1rem);
+  z-index:2;
+  background:#0a101eeb;
+  border-radius:18px;
+  color:#f0dfd0;
+  font-size:13px;
+  padding:6px 12px;
+}
+.sb-panorama-estado button { color:inherit; padding:5px; text-decoration:underline; }

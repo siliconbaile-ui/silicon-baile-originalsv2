@@ -1,12 +1,12 @@
-import { transcribir } from '@/lib/acta-consentimiento';
-import { Mic, PhoneOff, Send } from 'lucide-react';
+import tripulacion from '../../art/tripulacion.webp?no-inline';
+import { Mic, MicOff, PhoneOff, Send } from 'lucide-react';
 import { TEXTO_CONSENTIMIENTO_LLAMADA, TEXTO_PRUEBA_LYA, VERSION_CONSENTIMIENTO_LLAMADA } from '@/lib/agente-consentimiento';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import { sesionSalon, estadoVozPruebaLya } from '@/lib/agente.functions';
-import { AVISO_DUO, VERSION_DUO } from '@/lib/salon-voz';
+import { AVISO_DUO, VERSION_DUO, fragmentosDeVoz } from '@/lib/salon-voz';
 
 const estados={
   entorno:'Activa Datos de prueba en la rama para revisar el dúo.',
@@ -22,6 +22,16 @@ const estados={
   presupuesto:'No hay dos minutos disponibles para el ensayo.',
   consulta:'No se pudo comprobar el perfil en ElevenLabs.',
 };
+
+function Reparto({voz="duo", turno}) {
+  return <div className="sbo-reparto">
+    {['Lya','Alfi'].filter(nombre=>voz==='duo' || voz===nombre.toLowerCase()).map(nombre=>
+      <div key={nombre} data-voz={nombre.toLowerCase()} data-activo={turno===nombre.toLowerCase()}>
+        <span className="sbo-rostro"><img alt="" src={tripulacion} width="1254" height="1254"/></span>
+        <span><strong>{nombre}</strong><small>{nombre==='Lya'?'Anfitriona IA':'DJ Astroturista · IA'}</small></span>
+      </div>)}
+  </div>;
+}
 
 function AccesoLya({llamada, user}) {
   const verificar=useServerFn(estadoVozPruebaLya);
@@ -39,7 +49,7 @@ function AccesoLya({llamada, user}) {
   </>;
   const prueba=ensayo && (!habitual || elegida);
   return <div className="sbo-voz-individual">
-    <strong>Solo Lya · Llamada privada</strong>
+    <Reparto voz="lya"/>
     {habitual && ensayo && <label className="sbo-aceptar"><input type="checkbox" checked={elegida} onChange={e=>elegir(e.target.checked)}/>Usar Lya de prueba con herramientas</label>}
     <p>Al aceptar, envías tu voz y los mensajes que escribas a ElevenLabs. La radio se pausa y tu conversación queda fuera de la emisión.</p>
     {prueba && <p>{TEXTO_PRUEBA_LYA}</p>}
@@ -54,23 +64,51 @@ function AccesoLya({llamada, user}) {
 function Conversacion({llamada}) {
   const [texto,escribir]=useState('');
   const [error,avisar]=useState('');
-  const nombre=llamada.voz==='duo'?'Lya y Alfi':'Lya';
+  const [enviando,enviarEnCurso]=useState(false);
+  const registro=useRef(null);
+  const conectada=llamada.estado==='en_llamada';
+  const conversar=conectada && !llamada.escuchaPrivada;
+  const turno=conversar && llamada.hablando ? llamada.vozAudible : null;
+  const titulo=turno==='alfi'?'Alfi está hablando':turno==='lya'?'Lya está hablando':'Voz de la cabina';
+  const ultimo=llamada.mensajes.at(-1);
+  useEffect(()=>{
+    const panel=registro.current;
+    if(panel)panel.scrollTop=panel.scrollHeight;
+  },[ultimo?.texto,llamada.mensajes.length]);
+
   async function enviar(){
-    try { await llamada.enviar(texto,[]); escribir(''); avisar(''); }
-    catch { avisar('No se pudo enviar. Revisa la llamada.'); }
+    if(!texto.trim() || enviando)return;
+    enviarEnCurso(true);
+    try {
+      await llamada.enviar(texto,[]);
+      escribir(actual=>actual===texto?'':actual);
+      avisar('');
+    }catch{
+      avisar('No se pudo enviar. Revisa la llamada.');
+    }finally{
+      enviarEnCurso(false);
+    }
   }
   return <div className="sb-voces">
-    <p aria-live="polite">{nombre} · {llamada.estado==='en_llamada'?'Voz y texto':'Conectando…'}</p>
-    <div className="sb-subtitulos" aria-live="polite">{llamada.mensajes.slice(-3).map((m,i)=>
-      <p key={i} className="whitespace-pre-wrap">{llamada.voz==='duo' && m.quien==='agente'?transcribir([m],true):<><b>{m.quien==='tu'?'Tú':nombre}</b> · {m.texto}</>}</p>)}</div>
-    {llamada.estado==='en_llamada' && !llamada.escuchaPrivada && <>
-      <textarea aria-label="Mensaje de la llamada" placeholder={llamada.voz==='duo'?'Alfi, ¿qué mezclarías hoy?':'Escribe mientras hablamos…'} maxLength={20000} value={texto} onChange={e=>{escribir(e.target.value);llamada.avisarActividad();}}/>
-      <button disabled={!texto.trim()} onClick={enviar}><Send/>Enviar a la llamada</button>
-    </>}
-    <div className="sbo-row">
-      {llamada.estado==='en_llamada' && !llamada.escuchaPrivada &&
-        <button onClick={llamada.alternarMicro}>{llamada.muted?'Activar micrófono':'Silenciar'}</button>}
-      <button onClick={llamada.colgar}><PhoneOff/>Colgar</button>
+    <Reparto voz={llamada.voz} turno={turno}/>
+    <p role="status">{!conectada?'Conectando…':llamada.escuchaPrivada?'Escucha privada':turno?titulo:llamada.muted?'Micrófono silenciado':'Micrófono activo'}</p>
+    <div ref={registro} className="sb-subtitulos" role="log" aria-label="Últimos mensajes de la cabina">
+      {llamada.mensajes.slice(-3).map((m,i)=>
+        <p key={Math.max(0,llamada.mensajes.length-3)+i} data-propio={m.quien==='tu'}>
+          {fragmentosDeVoz(m,llamada.voz).map(({nombre,texto},j)=>
+            <span key={j}><b>{nombre}</b> · {texto}</span>)}
+        </p>)}
+    </div>
+    {conversar && <div className="sbo-escribir">
+      <textarea aria-label="Mensaje de la llamada" rows={2} placeholder={llamada.voz==='duo'?'Alfi, ¿qué mezclarías hoy?':'Escribe mientras hablamos…'} maxLength={20000} value={texto} onChange={e=>{escribir(e.target.value);llamada.avisarActividad();}}/>
+      <button aria-label="Enviar a la llamada" title="Enviar a la llamada" className="sbo-primary" disabled={!texto.trim() || enviando} onClick={enviar}><Send/></button>
+    </div>}
+    <div className="sbo-row sbo-llamada">
+      {conversar && <button aria-pressed={llamada.muted} onClick={llamada.alternarMicro}>
+        {llamada.muted?<MicOff/>:<Mic/>}{llamada.muted?'Activar micrófono':'Silenciar'}
+      </button>}
+      {conectada && llamada.escuchaPrivada && <button onClick={llamada.volverAVoz}>Volver a conversar</button>}
+      <button className="sbo-colgar" onClick={llamada.colgar}><PhoneOff/>Colgar</button>
     </div>
     {error && <p role="alert">{error}</p>}
   </div>;
@@ -92,7 +130,8 @@ function Acceso({llamada,user,volver}) {
   return <div className="sb-voces">
     {llamada.error && <p role="alert">{llamada.error}</p>}
     {estado==='pendiente'?<p role="status">Verificando el dúo…</p>:listo && !individual ? <>
-      <p>Lya es la agente de a bordo. Alfi es el DJ Astroturista. Di su nombre para darle la palabra. El ensayo termina al salir del salón o cambiar de pestaña.</p>
+      <Reparto/>
+      <p>Di «Lya» o «Alfi» para darle la palabra. El ensayo termina al salir del salón o cambiar de pestaña.</p>
       <label className="sbo-aceptar"><input type="checkbox" checked={aceptado} onChange={e=>aceptar(e.target.checked)}/>{AVISO_DUO}</label>
       <button disabled={!aceptado} className="sbo-primary" onClick={()=>llamada.empezar({accion:'llamar',aceptado:true,version:VERSION_DUO})}><Mic/>Llamar al dúo</button>
       <button onClick={()=>{aceptar(false);elegir(true);}}>Hablar solo con Lya</button>
