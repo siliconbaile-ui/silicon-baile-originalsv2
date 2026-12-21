@@ -50,3 +50,7 @@ Base de trabajo `bcf34e413346dd80cbf4574e95a9fad6f586fa95` (EST-04), rama `codex
 Compilar con `npm run build`. En una terminal ejecutar `npm run preview:sdd`; en otra, `node scripts/bitacora-local.js --sin-ensayo --medir-relevo`. Ejecutar `node --test tests/relevo-est05-navegador.js`. El navegador por defecto es Edge; con Chromium instalado, usar `DJ_BROWSER_CHANNEL=chromium`. La bandera del proxy habilita únicamente el módulo de medición de QA en loopback; no agrega rutas de producción. `DJ_FOTOS` puede apuntar a un directorio temporal de capturas.
 
 Pendiente EST-06: asegurar un recorrido amplio reproducible sin que las rotaciones consuman la ventana de la pista esperada; repetir las decisiones Terminar/Saltar/Cancelar, el último archivo, la entrevista íntegra y escuchar en teléfonos reales.
+
+## EST-06 · Cierre del recorrido automatizado
+
+Se completaron dos recorridos del navegador, móvil 390×844 y escritorio 1440×900 con movimiento reducido, incluyendo mezcla musical, pistas Voz de 23 y 18 s reproducidas íntegramente según `HTMLMediaElement.played`, edición Cancelar/Terminar/Saltar y fin de la última pista retirada incluso en bucle. No se observó solape de pistas Voz. Las limitaciones del render por software y los comandos reproducibles están en [pista-v9.md](pista-v9.md). No se alteró el motor de EST-05. Pendiente escucha humana y escritorio con animación normal.
