@@ -24,6 +24,8 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   const acciones=[],errores=[],individuales=[],actas=[],contextos=[];
   const lya='wss://lya.invalid/cabina';
   let canal, cierres=0, conexiones=0;
+  let rechazarSiguiente=false;
+  const tramasMicro=[];
   let diagnostico={estado:'vinculo',ajustes:['ELEVENLABS_GRANT_WORKSPACE_ID','SB_DUO_AGENT_ID','SB_DUO_VERSION_ID','SB_DUO_VERSION_AUTORIZADA']};
   p.on('pageerror',e=>errores.push(e.message));
   await p.addInitScript(()=>{
@@ -33,7 +35,14 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
     const AudioBase=window.Audio;
     window.Audio=class extends AudioBase{constructor(...args){super(...args);window.qaPlatos.push(this);}};
     navigator.mediaDevices.getUserMedia=async()=>{
-      const s=new AudioContext().createMediaStreamDestination().stream;
+      const ctx=new AudioContext();
+      const destino=ctx.createMediaStreamDestination();
+      const oscilador=ctx.createOscillator();
+      const volumen=ctx.createGain();volumen.gain.value=.08;
+      oscilador.connect(volumen).connect(destino);
+      oscilador.frequency.value=330;oscilador.start();
+      await ctx.resume();
+      const s=destino.stream;
       window.pistas.push(s.getAudioTracks()[0]);
       return s;
     };
@@ -50,7 +59,7 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
     }
     if(u.pathname===rpc.iniciarAgente){
       individuales.push(fromJSON(req.postDataJSON()).data);
-      return r.fulfill({json:{result:individuales.length===1?{disponible:false,motivo:'Ensayo sin autorización.'}:
+      return r.fulfill({json:{result:(individuales.length===1||rechazarSiguiente)?{disponible:false,motivo:'Ensayo sin autorización.'}:
         {disponible:true,signed_url:lya,variables:{},herramientas:true}}});
     }
     if(req.method()==='POST'){
@@ -73,11 +82,12 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
     assert.equal(ws.url(),conexiones===1?url:lya);
     ws.onMessage(raw=>{
       const mensaje=JSON.parse(raw);
+      if(mensaje.user_audio_chunk)tramasMicro.push(Buffer.from(mensaje.user_audio_chunk,'base64').some(byte=>byte!==0));
       if(mensaje.type==='contextual_update')contextos.push({url:ws.url(),texto:mensaje.text});
       if(mensaje.type!=='conversation_initiation_client_data')return;
       canal=ws;
       ws.send(JSON.stringify({type:'conversation_initiation_metadata',
-        conversation_initiation_metadata_event:{conversation_id:'conv_duo_qa'}}));
+        conversation_initiation_metadata_event:{conversation_id:'conv_est07_'+conexiones}}));
       for(let i=0;i<2;i++)ws.send(JSON.stringify({type:'agent_response',
         agent_response_event:{agent_response:'Entramos al estudio de prueba.',event_id:1}}));
     });
@@ -151,8 +161,23 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   await sala.getByText(/En llamada/).waitFor();
   canal.send(JSON.stringify({type:'user_transcript',user_transcription_event:{user_transcript:'Mi frase privada'}}));
   await sala.locator('.sbo-caption').getByText('Tú').waitFor();
+  // El origen de micrófono es un oscilador local, no un dispositivo físico.
+  for(let i=0;i<50&&!tramasMicro.some(Boolean);i++)await new Promise(ok=>setTimeout(ok,100));
+  assert.ok(tramasMicro.some(Boolean),'Debe llegar PCM no nulo del micrófono sintético');
   await sala.getByRole('button',{name:'Silenciar',exact:true}).click();
   await sala.getByText(/Micrófono silenciado/).waitFor();
+  assert.equal(await p.evaluate(()=>window.pistas[0].enabled),false);
+  // Puede quedar una trama en vuelo. A partir de varias tramas nuevas, todas
+  // las muestras deben ser cero, no solo el indicador visual.
+  const desdeSilencio=tramasMicro.length;
+  for(let i=0;i<50&&tramasMicro.length<desdeSilencio+5;i++)await new Promise(ok=>setTimeout(ok,100));
+  assert.ok(tramasMicro.length>=desdeSilencio+5);
+  assert.ok(tramasMicro.slice(desdeSilencio+2).every(x=>!x));
+  await sala.getByRole('button',{name:'Activar micrófono',exact:true}).click();
+  assert.equal(await p.evaluate(()=>window.pistas[0].enabled),true);
+  const desdeActivo=tramasMicro.length;
+  for(let i=0;i<50&&!tramasMicro.slice(desdeActivo).some(Boolean);i++)await new Promise(ok=>setTimeout(ok,100));
+  assert.ok(tramasMicro.slice(desdeActivo).some(Boolean));
   await btn('Colgar').click();
   await btn('Hablar con Lya y Alfi').waitFor();
   assert.deepEqual(await pistas(),['ended']);
@@ -246,5 +271,35 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
   assert.deepEqual(actas[0].consentimiento,{aceptado:true,version:VERSION_CONSENTIMIENTO_ACTA});
   assert.deepEqual(actas[0].mensajes.map(m=>m.texto),['Entramos al estudio de prueba.','Conversamos aquí']);
   assert.equal(p.url(),original);
+
+  // La música activa se recupera también si el servidor rechaza la firma o
+  // si el WebSocket se cierra de forma anómala. El rechazo no pide micrófono.
+  await play.click();
+  await p.waitForFunction(t=>!window.qaActivo.paused&&window.qaActivo.currentTime>t,pausaManual.tiempo);
+  rechazarSiguiente=true;
+  await btn('Hablar con Lya y Alfi').click();
+  await hablar.click();
+  await p.getByText('Ensayo sin autorización.',{exact:true}).waitFor();
+  await p.waitForFunction(()=>!window.qaActivo.paused);
+  assert.deepEqual(await pistas(),['ended','ended']);
+  assert.equal(conexiones,2);
+  assert.ok((await posicion()).mismo);
+  rechazarSiguiente=false;
+  await hablar.click();
+  await sala.locator('.sbo-call').getByText(/En llamada/).waitFor();
+  const pausaCorte=await posicion();
+  assert.ok(pausaCorte.pausado);
+  assert.ok(await play.isDisabled());
+  await canal.close({code:1011,reason:'Fallo de prueba'});
+  await p.waitForFunction(t=>!window.qaActivo.paused&&window.qaActivo.currentTime>t,pausaCorte.tiempo);
+  assert.deepEqual(await pistas(),['ended','ended','ended']);
+  assert.equal(conexiones,3);
+  assert.ok((await posicion()).mismo);
+  await btn('Hablar con Lya y Alfi').click();
+  await p.getByText(/Se interrumpió la llamada .*1011/).waitFor();
+  await btn('Cerrar').click();
+  assert.equal(contextos.length,1);
+  assert.equal(cierres,3);
   assert.deepEqual(errores,[]);
+  console.log('EST-07',width,'PCM real sintético, silencio, recuperación tras rechazo y código 1011; micrófonos liberados');
 });
