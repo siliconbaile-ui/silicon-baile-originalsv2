@@ -274,6 +274,8 @@ test('SB-S4-04 · dúo simulado, un solo permiso, subtítulos sin duplicados e i
 
   // La música activa se recupera también si el servidor rechaza la firma o
   // si el WebSocket se cierra de forma anómala. El rechazo no pide micrófono.
+  await btn('Cerrar').click();
+  await p.getByRole('dialog').waitFor({state:'hidden'});
   await play.click();
   await p.waitForFunction(t=>!window.qaActivo.paused&&window.qaActivo.currentTime>t,pausaManual.tiempo);
   rechazarSiguiente=true;
