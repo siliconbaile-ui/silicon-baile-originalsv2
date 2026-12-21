@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {colaDeRelevo, crearDj, pistasLocales, protegeVoz} from '../src/lib/dj-auto.js';
+import {colaDeRelevo, crearDj, elegirRelevoManual, gananciasManuales, pistasLocales, protegeVoz} from '../src/lib/dj-auto.js';
 
 const musica={id:'m',titulo:'Mar'};
 const voz={id:'v',titulo:'Bitácora',modoDj:'voz'};
@@ -500,4 +500,48 @@ test('EST-05 · pausar durante la entrega interrumpe ambos platos y no resucita 
   assert.equal(dominante.paused,false);
   assert.equal(otro.paused,true);
   assert.equal(dominante.currentTime,8);
+});
+
+test('EST-05 · selección de A, B y centro, fuente vigente y recuperación normal',()=>{
+  const plato=id=>({pista:{id},vigente:true,graph:null,audio:{paused:false,ended:false,readyState:4,duration:20,currentTime:8}});
+  const a=plato('a'),b=plato('b');
+  for(const [mezcla,lado] of [[-1,'a'],[0,'a'],[1,'b']]){
+    const r=elegirRelevoManual(a,b,mezcla);
+    assert.equal(r.lado,lado);
+    assert.equal(r.heredable,true);
+  }
+  assert.deepEqual(gananciasManuales(-1),{a:1,b:0});
+  assert.deepEqual(gananciasManuales(1),{a:0,b:1});
+  b.audio.paused=true;
+  assert.equal(elegirRelevoManual(a,b,1).lado,'a');
+  a.audio.seeking=true;
+  assert.equal(elegirRelevoManual(a,b,0).heredable,false);
+  a.audio.seeking=false;
+  a.vigente=false;
+  assert.equal(elegirRelevoManual(a,b,0).heredable,false);
+  a.vigente=true;
+  a.audio.currentTime=19.9;
+  assert.equal(elegirRelevoManual(a,b,0).heredable,false);
+});
+
+test('EST-05 · la salida marcada Voz no se solapa con el modo automático',t=>{
+  const centro=Math.SQRT1_2;
+  const {dominante,otro,leer}=platosDeRelevo(t,centro,centro,[musica,voz]);
+  assert.equal(leer().cruce,false);
+  assert.equal(otro.paused,true);
+  assert.equal(dominante.cargas,0);
+  assert.equal(dominante.volume,.8);
+});
+
+test('EST-05 · detener o saltar durante la entrega no conserva audio saliente',t=>{
+  const centro=Math.SQRT1_2;
+  const {motor,dominante,otro,leer,reloj}=platosDeRelevo(t,centro,centro);
+  motor.saltar(1);
+  reloj(300);
+  assert.equal(leer().indice,1);
+  assert.equal(otro.paused,true);
+  assert.equal(dominante.src,'/api/audio/c');
+  motor.destruir();
+  assert.equal(dominante.paused,true);
+  assert.equal(otro.paused,true);
 });

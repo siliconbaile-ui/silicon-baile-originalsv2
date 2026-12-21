@@ -203,11 +203,22 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await f.getByLabel('Añadir archivos a la lista').setInputFiles([pistaA,pistaB,cierre,entrevista]);
     await btn('Subir Entrevista EST-03.wav').click();
     await f.getByLabel('Transición de Entrevista EST-03.wav').selectOption('voz');
-    const antes=await frame.evaluate(()=>document.querySelectorAll('#cabina-dj audio')[1].currentTime);
+    const antes=await frame.evaluate(()=>{
+      const audio=document.querySelectorAll('#cabina-dj audio')[1];
+      window.platoCedido=audio;
+      window.fuenteCedida=audio.getAttribute('src');
+      window.eventosRelevo=[];
+      for(const evento of ['pause','seeking','loadstart','emptied','play'])audio.addEventListener(evento,()=>window.eventosRelevo.push(evento));
+      return audio.currentTime;
+    });
     assert.ok(antes>=10);
     await btn('Dejar los platos al DJ y bailar').click();
     await f.locator('.sb-player .astra-dock').filter({hasText:'Cabina-B.wav'}).waitFor();
-    await frame.waitForFunction(t=>window.platos.at(-2).currentTime>=t,antes);
+    await frame.waitForFunction(t=>window.platoCedido.currentTime>t&&!window.platoCedido.paused,antes);
+    assert.ok(await frame.evaluate(()=>window.platoCedido.isConnected &&
+      !document.querySelector('#cabina-dj')?.contains(window.platoCedido) &&
+      window.platoCedido.getAttribute('src')===window.fuenteCedida));
+    assert.deepEqual(await frame.evaluate(()=>window.eventosRelevo),[]);
     await f.locator('canvas[data-baile=true]').waitFor();
     await btn('Abrir mi sesión DJ').click();
     await btn('Reproducir desde Cabina-B.wav').waitFor();
@@ -225,7 +236,7 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     await shot('decidir-relevo');
     await btn('Terminar esta pista').click();
     await f.locator('.sb-player .astra-dock').filter({hasText:'Cabina-B.wav'}).waitFor();
-    assert.ok(await frame.evaluate(t=>window.platos.at(-2).currentTime>=t,antes));
+    assert.ok(await frame.evaluate(t=>window.platoCedido.currentTime>=t,antes));
     await f.locator('canvas[data-baile=true]').waitFor();
     assert.equal(new URL(frame.url()).hash,'');
     await btn('Pausar').click();

@@ -29,8 +29,10 @@ export function protegeVoz(pista) {
 const acotar=x=>Math.min(1,Math.max(0,x));
 
 export function gananciasManuales(mezcla){
-  const x=acotar((mezcla+1)/2)*Math.PI/2;
-  return {a:Math.cos(x),b:Math.sin(x)};
+  const x=acotar((mezcla+1)/2);
+  if(x===0)return {a:1,b:0};
+  if(x===1)return {a:0,b:1};
+  return {a:Math.cos(x*Math.PI/2),b:Math.sin(x*Math.PI/2)};
 }
 
 // Elegir el plato audible antes de transferir sus recursos. Una carga
