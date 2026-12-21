@@ -27,6 +27,29 @@ export function protegeVoz(pista) {
 }
 
 const acotar=x=>Math.min(1,Math.max(0,x));
+
+export function gananciasManuales(mezcla){
+  const x=acotar((mezcla+1)/2)*Math.PI/2;
+  return {a:Math.cos(x),b:Math.sin(x)};
+}
+
+// Elegir el plato audible antes de transferir sus recursos. Una carga
+// pendiente, una búsqueda o una fuente desfasada requieren el relevo normal.
+export function elegirRelevoManual(a,b,mezcla){
+  const suena=d=>Boolean(d.pista && d.vigente && d.audio &&
+    !d.audio.paused && !d.audio.ended && !d.audio.error);
+  const lado=b.pista && (!a.pista || (!suena(a)&&suena(b)) ||
+    (suena(a)&&suena(b)&&mezcla>0))?'b':'a';
+  const actual=lado==='a'?a:b;
+  const otro=lado==='a'?b:a;
+  const audio=actual.audio;
+  const niveles=gananciasManuales(mezcla);
+  const heredable=suena(actual) && !audio.seeking && audio.readyState>=3 &&
+    Number.isFinite(audio.duration) && audio.duration-audio.currentTime>.25 &&
+    (!actual.graph || actual.graph.ctx.state==='running');
+  return {lado,actual,otro,heredable,nivelActual:niveles[lado],
+    nivelOtro:suena(otro)?niveles[lado==='a'?'b':'a']:0};
+}
 const rampaVoz=1.5;
 const demoraMs=5000;
 const limiteMs=12000;
@@ -50,7 +73,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     return {audio,graph,index:-1,url:null,intento:null};
   };
   let a=crear(herencia?.actual), b=crear(herencia?.otro);
-  const primerPlato=a;
+  const primerPlato=herencia?.lado==='b'?b:a;
   const consola={plato:"a",fader:0};
   const canales=[a.graph,b.graph];
   const reloj=setInterval(actualizar,45);
@@ -361,7 +384,7 @@ export function crearDj(notificar, volumen, nuevoAudio=()=>new Audio(), resolver
     const nuevaPosicion=pistas.findIndex(p=>p.id===actual.id);
     if(nuevaPosicion<0 && decision!=='terminar' && decision!=='saltar')return false;
     if(!pistas.length && (estado==='ended' || decision==='saltar'))return false;
-    acabarEntrega();
+    acabarEntrega(false);
     colaAplicada=pistas;
     if(estado==='ended' || (nuevaPosicion<0 && decision==='saltar')){
       retirarActual=false;

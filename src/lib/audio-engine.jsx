@@ -35,6 +35,7 @@ export default function AudioEngine({ children }) {
   const { data, open } = useSilicon();
   const { user } = useAuth();
   const motorDj=useRef(null);
+  const platosDjHost=useRef(null);
   const [dj,verDj]=useState(null);
   const [seleccionDj,elegirDj]=useState([]);
   function pararDj(){
@@ -208,7 +209,7 @@ export default function AudioEngine({ children }) {
       setError(ERRORES[e.currentTarget.error?.code] || 'No se pudo reproducir esta fuente.');
     },
   };
-  function mezclar(lista=seleccionDj,indice=0,desde=0){
+  function mezclar(lista=seleccionDj,indice=0,desde=0,relevo=null){
     if(!lista[indice])return;
     turno.current++;
     presentando.current=null;
@@ -218,7 +219,10 @@ export default function AudioEngine({ children }) {
     setStatus('idle');setCola({items:[],index:-1});setTime(0);setDuration(0);setError('');setLocucion(null);
     pararDj();
     elegirDj(lista);
-    motorDj.current=crearDj(verDj,data.volume/100,undefined,id=>escucharBanco({data:{id}}));
+    // Los elementos manuales se mueven al transporte persistente, fuera del
+    // árbol de la consola. Sus MediaElementSourceNode siguen conectados.
+    if(relevo)platosDjHost.current?.append(relevo.actual.audio,relevo.otro.audio);
+    motorDj.current=crearDj(verDj,data.volume/100,undefined,id=>escucharBanco({data:{id}}),relevo);
     motorDj.current.iniciar(lista,indice,desde);
   }
   function aplicarColaDj(lista,decision){
@@ -257,7 +261,7 @@ export default function AudioEngine({ children }) {
     reintentar:()=>motorDj.current?.toggle(),analyser:()=>dj.analyser,
     repetirDj:()=>motorDj.current?.repetir(),irDj:i=>motorDj.current?.saltar(i),
   });
-  return <Engine.Provider value={value}>{children}<audio ref={el} crossOrigin="anonymous" preload="none" hidden {...(dj?{}:handlers)} /></Engine.Provider>;
+  return <Engine.Provider value={value}>{children}<div ref={platosDjHost} hidden /><audio ref={el} crossOrigin="anonymous" preload="none" hidden {...(dj?{}:handlers)} /></Engine.Provider>;
 }
 
 export const useAudio = () => useContext(Engine);
