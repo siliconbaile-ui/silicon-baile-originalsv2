@@ -30,7 +30,10 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
   assert.ok(anchuras.every(w=>[390,1440].includes(w)));
   for(const width of anchuras){
     const mobile=width===390;
-    const p=await browser.newPage({viewport:{width,height:mobile?844:900},reducedMotion:mobile?'reduce':'no-preference',hasTouch:mobile,colorScheme:'dark'});
+    // El sandbox usa WebGL por software. Mantener el viewport CSS y permitir
+    // bajar solamente la resolución del lienzo en el ensayo de escritorio.
+    const escala=Number(process.env.DJ_TEST_DPR||1);
+    const p=await browser.newPage({viewport:{width,height:mobile?844:900},deviceScaleFactor:escala,reducedMotion:mobile?'reduce':'no-preference',hasTouch:mobile,colorScheme:'dark'});
     p.setDefaultTimeout(32000);
     const errores=[],post=[];
     p.on('pageerror',e=>errores.push(e.message));
@@ -111,9 +114,20 @@ test('NAV-09 y DJ-09 · reemplazo de marco, mezcla, baile y retorno explícito',
     }else{
       await f.locator('canvas[data-modelo=blender][data-dj-modelo=blender]').waitFor();
       await traje.focus();
+      const inicio=Number(await traje.getAttribute('data-z'));
+      assert.ok(inicio>10);
       await p.keyboard.down('w');
-      await f.locator('canvas[data-cerca=mesa]').waitFor();
-      await p.keyboard.up('w');
+      try{
+        // El reloj de movimiento tiene pasos acotados para no atravesar
+        // colisiones. No exigir que un render por software avance en tiempo real.
+        await marco().waitForFunction(z=>Number(document.querySelector('canvas[data-paseo]')?.dataset.z)<z-.15,inicio,{timeout:25000});
+        await f.locator('canvas[data-cerca=mesa]').waitFor({timeout:100000});
+      }catch(error){
+        console.log('EST-06 diagnóstico paseo',await traje.evaluate(n=>({datos:{...n.dataset},foco:document.activeElement===n,oculto:document.hidden})));
+        await shot('paseo-error');
+        throw error;
+      }finally{await p.keyboard.up('w');}
+      console.log('EST-06',width,'paseo desde recepción',inicio,await traje.getAttribute('data-z'));
       const posicion=await traje.getAttribute('data-z');
       await p.keyboard.press('e');
       await btn('Cerrar').click();
