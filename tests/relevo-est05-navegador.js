@@ -34,11 +34,23 @@ test('EST-05 · los platos reales y la salida Web Audio sobreviven al relevo A/B
     await p.route('**/*',async route=>{
       const url=new URL(route.request().url());
       if(url.origin!==origen||/analytics|app-logs/.test(url.pathname))return route.abort();
+      if(url.pathname==='/qa-relevo-meter.js')return route.fulfill({contentType:'application/javascript',body:`
+        class Medidor extends AudioWorkletProcessor {
+          process(inputs){
+            const canal=inputs[0]?.[0];
+            const n=canal?.length||128;
+            const rms=canal?Math.sqrt(canal.reduce((s,x)=>s+x*x,0)/n):0;
+            this.port.postMessage({rms,tiempo:currentTime,ms:n/sampleRate*1000});
+            return true; // La salida permanece a cero.
+          }
+        }
+        registerProcessor('qa-relevo-meter',Medidor);
+      `});
       if(route.request().method()!=='GET')post.push(url.pathname);
       return route.continue();
     });
-    // Capturar las ganancias de la cabina. La salida de medición no va al
-    // destino: no se añade volumen ni otra reproducción a la sesión.
+    // Capturar la suma postganancia en el hilo de audio. El medidor entrega
+    // solamente silencio al destino: no duplica el audio ni su volumen.
     await p.addInitScript(()=>{
       window.qaGanancias=[];
       const crear=AudioContext.prototype.createGain;
@@ -81,40 +93,46 @@ test('EST-05 · los platos reales y la salida Web Audio sobreviven al relevo A/B
         const ganancias=window.qaGanancias.slice(-2);
         const ctx=ganancias[0].context;
         if(ctx!==ganancias[1].context)throw Error('Los platos no comparten el contexto manual');
-        const monitor=ctx.createAnalyser();
-        monitor.fftSize=1024;
+        await ctx.audioWorklet.addModule('/qa-relevo-meter.js');
+        const monitor=new AudioWorkletNode(ctx,'qa-relevo-meter',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:1});
         for(const g of ganancias)g.connect(monitor);
-        const datos=new Float32Array(monitor.fftSize);
+        monitor.connect(ctx.destination);
         const actual=[a,b][i];
-        window.qaRelevo={actual,otro:[a,b][1-i],src:actual.getAttribute('src'),eventos:[],muestras:[],ganancias,ctx,monitor};
-        for(const evento of ['pause','seeking','loadstart','emptied','play'])actual.addEventListener(evento,()=>window.qaRelevo.eventos.push(evento));
-        const medir=()=>{
-          monitor.getFloatTimeDomainData(datos);
-          const rms=Math.sqrt(datos.reduce((s,x)=>s+x*x,0)/datos.length);
-          window.qaRelevo.muestras.push({rms,ms:performance.now(),posicion:actual.currentTime});
-        };
-        window.qaRelevo.timer=setInterval(medir,15);
-        await new Promise(ok=>setTimeout(ok,180));
-        return {tiempo:actual.currentTime,previas:window.qaRelevo.muestras.length};
+        const qa=window.qaRelevo={actual,otro:[a,b][1-i],src:actual.getAttribute('src'),eventos:[],muestras:[],ganancias,ctx,monitor};
+        for(const evento of ['pause','seeking','loadstart','emptied','play'])actual.addEventListener(evento,()=>qa.eventos.push(evento));
+        monitor.port.onmessage=e=>qa.muestras.push(e.data);
+        await new Promise(ok=>setTimeout(ok,250));
+        return actual.currentTime;
       },indice);
       await shot('manual-'+etiqueta);
-      await btn('Dejar los platos al DJ y bailar').click();
+      const ceder=btn('Dejar los platos al DJ y bailar');
+      await ceder.evaluate(n=>n.addEventListener('click',()=>{
+        const qa=window.qaRelevo;
+        qa.inicio=qa.ctx.currentTime;
+        qa.posicionInicial=qa.actual.currentTime;
+      },{capture:true,once:true}));
+      await ceder.click();
       await p.locator('.sb-player .astra-dock').filter({hasText:nombres[indice]}).waitFor();
-      await p.waitForFunction(t=>window.qaRelevo.actual.currentTime>=t+.6,antes.tiempo);
-      const resultado=await p.evaluate(({tiempo,previas})=>{
-        const {actual,otro,src,eventos,muestras,ganancias,ctx,monitor,timer}=window.qaRelevo;
-        clearInterval(timer);
+      await p.waitForFunction(()=>{
+        const qa=window.qaRelevo;
+        return qa.actual.currentTime>=qa.posicionInicial+.65&&qa.ctx.currentTime>=qa.inicio+.75&&qa.otro.paused;
+      });
+      const resultado=await p.evaluate(tiempo=>{
+        const {actual,otro,src,eventos,muestras,ganancias,ctx,monitor,inicio,posicionInicial}=window.qaRelevo;
         for(const g of ganancias)g.disconnect(monitor);
         monitor.disconnect();
-        const base=muestras.slice(0,previas).map(x=>x.rms).sort((a,b)=>a-b);
+        monitor.port.close();
+        const base=muestras.filter(x=>x.tiempo>=inicio-.18&&x.tiempo<inicio).map(x=>x.rms).sort((a,b)=>a-b);
         const referencia=base[Math.floor(base.length/2)];
-        const despues=muestras.slice(previas).map(x=>x.rms);
-        const final=despues.slice(-Math.min(5,despues.length));
+        const despues=muestras.filter(x=>x.tiempo>=inicio&&x.tiempo<inicio+.65);
+        const final=despues.filter(x=>x.tiempo>=inicio+.45).map(x=>x.rms);
+        let silencio=0,maxSilencio=0;
+        for(const x of despues){silencio=x.rms<referencia*.25?silencio+x.ms:0;maxSilencio=Math.max(maxSilencio,silencio);}
         return {mismo:actual.isConnected&&!document.querySelector('#cabina-dj')?.contains(actual)&&actual.getAttribute('src')===src,
           pausado:actual.paused,otroPausado:otro.paused,contexto:ctx.state,eventos,referencia,
-          minimo:Math.min(...despues),maximo:Math.max(...despues),
-          final:final.reduce((s,x)=>s+x,0)/final.length,
-          muestras:despues.length,posicion:actual.currentTime,desde:tiempo};
+          minimo:Math.min(...despues.map(x=>x.rms)),maximo:Math.max(...despues.map(x=>x.rms)),
+          final:final.reduce((s,x)=>s+x,0)/final.length,maxSilencio,
+          muestras:despues.length,posicion:actual.currentTime,desde:posicionInicial,antes:tiempo};
       },antes);
       console.log(JSON.stringify({width,etiqueta,...resultado}));
       assert.equal(resultado.mismo,true);
@@ -123,8 +141,8 @@ test('EST-05 · los platos reales y la salida Web Audio sobreviven al relevo A/B
       assert.equal(resultado.contexto,'running');
       assert.deepEqual(resultado.eventos,[]);
       assert.ok(resultado.referencia>.005,'La salida debe contener señal antes del relevo');
-      assert.ok(resultado.muestras>=4,'Debe haber muestras Web Audio posteriores');
-      assert.ok(resultado.minimo>resultado.referencia*.25,'No debe haber ventanas medidas de silencio');
+      assert.ok(resultado.muestras>=100,'Debe haber bloques Web Audio posteriores');
+      assert.ok(resultado.maxSilencio<=8,'No debe haber silencio sostenido en los bloques medidos');
       assert.ok(resultado.maximo<resultado.referencia*1.5,'No debe haber un pico de nivel');
       assert.ok(Math.abs(resultado.final/resultado.referencia-1)<.22,'El nivel final debe mantenerse cerca del inicial');
       await p.locator('canvas[data-baile=true]').waitFor();
