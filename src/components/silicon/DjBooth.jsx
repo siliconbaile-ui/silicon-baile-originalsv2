@@ -24,7 +24,7 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
   return <article className="sb-surface sb-dj-deck grid gap-4 p-4" data-deck={lado} aria-label={`Tornamesa ${lado}`}>
     <div className="flex items-center justify-between gap-3">
       <h3 className="sb-h3">Tornamesa {lado}</h3>
-      <span className="sb-chip" role="status">{estado === 'error' ? 'Audio no disponible' : tocando ? 'Reproduciendo local' : estado === 'pausado' ? 'En pausa' : 'Lista'}</span>
+      <span className="sb-chip" role="status">{estado === 'cargando' ? 'Preparando original…' : estado === 'error' ? 'Audio no disponible' : tocando ? 'Reproduciendo local' : estado === 'pausado' ? 'En pausa' : 'Lista'}</span>
     </div>
     <div className="sb-dj-deck-body flex flex-col items-center gap-4 sm:flex-row">
       <div className={`sb-dj-vinilo relative grid aspect-square w-36 shrink-0 place-items-center rounded-full border border-white/10 shadow-xl ${tocando ? 'animate-spin' : ''}`} style={{ background: 'repeating-radial-gradient(circle, #171717 0 4px, #262626 5px 6px)', animationDuration: '3s' }} aria-hidden="true">
@@ -53,7 +53,7 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
           <div className="flex justify-between text-xs text-muted-foreground"><time>{tiempo(tiempoActual)}</time><time>{tiempo(duracion)}</time></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="sb-primary" onClick={tocando ? onPausa : onPlay} disabled={!pista||(!tocando&&bloqueoVoz)} aria-label={`${tocando ? 'Pausar' : 'Reproducir'} tornamesa ${lado}`}>
+          <button type="button" className="sb-primary" onClick={tocando ? onPausa : onPlay} disabled={!pista||estado==='cargando'||(!tocando&&bloqueoVoz)} aria-label={`${tocando ? 'Pausar' : 'Reproducir'} tornamesa ${lado}`}>
             {tocando ? <Pause /> : <Play />}{tocando ? 'Pausar' : 'Reproducir'}
           </button>
           <button type="button" className="sb-btn" onClick={onDetener} disabled={!pista} aria-label={`Detener tornamesa ${lado}`}><Square />Detener</button>
@@ -375,3 +375,4 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
     <div ref={platosHost} hidden />
   </section>;
 }
+
