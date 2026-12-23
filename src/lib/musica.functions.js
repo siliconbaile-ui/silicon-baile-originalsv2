@@ -1,68 +1,75 @@
 import { createServerFn } from '@tanstack/react-start';
+import { getRequest } from '@tanstack/react-start/server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth-middleware';
 import { assertAdmin, firma } from '@/lib/admin.server';
-import { assetsElevenLabs, claveElevenLabs, cuentaElevenLabs, guardarGenerado } from '@/lib/elevenlabs.server';
+import { esRamaConDatosDePrueba } from '@/lib/silicon-entorno.server';
+import { assetsElevenLabs, claveElevenLabs } from '@/lib/elevenlabs.server';
+import { importarOriginal } from './catalogo-eleven.js';
 
-const PROGRAMA_DJ = 'Astroturista Night';
+function revision(context) {
+  assertAdmin(context);
+  if (!esRamaConDatosDePrueba(getRequest())) throw Error('La importación está disponible solo en la rama con datos de prueba.');
+}
 
-// "Que_Suene_Bajito_2026-12-06T055432.mp3" → "Que Suene Bajito"
-const tituloDe = (nombre) => {
-  const limpio = nombre.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+\d{4}\s+\d{2}\s+\d{2}T.*$/, '').replace(/\s+/g, ' ').trim();
-  return limpio.charAt(0).toUpperCase() + limpio.slice(1);
-};
-
-// Music already generated in the ElevenCreative account, offered next to the manual import.
 export const listMusicaElevenLabs = createServerFn({ method: 'GET' }).middleware([requireUser]).handler(async ({ context }) => {
   if (context.user.role !== 'admin') return { forbidden: true, items: [] };
-  if (!claveElevenLabs()) return { forbidden: false, sinClave: true, items: [] };
-  const [{ items }, previos] = await Promise.all([
-    assetsElevenLabs(),
-    context.getBase44().entities.ArchivoAudio.list('-created_date', 300),
+  if (!esRamaConDatosDePrueba(getRequest())) return { soloRevision: true, items: [] };
+  if (!claveElevenLabs()) return { sinClave: true, items: [] };
+  const [{ items }, audios, videos] = await Promise.all([
+    assetsElevenLabs(), context.getBase44().entities.ArchivoAudio.list('-created_date', 1000),
+    context.getBase44().entities.ArchivoVideo.list('-created_date', 1000),
   ]);
-  const nombres = new Set(previos.map(a => a.nombre_original));
-  return {
-    forbidden: false,
-    items: items.map(a => ({ id: a.id, nombre: a.nombre, mime: a.mime, creado: a.creado, titulo: tituloDe(a.nombre), importado: nombres.has(a.nombre) })),
-  };
+  const ids = new Set([...audios, ...videos].flatMap(a => a.eleven_asset_ids || []));
+  return { items: items.map(({ url, ...a }) => ({ ...a, disponible: Boolean(url), importado: ids.has(a.id), titulo: a.nombre })) };
 });
 
-// Brings the chosen assets in as originals: private file, SHA-256, rights from the account plan, in the DJ's grid.
+// Original URLs are returned only to an administrator in the private review environment.
+export const exportarOriginalesElevenLabs = createServerFn({ method: 'POST' }).middleware([requireUser]).handler(async ({ context }) => {
+  revision(context);
+  return { ...(await assetsElevenLabs()), creado: new Date().toISOString(), destino: 'Base44 dev · Silicon Baile · importación privada' };
+});
+
 export const importarMusicaElevenLabs = createServerFn({ method: 'POST' }).middleware([requireUser])
-  .inputValidator(z.object({ ids: z.array(z.string().min(6).max(64)).min(1).max(12) }))
+  .inputValidator(z.object({ ids: z.array(z.string().min(6).max(64)).min(1).max(1) }))
   .handler(async ({ data, context }) => {
-    assertAdmin(context);
+    revision(context);
     const sr = context.getBase44().asServiceRole;
-    const [cuenta, { items }] = await Promise.all([cuentaElevenLabs(), assetsElevenLabs()]);
-    const porId = new Map(items.map(i => [i.id, i]));
-    const actor = firma(context.user);
-    const importados = [];
-    const omitidos = [];
-    const errores = [];
+    const { items } = await assetsElevenLabs();
+    const importados = [], omitidos = [], errores = [];
     for (const id of data.ids) {
-      const asset = porId.get(id);
-      if (!asset) { omitidos.push(id); continue; }
+      const asset = items.find(a => a.id === id);
+      if (!asset) { errores.push('Original no disponible en la cuenta conectada.'); continue; }
       try {
-        const [previo] = await sr.entities.ArchivoAudio.filter({ nombre_original: asset.nombre }, '-created_date', 1);
-        if (previo) { omitidos.push(asset.nombre); continue; }
-        const res = await fetch(asset.url);
-        if (!res.ok) throw new Error(`La descarga respondió ${res.status}.`);
-        const buffer = await res.arrayBuffer();
-        const archivo = await guardarGenerado(sr, buffer, {
-          titulo: tituloDe(asset.nombre), autoria: 'ElevenLabs · ElevenCreative',
-          descripcion: 'Música generada en ElevenCreative y traída a la biblioteca de Orbital Radio.',
-          nombre: asset.nombre, tier: cuenta.tier, actor,
+        const r = await importarOriginal({ asset, actor: firma(context.user),
+          tabla: sr.entities[asset.tipo === 'video' ? 'ArchivoVideo' : 'ArchivoAudio'],
+          descargar: async url => {
+            const r = await fetch(url, { signal: AbortSignal.timeout(30000) });
+            if (Number(r.headers.get('content-length')) > 50 * 1024 * 1024) throw Error('Usa la importación nativa para este original mayor de 50 MB.');
+            return r;
+          },
+          subir: file => sr.integrations.Core.UploadPrivateFile({ file }),
         });
-        await sr.entities.ArchivoAudio.update(archivo.id, { en_catalogo: true, coleccion: 'Orbital Radio · ElevenCreative' });
-        importados.push({ id: archivo.id, titulo: archivo.titulo });
-      } catch (error) { errores.push(`${asset.nombre}: ${error.message}`); }
+        (r.duplicado ? omitidos : importados).push(r);
+      } catch { errores.push(`${asset.nombre}: no se completó. Puedes reintentar sin duplicar el contenido.`); }
     }
-    if (importados.length) await sumarAlDj(sr, importados.map(a => a.id));
     return { importados, omitidos, errores };
   });
 
-async function sumarAlDj(sr, ids) {
-  const [programa] = await sr.entities.ProgramaRadio.filter({ nombre: PROGRAMA_DJ }, 'hora_inicio', 1);
-  if (!programa) return;
-  await sr.entities.ProgramaRadio.update(programa.id, { archivos: [...new Set([...(programa.archivos || []), ...ids])] });
-}
+export const listVideosPrivados = createServerFn({ method: 'GET' }).middleware([requireUser]).handler(async ({ context }) => {
+  revision(context);
+  const rows = await context.getBase44().entities.ArchivoVideo.list('-created_date', 1000);
+  return rows.map(({ id, titulo, mime, tamano_bytes }) => ({ id, titulo, mime, tamano_bytes }));
+});
+
+export const verVideoPrivado = createServerFn({ method: 'POST' }).middleware([requireUser])
+  .inputValidator(z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{6,64}$/) }))
+  .handler(async ({ data, context }) => {
+    revision(context);
+    const cliente = context.getBase44();
+    const a = await cliente.entities.ArchivoVideo.get(data.id);
+    if (!a.file_uri?.startsWith('mp/') || a.derechos === 'denegado') throw Error('Vídeo no disponible.');
+    const { signed_url } = await cliente.integrations.Core.CreateFileSignedUrl({ file_uri: a.file_uri, expires_in: 3600 });
+    return { url: signed_url };
+  });
+
