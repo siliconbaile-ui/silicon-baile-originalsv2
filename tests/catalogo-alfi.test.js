@@ -37,4 +37,13 @@ test('no sube una imagen de previsualización como vídeo ni registra una descar
 test('sin URL original no usa previews como sustituto',async()=>{
  await assert.rejects(importarOriginal({asset:{...asset,url:undefined},tabla:tablaMock()}),/original/);
 });
+test('un duplicado privado recupera acceso desde la mezcla sin cambiar derechos ni publicar',async()=>{
+ const tabla=tablaMock();
+ const bytes=new Uint8Array([1,2,3]);
+ const sha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');
+ tabla.rows.push({id:'existente',sha256,coleccion:'Otra colección',en_catalogo:false,derechos:'sin_verificar'});
+ await importarOriginal({asset,tabla,descargar:async()=>new Response(bytes),subir:async()=>assert.fail('no debe volver a subir')});
+ assert.equal(tabla.rows[0].coleccion,'DJ Astroturista · Ensayo privado V6');
+ assert.equal(tabla.rows[0].en_catalogo,false);assert.equal(tabla.rows[0].derechos,'sin_verificar');
+});
 
