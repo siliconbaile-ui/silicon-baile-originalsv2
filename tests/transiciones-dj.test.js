@@ -1,12 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {colaDeRelevo, crearDj, pistasLocales, protegeVoz} from '../src/lib/dj-auto.js';
+import {colaDeRelevo, crearDj, elegirRelevoManual, gananciasManuales, pistasLocales, protegeVoz} from '../src/lib/dj-auto.js';
 
 const musica={id:'m',titulo:'Mar'};
 const voz={id:'v',titulo:'Bitácora',modoDj:'voz'};
 const banco={id:'b',titulo:'Mar abierto',privada:true};
 
-function cabina(t,lista,firmar){
+function cabina(t,lista,firmar,desde=0){
   let estado;
   const platos=[];
   const motor=crearDj(s=>estado=s,0.8,()=>{
@@ -26,7 +26,7 @@ function cabina(t,lista,firmar){
     return audio;
   },firmar);
   t.after(()=>motor.destruir());
-  motor.iniciar(lista);
+  motor.iniciar(lista,0,desde);
   return {motor,a:platos[0],b:platos[1],leer:()=>estado};
 }
 
@@ -322,4 +322,226 @@ test('EST-03 · retirar la última pista y acabarla desactiva su repetición',t=
   assert.equal(leer().estado,'ended');
   motor.toggle();
   assert.equal(a.intentos,1);
+});
+
+test('EST-04 · relevo desde 9.25 s conserva el destino si la primera firma vence',async t=>{
+  const reloj=relojDeEnsayo(t);
+  const firmas=[];
+  const {a,leer}=cabina(t,[banco,musica],()=>new Promise(ok=>firmas.push(ok)),9.25);
+  reloj(12000);
+  assert.equal(firmas.length,2);
+  firmas[0]('https://example.invalid/obsoleta');
+  await Promise.resolve();
+  assert.equal(a.intentos,0);
+  firmas[1]('https://example.invalid/recuperada');
+  await Promise.resolve();
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,9.25);
+  assert.equal(leer().tiempo,9.25);
+  a.avanzar(11);
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,11);
+});
+
+test('EST-04 · reintento manual tras agotar la demora conserva el punto del relevo',async t=>{
+  const reloj=relojDeEnsayo(t);
+  const firmas=[];
+  const {motor,a,leer}=cabina(t,[banco,musica],()=>new Promise(ok=>firmas.push(ok)),6);
+  reloj(12000);
+  reloj(12000);
+  assert.equal(leer().estado,'error');
+  motor.toggle();
+  assert.equal(firmas.length,3);
+  firmas[1]('https://example.invalid/obsoleta');
+  await Promise.resolve();
+  assert.equal(a.intentos,0);
+  firmas[2]('https://example.invalid/manual');
+  await Promise.resolve();
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,6);
+  assert.equal(leer().estado,'playing');
+});
+
+test('EST-04 · reintento manual de una carga interrumpida conserva el avance confirmado',t=>{
+  const reloj=relojDeEnsayo(t);
+  const {motor,a,leer}=cabina(t,[musica,{id:'c'}]);
+  a.avanzar(8);
+  a.onwaiting();
+  reloj(12000);
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,8);
+  a.onwaiting();
+  reloj(12000);
+  assert.equal(leer().estado,'error');
+  motor.toggle();
+  a.onloadedmetadata();
+  assert.equal(a.currentTime,8);
+});
+
+test('EST-04 · saltar a otra pista descarta la posición pendiente y la firma anterior',async t=>{
+  const firmas=[];
+  const {motor,a,leer}=cabina(t,[banco,musica],()=>new Promise(ok=>firmas.push(ok)),9);
+  motor.saltar(1);
+  a.onloadedmetadata();
+  firmas[0]('https://example.invalid/obsoleta');
+  await Promise.resolve();
+  assert.equal(a.currentTime,0);
+  assert.equal(a.src,'/api/audio/m');
+  assert.equal(leer().indice,1);
+});
+
+// Platos que ya están sonando en la cabina. La prueba conserva su identidad,
+// fuente y contador, en vez de simular una segunda carga de la misma pista.
+function platosDeRelevo(t, nivelA, nivelB, pistas=[musica,{id:'c'}], soloA=false){
+  let estado;
+  const reloj=relojDeEnsayo(t);
+  const crear=(id,nivel,posicion,paused=false)=>({
+    src:'/api/audio/'+id, currentTime:posicion, duration:20, readyState:4,
+    paused, volume:nivel*0.8, cargas:0, pausas:0, arranques:0,
+    getAttribute(k){return this[k];},removeAttribute(k){delete this[k];},
+    load(){this.cargas++;this.currentTime=0;},
+    pause(){this.pausas++;this.paused=true;},
+    async play(){this.arranques++;this.paused=false;this.onplaying?.();},
+    avanzar(s){this.currentTime=s;this.ontimeupdate?.();}
+  });
+  const a=crear(pistas[0].id,nivelA,8);
+  const b=crear(pistas[1].id,nivelB,4,soloA);
+  const dominante=nivelB>nivelA&&!soloA?b:a;
+  const otro=dominante===a?b:a;
+  const lista=dominante===a?pistas:[pistas[1],pistas[0]];
+  const relevo={
+    actual:{audio:dominante,graph:null,url:null},
+    otro:{audio:otro,graph:null,url:null},
+    nivelActual:dominante===a?nivelA:nivelB,
+    nivelOtro:otro.paused?0:dominante===a?nivelB:nivelA,
+    vozOtro:protegeVoz(lista[1])
+  };
+  let creados=0;
+  const motor=crearDj(s=>estado=s,0.8,()=>{creados++;return crear('nuevo',0,0,true);},undefined,relevo);
+  t.after(()=>motor.destruir());
+  motor.iniciar(lista,0,dominante.currentTime);
+  return {motor,dominante,otro,reloj,leer:()=>estado,creados:()=>creados};
+}
+
+for(const [nombre,ga,gb,posicion] of [['A',1,0,8],['B',0,1,4]]){
+  test('EST-05 · relevo en '+nombre+' sin pausar, buscar ni recargar el plato activo',t=>{
+    const {dominante,otro,leer,creados,motor}=platosDeRelevo(t,ga,gb);
+    assert.equal(creados(),0);
+    assert.equal(leer().estado,'playing');
+    assert.equal(leer().tiempo,posicion);
+    assert.equal(dominante.cargas,0);
+    assert.equal(dominante.pausas,0);
+    assert.equal(dominante.arranques,0);
+    assert.equal(dominante.volume,.8);
+    assert.equal(otro.paused,true);
+    dominante.avanzar(posicion+.5);
+    assert.equal(leer().tiempo,posicion+.5);
+    motor.pausa();
+    assert.equal(dominante.paused,true);
+    motor.toggle();
+    assert.equal(dominante.currentTime,posicion+.5);
+  });
+}
+
+test('EST-05 · centro conserva potencia y transfiere ambos platos sin una tercera salida',t=>{
+  const centro=Math.SQRT1_2;
+  const {dominante,otro,leer,reloj,creados}=platosDeRelevo(t,centro,centro);
+  assert.equal(creados(),0);
+  assert.equal(dominante.volume,centro*.8);
+  assert.equal(otro.volume,centro*.8);
+  assert.equal(leer().cruce,false);
+  const comprobar=()=>assert.ok(Math.abs(dominante.volume**2+otro.volume**2-.64)<1e-9);
+  comprobar();
+  reloj(60);comprobar();
+  assert.ok(dominante.volume>centro*.8 && otro.volume<centro*.8);
+  assert.equal(otro.paused,false);
+  reloj(220);comprobar();
+  assert.equal(dominante.volume,.8);
+  assert.equal(otro.volume,0);
+  assert.equal(otro.paused,true);
+  assert.equal(dominante.cargas,0);
+  assert.equal(dominante.pausas,0);
+  assert.equal(dominante.arranques,0);
+  assert.equal(otro.src,'/api/audio/c');
+  dominante.avanzar(16);
+  assert.equal(leer().cruce,true);
+});
+
+test('EST-05 · si solo suena A en el centro, sube gradualmente al volumen general',t=>{
+  const centro=Math.SQRT1_2;
+  const {dominante,otro,reloj}=platosDeRelevo(t,centro,centro,[musica,{id:'c'}],true);
+  assert.equal(dominante.volume,centro*.8);
+  assert.equal(otro.paused,true);
+  reloj(60);
+  assert.ok(dominante.volume>centro*.8 && dominante.volume<.8);
+  reloj(220);
+  assert.equal(dominante.volume,.8);
+});
+
+test('EST-05 · la palabra no mantiene otro plato audible tras el relevo',t=>{
+  const centro=Math.SQRT1_2;
+  const {dominante,otro,leer}=platosDeRelevo(t,centro,centro,[voz,musica]);
+  assert.equal(leer().vozActual,true);
+  assert.equal(dominante.volume,.8);
+  assert.equal(otro.paused,true);
+  assert.equal(otro.volume,0);
+  assert.equal(dominante.cargas,0);
+});
+
+test('EST-05 · pausar durante la entrega interrumpe ambos platos y no resucita el saliente',t=>{
+  const centro=Math.SQRT1_2;
+  const {motor,dominante,otro,leer,reloj}=platosDeRelevo(t,centro,centro);
+  motor.pausa();
+  reloj(300);
+  assert.equal(leer().estado,'paused');
+  assert.equal(dominante.paused,true);
+  assert.equal(otro.paused,true);
+  motor.toggle();
+  assert.equal(dominante.paused,false);
+  assert.equal(otro.paused,true);
+  assert.equal(dominante.currentTime,8);
+});
+
+test('EST-05 · selección de A, B y centro, fuente vigente y recuperación normal',()=>{
+  const plato=id=>({pista:{id},vigente:true,graph:null,audio:{paused:false,ended:false,readyState:4,duration:20,currentTime:8}});
+  const a=plato('a'),b=plato('b');
+  for(const [mezcla,lado] of [[-1,'a'],[0,'a'],[1,'b']]){
+    const r=elegirRelevoManual(a,b,mezcla);
+    assert.equal(r.lado,lado);
+    assert.equal(r.heredable,true);
+  }
+  assert.deepEqual(gananciasManuales(-1),{a:1,b:0});
+  assert.deepEqual(gananciasManuales(1),{a:0,b:1});
+  b.audio.paused=true;
+  assert.equal(elegirRelevoManual(a,b,1).lado,'a');
+  a.audio.seeking=true;
+  assert.equal(elegirRelevoManual(a,b,0).heredable,false);
+  a.audio.seeking=false;
+  a.vigente=false;
+  assert.equal(elegirRelevoManual(a,b,0).heredable,false);
+  a.vigente=true;
+  a.audio.currentTime=19.9;
+  assert.equal(elegirRelevoManual(a,b,0).heredable,false);
+});
+
+test('EST-05 · la salida marcada Voz no se solapa con el modo automático',t=>{
+  const centro=Math.SQRT1_2;
+  const {dominante,otro,leer}=platosDeRelevo(t,centro,centro,[musica,voz]);
+  assert.equal(leer().cruce,false);
+  assert.equal(otro.paused,true);
+  assert.equal(dominante.cargas,0);
+  assert.equal(dominante.volume,.8);
+});
+
+test('EST-05 · detener o saltar durante la entrega no conserva audio saliente',t=>{
+  const centro=Math.SQRT1_2;
+  const {motor,dominante,otro,leer,reloj}=platosDeRelevo(t,centro,centro);
+  motor.saltar(1);
+  reloj(300);
+  assert.equal(leer().indice,1);
+  assert.equal(otro.paused,true);
+  assert.equal(dominante.src,'/api/audio/c');
+  motor.destruir();
+  assert.equal(dominante.paused,true);
+  assert.equal(otro.paused,true);
 });

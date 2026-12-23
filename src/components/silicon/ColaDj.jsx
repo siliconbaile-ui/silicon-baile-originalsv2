@@ -5,11 +5,12 @@ import {pistasLocales, protegeVoz, unirPistas} from '@/lib/dj-auto';
 import './cola-dj.css';
 
 export default function ColaDj({catalogo,banco,entregar,bailar,soloSeleccion=false}){
-  const {seleccionDj:lista,elegirDj:set,dj,pararDj,step,toggle,irDj,repetirDj,aplicarColaDj,current,time,status}=useAudio();
+  const {seleccionDj:lista,elegirDj:set,dj,pararDj,step,toggle,irDj,repetirDj,aplicarColaDj,current,time,status,vozBloquea}=useAudio();
   const [busqueda,buscar]=useState('');
   const [confirmar,pedirDecision]=useState(false);
   const coincide=dj && dj.colaAplicada===lista;
   function aplicar(decision){
+    if(vozBloquea)return;
     if(!aplicarColaDj(lista,decision)){
       pedirDecision(true);
       return;
@@ -42,8 +43,8 @@ export default function ColaDj({catalogo,banco,entregar,bailar,soloSeleccion=fal
   return <section className="sb-set" aria-label="Lista de DJ Astroturista">
     {!soloSeleccion && <header><Disc3/><div><strong>{dj?current.titulo:'Arma tu sesión'}</strong>
       <small role="status">{dj?(estadoMezcla[dj.error || dj.espera] || (siguiente?relevo+' · '+siguiente.titulo:'Fin de la lista')):'Combina música y pódcast. El DJ funde las canciones y respeta las pausas de la voz.'}</small></div>
-      {dj && <><button aria-label={tocando?'Pausar mezcla':'Reanudar mezcla'} onClick={toggle}>{tocando?<Pause/>:<Play/>}</button>
-      <button aria-label="Saltar en la mezcla" onClick={()=>step(1)}><SkipForward/></button></>}
+      {dj && <><button aria-label={tocando?'Pausar mezcla':'Reanudar mezcla'} disabled={vozBloquea} onClick={toggle}>{tocando?<Pause/>:<Play/>}</button>
+      <button aria-label="Saltar en la mezcla" disabled={vozBloquea} onClick={()=>step(1)}><SkipForward/></button></>}
     </header>}
     <div className="sb-set-grid">
       <div><strong>Biblioteca</strong>
@@ -62,7 +63,7 @@ export default function ColaDj({catalogo,banco,entregar,bailar,soloSeleccion=fal
         <div className="sb-set-list">
           {!lista.length && <small>Elige las pistas en el orden que quieras. Puedes moverlas antes de comenzar.</small>}
           {lista.map((p,i)=><div key={p.id} className="sb-set-track" data-current={!!dj && current?.id===p.id}>
-            {soloSeleccion?<span>{p.titulo}</span>:<button aria-label={'Reproducir desde '+p.titulo} onClick={()=>coincide?irDj(dj.lista.findIndex(t=>t.id===p.id)):entregar(lista,i)}><b>{String(i+1).padStart(2,'0')}</b><span>{p.titulo}</span></button>}
+            {soloSeleccion?<span>{p.titulo}</span>:<button aria-label={'Reproducir desde '+p.titulo} disabled={vozBloquea} onClick={()=>coincide?irDj(dj.lista.findIndex(t=>t.id===p.id)):entregar(lista,i)}><b>{String(i+1).padStart(2,'0')}</b><span>{p.titulo}</span></button>}
             <select aria-label={'Transición de '+p.titulo} value={protegeVoz(p)?'voz':'fundir'}
               onChange={e=>tratamiento(p.id,e.target.value)}>
               <option value="fundir">Fundir</option>
@@ -73,19 +74,19 @@ export default function ColaDj({catalogo,banco,entregar,bailar,soloSeleccion=fal
           </div>)}
         </div>
         {!!banco.data?.length && <button onClick={()=>agregar(banco.data)}>Añadir todo el banco DJ</button>}
-        {!soloSeleccion && continuar && <button onClick={()=>entregar(unirPistas([continuar],lista),0,time)}>Continuar el audio actual y luego mezclar</button>}
+        {!soloSeleccion && continuar && <button disabled={vozBloquea} onClick={()=>entregar(unirPistas([continuar],lista),0,time)}>Continuar el audio actual y luego mezclar</button>}
       </div>
     </div>
     {!soloSeleccion && <footer aria-label={confirmar?'Decidir qué hacer con la pista en curso':undefined}>
       {confirmar && dj && !coincide ? <>
         <p className="basis-full text-center text-sm">Quitaste «{current.titulo}». ¿Qué hacemos con la pista en curso?</p>
-        <button onClick={()=>aplicar('terminar')}>Terminar esta pista</button>
-        <button onClick={()=>aplicar('saltar')}>Saltar ahora</button>
+        <button disabled={vozBloquea} onClick={()=>aplicar('terminar')}>Terminar esta pista</button>
+        <button disabled={vozBloquea} onClick={()=>aplicar('saltar')}>Saltar ahora</button>
         <button onClick={()=>pedirDecision(false)}>Cancelar</button>
       </> : <>
-        {dj && <><button onClick={repetirDj} aria-pressed={dj.bucle}>{dj.bucle?'En bucle':'Una vuelta'}</button><button onClick={pararDj}>Detener sesión</button></>}
-        {dj && !coincide && <button className="sbo-primary" onClick={()=>aplicar()}>Aplicar selección{bailar?' e ir a pista':''}</button>}
-        {!dj && <button className="sbo-primary" disabled={!lista.length} onClick={()=>entregar(lista,0,0,!!bailar)}>Mezclar con DJ Astroturista{bailar?' e ir a pista':''}</button>}
+        {dj && <><button disabled={vozBloquea} onClick={repetirDj} aria-pressed={dj.bucle}>{dj.bucle?'En bucle':'Una vuelta'}</button><button onClick={pararDj}>Detener sesión</button></>}
+        {dj && !coincide && <button className="sbo-primary" disabled={vozBloquea} onClick={()=>aplicar()}>Aplicar selección{bailar?' e ir a pista':''}</button>}
+        {!dj && <button className="sbo-primary" disabled={vozBloquea||!lista.length} onClick={()=>entregar(lista,0,0,!!bailar)}>Mezclar con DJ Astroturista{bailar?' e ir a pista':''}</button>}
         {dj && bailar && <button className="sbo-primary" onClick={bailar}>Volver a bailar</button>}
       </>}
     </footer>}

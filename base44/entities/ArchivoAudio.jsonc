@@ -81,6 +81,15 @@
     },
     "transcrito_por": {
       "type": "string"
+    },
+    "eleven_asset_ids": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "tipo_original": {
+      "type": "string"
     }
   },
   "required": [

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import ColaDj from './ColaDj';
 import { bancoDj, escucharBanco } from '@/lib/banco-dj.functions';
-import { colaDeRelevo, unirPistas } from '@/lib/dj-auto';
+import { colaDeRelevo, elegirRelevoManual, gananciasManuales, protegeVoz, unirPistas } from '@/lib/dj-auto';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { AudioLines, Disc3, Loader2, Pause, Play, Radio, RotateCcw, Square } from 'lucide-react';
@@ -10,19 +10,21 @@ import { useAuth } from '@/lib/AuthContext';
 import { useAudio } from '@/lib/audio-engine';
 import { agregarSetDjAParrilla } from '@/lib/radio-dj.functions';
 
+const decksIniciales=()=>({a:{estado:'lista',actual:0,duracion:0},b:{estado:'lista',actual:0,duracion:0}});
+
 const tiempo = segundos => {
   const n = Number.isFinite(segundos) ? Math.max(0, Math.floor(segundos)) : 0;
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 };
 
-function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, onArchivo, onPlay, onPausa, onDetener, onSeek }) {
+function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, onArchivo, onPlay, onPausa, onDetener, onSeek, bloqueoVoz }) {
   const tocando = estado === 'reproduciendo';
   const id = `dj-pista-${lado}`;
   const seekId = `dj-seek-${lado}`;
   return <article className="sb-surface sb-dj-deck grid gap-4 p-4" data-deck={lado} aria-label={`Tornamesa ${lado}`}>
     <div className="flex items-center justify-between gap-3">
       <h3 className="sb-h3">Tornamesa {lado}</h3>
-      <span className="sb-chip" role="status">{estado === 'error' ? 'Audio no disponible' : tocando ? 'Reproduciendo local' : estado === 'pausado' ? 'En pausa' : 'Lista'}</span>
+      <span className="sb-chip" role="status">{estado === 'cargando' ? 'Preparando original…' : estado === 'error' ? 'Audio no disponible' : tocando ? 'Reproduciendo local' : estado === 'pausado' ? 'En pausa' : 'Lista'}</span>
     </div>
     <div className="sb-dj-deck-body flex flex-col items-center gap-4 sm:flex-row">
       <div className={`sb-dj-vinilo relative grid aspect-square w-36 shrink-0 place-items-center rounded-full border border-white/10 shadow-xl ${tocando ? 'animate-spin' : ''}`} style={{ background: 'repeating-radial-gradient(circle, #171717 0 4px, #262626 5px 6px)', animationDuration: '3s' }} aria-hidden="true">
@@ -51,7 +53,7 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
           <div className="flex justify-between text-xs text-muted-foreground"><time>{tiempo(tiempoActual)}</time><time>{tiempo(duracion)}</time></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="sb-primary" onClick={tocando ? onPausa : onPlay} disabled={!pista} aria-label={`${tocando ? 'Pausar' : 'Reproducir'} tornamesa ${lado}`}>
+          <button type="button" className="sb-primary" onClick={tocando ? onPausa : onPlay} disabled={!pista||estado==='cargando'||(!tocando&&bloqueoVoz)} aria-label={`${tocando ? 'Pausar' : 'Reproducir'} tornamesa ${lado}`}>
             {tocando ? <Pause /> : <Play />}{tocando ? 'Pausar' : 'Reproducir'}
           </button>
           <button type="button" className="sb-btn" onClick={onDetener} disabled={!pista} aria-label={`Detener tornamesa ${lado}`}><Square />Detener</button>
@@ -63,12 +65,13 @@ function Deck({ lado, pista, pistas, estado, tiempoActual, duracion, onElegir, o
 
 export default function DjBooth({ catalogo = [], programaActual = null, local = false, bailar, alMezclarAMano }) {
   const { user } = useAuth();
-  const { refrescarEstacion, pausar: pausarRadio, mezclar, dj, seleccionDj, volumen } = useAudio();
+  const { refrescarEstacion, pausar: pausarRadio, mezclar, dj, seleccionDj, volumen, vozBloquea } = useAudio();
   const [modo,cambiar]=useState(local?'auto':'manual');
   const [editarSeleccion,mostrarSeleccion]=useState(false);
   const banco=useQuery({queryKey:['dj-privado',user?.id],queryFn:()=>bancoDj(),enabled:user?.role==='admin' && (local||modo==='auto'),retry:false,gcTime:0});
   const opciones=local?unirPistas(catalogo,banco.data||[]):catalogo;
   function entregar(lista,indice=0,desde=0,salir=false){
+    if(vozBloquea)return;
     pausar('a');pausar('b');
     mezclar(lista,indice,desde);
     if(salir)bailar?.();
@@ -77,16 +80,19 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
   const agregarSet = useServerFn(agregarSetDjAParrilla);
   const audioA = useRef(null);
   const audioB = useRef(null);
+  const platosHost = useRef(null);
+  const eventos = useRef({});
+  const intentosManual = useRef({a:0,b:0});
+  const focoManual=useRef(vozBloquea);
+  focoManual.current=vozBloquea;
+  useEffect(()=>{if(vozBloquea){pausar('a');pausar('b');}},[vozBloquea]);
   const mezclaRef = useRef(null);
   const audioContext = useRef(null);
   const archivos = useRef({});
   const [seleccion, setSeleccion] = useState({ a: '', b: '' });
   const [mezcla, setMezcla] = useState(0);
   const [deckActivo, setDeckActivo] = useState('A');
-  const [decks, setDecks] = useState({
-    a: { estado: 'lista', actual: 0, duracion: 0 },
-    b: { estado: 'lista', actual: 0, duracion: 0 },
-  });
+  const [decks, setDecks] = useState(decksIniciales);
   useEffect(()=>{
     if(modo!=='manual' || !alMezclarAMano)return;
     alMezclarAMano({
@@ -118,10 +124,43 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
     });
   }, [catalogo,banco.data]);
 
+  function referencia(lado){return lado==='a'?audioA:audioB;}
+
+  // React owns the empty host, not the audio elements. A live deck can be
+  // handed to the persistent engine without unmounting or reloading its media.
+  function montarPlatos(){
+    const niveles=gananciasManuales(mezcla);
+    for(const lado of ['a','b']){
+      const audio=document.createElement('audio');
+      audio.crossOrigin='anonymous';
+      audio.preload='none';
+      audio.hidden=true;
+      audio.volume=niveles[lado]*volumen;
+      const listeners={
+        loadedmetadata:()=>actualizar(lado,{duracion:Number.isFinite(audio.duration)?audio.duration:0}),
+        timeupdate:()=>actualizar(lado,{actual:audio.currentTime}),
+        play:()=>actualizar(lado,{estado:'reproduciendo'}),
+        pause:()=>actualizar(lado,{estado:audio.currentTime===0?'lista':'pausado'}),
+        ended:()=>{audio.currentTime=0;actualizar(lado,{estado:'lista',actual:0});},
+        error:()=>actualizar(lado,{estado:'error'}),
+      };
+      for(const [evento,fn] of Object.entries(listeners))audio.addEventListener(evento,fn);
+      eventos.current[lado]=()=>{for(const [evento,fn] of Object.entries(listeners))audio.removeEventListener(evento,fn);};
+      referencia(lado).current=audio;
+      platosHost.current.append(audio);
+    }
+  }
+
   useEffect(() => {
-    const elementos = [audioA.current, audioB.current];
+    montarPlatos();
     return () => {
-      elementos.forEach(audio => { audio?.pause(); audio?.removeAttribute('src'); audio?.load(); });
+      for(const lado of ['a','b']){
+        eventos.current[lado]?.();
+        pausar(lado);
+        const audio=referencia(lado).current;
+        audio?.removeAttribute('src');audio?.load();audio?.remove();
+        referencia(lado).current=null;
+      }
       for (const archivo of Object.values(archivos.current)) URL.revokeObjectURL(archivo.src);
       archivos.current = {};
       audioContext.current?.close().catch(() => {});
@@ -141,16 +180,19 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
       const pista = lado === 'a' ? pistaA : pistaB;
       if (!audio) continue;
       if(pista?.privada){
-        audio.pause();audio.removeAttribute('src');audio.load();
+        if(audio.dataset.pistaId===pista.id && audio.getAttribute('src'))continue;
+        pausar(lado);delete audio.dataset.pistaId;audio.removeAttribute('src');audio.load();
         actualizar(lado,{estado:'cargando',actual:0,duracion:0});
+        const vigente=()=>!cancelado && referencia(lado).current===audio;
         escucharBanco({data:{id:pista.id}}).then(url=>{
-          if(!cancelado){audio.src=url;actualizar(lado,{estado:'lista'});}
-        }).catch(()=>{if(!cancelado)actualizar(lado,{estado:'error'});});
+          if(vigente()){audio.src=url;audio.dataset.pistaId=pista.id;actualizar(lado,{estado:'lista'});}
+        }).catch(()=>{if(vigente())actualizar(lado,{estado:'error'});});
         continue;
       }
+      delete audio.dataset.pistaId;
       const src = pista?.local ? pista.src : pista ? `/api/audio/${encodeURIComponent(pista.id)}` : null;
       if (audio.getAttribute('src') === src) continue;
-      audio.pause();
+      pausar(lado);
       if (src) audio.src = src;
       else audio.removeAttribute('src');
       audio.load();
@@ -160,13 +202,12 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
   }, [pistaA, pistaB,modo]);
 
   useEffect(() => {
-    const posicion = (mezcla + 1) / 2;
-    if (mezclaRef.current) {
-      mezclaRef.current.gananciaA.gain.value = Math.cos(posicion * Math.PI / 2) * volumen;
-      mezclaRef.current.gananciaB.gain.value = Math.sin(posicion * Math.PI / 2) * volumen;
-    } else {
-      if (audioA.current) audioA.current.volume = Math.cos(posicion * Math.PI / 2) * volumen;
-      if (audioB.current) audioB.current.volume = Math.sin(posicion * Math.PI / 2) * volumen;
+    const niveles=gananciasManuales(mezcla);
+    for(const lado of ['a','b']){
+      const graph=mezclaRef.current?.[lado];
+      const audio=referencia(lado).current;
+      if(graph)graph.gain.gain.value=niveles[lado]*volumen;
+      else if(audio)audio.volume=niveles[lado]*volumen;
     }
   }, [mezcla, volumen]);
 
@@ -176,19 +217,21 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
     if (!Context) return null;
     try {
       const ctx = new Context();
-      const nodoA = ctx.createMediaElementSource(audioA.current);
-      const nodoB = ctx.createMediaElementSource(audioB.current);
-      const gananciaA = ctx.createGain();
-      const gananciaB = ctx.createGain();
-      nodoA.connect(gananciaA).connect(ctx.destination);
-      nodoB.connect(gananciaB).connect(ctx.destination);
-      const posicion = (mezcla + 1) / 2;
-      gananciaA.gain.value = Math.cos(posicion * Math.PI / 2) * volumen;
-      gananciaB.gain.value = Math.sin(posicion * Math.PI / 2) * volumen;
-      audioA.current.volume = 1;
-      audioB.current.volume = 1;
+      const niveles=gananciasManuales(mezcla);
+      const canal=lado=>{
+        const audio=referencia(lado).current;
+        const source=ctx.createMediaElementSource(audio);
+        const analyser=ctx.createAnalyser();
+        analyser.fftSize=1024;
+        analyser.smoothingTimeConstant=.78;
+        const gain=ctx.createGain();
+        gain.gain.value=niveles[lado]*volumen;
+        audio.volume=1;
+        source.connect(analyser).connect(gain).connect(ctx.destination);
+        return {ctx,analyser,gain};
+      };
+      mezclaRef.current={a:canal('a'),b:canal('b')};
       audioContext.current = ctx;
-      mezclaRef.current = { gananciaA, gananciaB };
       return ctx;
     } catch {
       return null;
@@ -196,18 +239,24 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
   }
 
   async function reproducir(lado) {
-    const audio = (lado === 'a' ? audioA : audioB).current;
-    if (!audio?.src) return;
+    const audio=referencia(lado).current;
+    if(focoManual.current||!audio?.src)return;
+    const intento=++intentosManual.current[lado];
+    const vigente=()=>!focoManual.current && referencia(lado).current===audio && intentosManual.current[lado]===intento;
     try {
       await asegurarContexto()?.resume();
+      if(!vigente())return;
       pausarRadio();
       await audio.play();
     } catch {
-      setDecks(actual => ({ ...actual, [lado]: { ...actual[lado], estado: 'error' } }));
+      if(vigente())actualizar(lado,{estado:'error'});
     }
   }
 
-  function pausar(lado) { (lado === 'a' ? audioA : audioB).current?.pause(); }
+  function pausar(lado) {
+    intentosManual.current[lado]++;
+    referencia(lado).current?.pause();
+  }
   function detener(lado) {
     const audio = (lado === 'a' ? audioA : audioB).current;
     if (!audio) return;
@@ -228,10 +277,46 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
   function actualizar(lado, cambios) {
     setDecks(actual => ({ ...actual, [lado]: { ...actual[lado], ...cambios } }));
   }
-  function terminarPista(lado) {
-    const audio = (lado === 'a' ? audioA : audioB).current;
-    if (audio) audio.currentTime = 0;
-    actualizar(lado, { estado: 'lista', actual: 0 });
+  function cederPlatos(){
+    if(focoManual.current)return;
+    const descriptor=(lado,pista)=>{
+      const audio=referencia(lado).current;
+      const src=audio?.getAttribute('src');
+      const vigente=Boolean(pista && src && (pista.privada?audio.dataset.pistaId===pista.id:
+        src===(pista.local?pista.src:'/api/audio/'+encodeURIComponent(pista.id))));
+      return {pista,audio,vigente,graph:mezclaRef.current?.[lado]??null,
+        url:vigente&&pista.local?pista.src:null};
+    };
+    const relevo=elegirRelevoManual(descriptor('a',pistaA),descriptor('b',pistaB),mezcla);
+    const {actual,otro}=relevo;
+    const cola=colaDeRelevo(actual.pista,seleccionDj,otro.pista);
+    if(!cola.length)return;
+    const desde=actual.vigente?actual.audio.currentTime:0;
+    cambiar('auto');mostrarSeleccion(false);
+    if(!relevo.heredable || !otro.audio){
+      entregar(cola,0,desde,true);
+      return;
+    }
+    // Cancelar únicamente los observadores manuales, no el audio que suena.
+    // El motor persistente será el único dueño de los dos elementos y URLs.
+    for(const lado of ['a','b']){
+      intentosManual.current[lado]++;
+      eventos.current[lado]?.();
+      referencia(lado).current=null;
+    }
+    const urls=new Set([actual.url,otro.url]);
+    for(const archivo of Object.values(archivos.current)){
+      if(!urls.has(archivo.src))URL.revokeObjectURL(archivo.src);
+    }
+    archivos.current={};
+    audioContext.current=null;
+    mezclaRef.current=null;
+    relevo.vozOtro=protegeVoz(colaDeRelevo(otro.pista,seleccionDj)[0]);
+    mezclar(cola,0,desde,relevo);
+    montarPlatos();
+    setSeleccion({a:catalogo[0]?.id||'',b:catalogo[1]?.id||catalogo[0]?.id||''});
+    setDecks(decksIniciales());
+    bailar?.();
   }
 
   const porcentajeA = Math.round((1 - mezcla) * 50);
@@ -260,11 +345,11 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
             aria-pressed={deckActivo === lado} onClick={() => setDeckActivo(lado)}>Deck {lado}</button>)}
         </div>
         <div className="sb-dj-decks grid gap-4" data-activo={deckActivo}>
-          <Deck lado="A" pista={pistaA} pistas={opciones} estado={decks.a.estado} tiempoActual={decks.a.actual} duracion={decks.a.duracion}
+          <Deck bloqueoVoz={vozBloquea} lado="A" pista={pistaA} pistas={opciones} estado={decks.a.estado} tiempoActual={decks.a.actual} duracion={decks.a.duracion}
             onArchivo={local ? archivo => elegirArchivo('a', archivo) : undefined}
             onElegir={id => elegir('a', id)} onPlay={() => reproducir('a')} onPausa={() => pausar('a')} onDetener={() => detener('a')}
             onSeek={valor => { if (audioA.current) audioA.current.currentTime = valor; }} />
-          <Deck lado="B" pista={pistaB} pistas={opciones} estado={decks.b.estado} tiempoActual={decks.b.actual} duracion={decks.b.duracion}
+          <Deck bloqueoVoz={vozBloquea} lado="B" pista={pistaB} pistas={opciones} estado={decks.b.estado} tiempoActual={decks.b.actual} duracion={decks.b.duracion}
             onArchivo={local ? archivo => elegirArchivo('b', archivo) : undefined}
             onElegir={id => elegir('b', id)} onPlay={() => reproducir('b')} onPausa={() => pausar('b')} onDetener={() => detener('b')}
             onSeek={valor => { if (audioB.current) audioB.current.currentTime = valor; }} />
@@ -282,21 +367,12 @@ export default function DjBooth({ catalogo = [], programaActual = null, local = 
           {publicacion.error && <p className="text-sm text-destructive" role="alert">{publicacion.error.message || 'No se pudo agregar el set a la parrilla.'}</p>}
         </div>}
       </>}
-    {local && (pistaA||pistaB) && <button className="sbo-primary" onClick={()=>{
-      const primeroB=pistaB && (!pistaA || (audioA.current.paused && !audioB.current.paused) || (!audioB.current.paused && mezcla>0));
-      const pista=primeroB?pistaB:pistaA;
-      const otra=primeroB?pistaA:pistaB;
-      const cola=colaDeRelevo(pista,seleccionDj,otra);
-      if(!cola.length)return;
-      cambiar('auto');
-      mostrarSeleccion(false);
-      entregar(cola,0,(primeroB?audioB:audioA).current.currentTime,true);
-    }}>Dejar los platos al DJ y bailar</button>}
+    {local && (pistaA||pistaB) && <button className="sbo-primary" disabled={vozBloquea} onClick={cederPlatos}>Dejar los platos al DJ y bailar</button>}
     {local && <button type="button" className="sb-btn" aria-expanded={editarSeleccion} onClick={()=>mostrarSeleccion(!editarSeleccion)}>{editarSeleccion?'Ocultar selección':'Editar selección'}</button>}
     {local && editarSeleccion && <ColaDj catalogo={catalogo} banco={banco} soloSeleccion/>}
     {dj && <small>La preescucha manual pausa la sesión automática.</small>}
     </>}
-    <audio crossOrigin="anonymous" ref={audioA} preload="none" hidden onLoadedMetadata={e => actualizar('a', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('a', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('a', { estado: 'reproduciendo' })} onPause={e => actualizar('a', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('a')} onError={() => actualizar('a', { estado: 'error' })} />
-    <audio crossOrigin="anonymous" ref={audioB} preload="none" hidden onLoadedMetadata={e => actualizar('b', { duracion: Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0 })} onTimeUpdate={e => actualizar('b', { actual: e.currentTarget.currentTime })} onPlay={() => actualizar('b', { estado: 'reproduciendo' })} onPause={e => actualizar('b', { estado: e.currentTarget.currentTime === 0 ? 'lista' : 'pausado' })} onEnded={() => terminarPista('b')} onError={() => actualizar('b', { estado: 'error' })} />
+    <div ref={platosHost} hidden />
   </section>;
 }
+

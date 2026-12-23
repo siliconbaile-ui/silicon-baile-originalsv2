@@ -17,7 +17,7 @@ const conversacion = 'conv_lya_qa';
 test('Lya · texto largo, archivos y video en la misma llamada simulada', { timeout: 75_000 }, async t => {
   const fixture = await abrirFixture();
   t.after(fixture.close);
-  const navegador = await chromium.launch(process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
+  const navegador = await chromium.launch(process.env.DJ_BROWSER_CHANNEL==='chromium' ? {} : process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
   t.after(() => navegador.close());
   const contexto = await navegador.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   const capturas = [];
@@ -160,7 +160,7 @@ test('Lya · texto largo, archivos y video en la misma llamada simulada', { time
 test('Lya · la voz habitual apagada permite elegir una prueba con consentimiento propio', { timeout: 60_000 }, async t => {
   const fixture = await abrirFixture();
   t.after(fixture.close);
-  const navegador = await chromium.launch(process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
+  const navegador = await chromium.launch(process.env.DJ_BROWSER_CHANNEL==='chromium' ? {} : process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
   t.after(() => navegador.close());
   const contexto = await navegador.newContext({ viewport: { width: 390, height: 844 } });
   const rpc = await resolverRpc('estadoVozPruebaLya', 'iniciarAgente', 'ejecutarHerramientaLya');
@@ -277,7 +277,7 @@ test('Lya · la voz habitual apagada permite elegir una prueba con consentimient
 test('Lya · investiga fuera de la llamada y conserva solo el aprendizaje confirmado', { timeout: 60_000 }, async t => {
   const fixture = await abrirFixture();
   t.after(fixture.close);
-  const navegador = await chromium.launch(process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
+  const navegador = await chromium.launch(process.env.DJ_BROWSER_CHANNEL==='chromium' ? {} : process.env.SDD_CHROME ? { executablePath: process.env.SDD_CHROME } : { channel: 'msedge' });
   t.after(() => navegador.close());
   const contexto = await navegador.newContext({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
   const headers = { 'Base44-App-Id': 'fixture-sdd-local', 'Base44-Service-Authorization': 'Bearer fixture-local', 'Base44-Api-Url': fixture.origin };

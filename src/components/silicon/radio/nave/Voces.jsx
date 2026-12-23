@@ -44,7 +44,7 @@ function AccesoLya({llamada, user}) {
   const ensayo=user.role==='admin' && voz.data?.enPruebas===true && voz.data?.perfil?.listo===true;
   if(voz.isFetching)return <p role="status">Comprobando la voz de Lya…</p>;
   if(voz.isError || voz.data?.configurada===false || (!habitual && !ensayo))return <>
-    <p role="status">{voz.isError?'No se pudo verificar la voz de Lya.':'La voz de Lya está en pausa.'}</p>
+    <p role="status">{voz.isError?'No se pudo verificar la voz de Lya.':voz.data?.motivo || 'La voz de Lya está en pausa.'}</p>
     <button onClick={()=>voz.refetch()}>Volver a verificar a Lya</button>
   </>;
   const prueba=ensayo && (!habitual || elegida);
