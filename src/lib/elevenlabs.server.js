@@ -1,5 +1,6 @@
 import { secrets } from 'base44:runtime';
 import { diaSantiago } from '@/lib/fechas';
+import { recorrerOriginales } from './catalogo-eleven.js';
 
 const API = 'https://api.elevenlabs.io';
 export const claveElevenLabs = () => secrets.get('ELEVENLABS_API_KEY');
@@ -54,11 +55,7 @@ export const musicaElevenLabs = async ({ prompt, segundos, instrumental, modelo 
 
 // Audio already generated in the ElevenCreative account: the asset list carries a short-lived download URL.
 export async function assetsElevenLabs() {
-  const { assets = [] } = await (await el('/v1/assets?page_size=100')).json();
-  return {
-    items: assets.filter(a => a.mime_type?.startsWith('audio/') && a.content_url)
-      .map(a => ({ id: a.asset_id, nombre: a.name, mime: a.mime_type, creado: a.created_at_unix, url: a.content_url })),
-  };
+  return recorrerOriginales(async cursor => (await el('/v1/assets?page_size=100' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), { signal: AbortSignal.timeout(20000) })).json());
 }
 
 // Scribe reads the private original through a short-lived signed URL; nothing is re-uploaded.
@@ -87,3 +84,4 @@ export async function guardarGenerado(sr, buffer, { titulo, autoria, descripcion
     evidencia_derechos: pagado ? `Generado con la cuenta ElevenLabs de SiliconBaile, plan ${tier}, que incluye uso comercial.` : 'Generado en plan gratuito de ElevenLabs: sin licencia comercial. Verificar antes de publicar.',
   });
 }
+
