@@ -49,10 +49,14 @@ export const estadoVozPruebaLya = createServerFn({ method: 'GET' }).middleware([
     const vozHabitual = Boolean(habitual?.activo && habitual.agent_id && habitual.voice_id===VOZ_LYA && claveElevenLabs());
     if (context.user.role !== 'admin') return { enPruebas: false, vozHabitual };
     if (!esRamaConDatosDePrueba(getRequest())) return { enPruebas: false, vozHabitual, configurada: Boolean(claveElevenLabs()) };
+    const motivo = habitual?.voice_id && habitual.voice_id !== VOZ_LYA
+      ? 'La configuración activa pertenece a DJ Astroturista. Para hablar con Lya hay que vincular la voz original de Lya sin reemplazar la configuración de Alfi.'
+      : null;
     return {
       enPruebas: true,
       vozHabitual,
       configurada: Boolean(claveElevenLabs()),
+      ...(motivo ? { motivo } : {}),
       perfil: claveElevenLabs() ? await comprobarEnsayoLya().then(r => r.perfil).catch(() => ({ listo: false })) : null,
     };
   });
