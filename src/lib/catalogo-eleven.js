@@ -36,7 +36,9 @@ export async function importarOriginal({ asset, tabla, descargar, subir, actor }
   const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))].map(b => b.toString(16).padStart(2, '0')).join('');
   const [igual] = await tabla.filter({ sha256 }, '-created_date', 1);
   if (igual) {
-    await tabla.update(igual.id, { eleven_asset_ids: [...new Set([...(igual.eleven_asset_ids || []), asset.id])] });
+    const patch = { eleven_asset_ids: [...new Set([...(igual.eleven_asset_ids || []), asset.id])] };
+    if (['musica', 'podcast'].includes(asset.tipo) && !igual.en_catalogo) patch.coleccion = coleccionDj;
+    await tabla.update(igual.id, patch);
     return { id: igual.id, titulo: igual.titulo, duplicado: true };
   }
   const { file_uri } = await subir(new File([buffer], asset.nombre, { type: asset.mime }));
