@@ -36,7 +36,7 @@ export default function PlayerBar({ openMix, room = false, station = false }) {
   const mezcla=station && dj && openMix;
   const siguiente=dj && (dj.lista[dj.indice+1] || (dj.bucle && dj.lista[0]));
   const estado=status==='ended'?'Fin de la lista':status==='paused'?'En pausa':status!=='playing'?'Cargando':dj?.cruce?'Fundido':dj?.protegeVoz?'Voz sin solapar':'Mezclando';
-  const linea = status === 'error' ? error : locucion ? `Locución · ${locucion}` : current ? [current.titulo, current.autoria].filter(Boolean).join(' · ') : station ? 'Sin audio' : 'Sin audio en reproducción';
+  const linea = status === 'error' ? error : locucion ? `Locución · ${locucion}` : current ? [current.titulo, current.autoria].filter(Boolean).join(' · ') : station?.catalogo?.length ? 'Listo para escuchar' : station ? 'Sin audio disponible' : 'Sin audio en reproducción';
   return <footer className="sb-player" data-seekable={station && !!current && current.kind !== 'senal'} aria-label="Reproductor de SiliconBaile Originals">
     <div className="sb-now">{mezcla ? <button type="button" className="astra-dock" aria-label="Abrir mi sesión DJ" title={siguiente?'Después · '+siguiente.titulo:'Abrir mi sesión DJ'} onClick={openMix}>
       <Pulse node={analyser()} running={status==='playing'}/><span><strong>{current.titulo}</strong><small>DJ Astroturista · {status==='error'?'Error de audio':estado}</small></span>
