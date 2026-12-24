@@ -44,7 +44,7 @@ function AccesoLya({llamada, user}) {
   const ensayo=user.role==='admin' && voz.data?.enPruebas===true && voz.data?.perfil?.listo===true;
   if(voz.isFetching)return <p role="status">Comprobando la voz de Lya…</p>;
   if(voz.isError || voz.data?.configurada===false || (!habitual && !ensayo))return <>
-    <p role="status">{voz.isError?'No se pudo verificar la voz de Lya.':voz.data?.motivo || 'La voz de Lya está en pausa.'}</p>
+    <p role="status">{voz.isError?'No se pudo verificar la voz de Lya.':'La voz de Lya está en pausa.'}</p>
     <button onClick={()=>voz.refetch()}>Volver a verificar a Lya</button>
   </>;
   const prueba=ensayo && (!habitual || elegida);
@@ -116,17 +116,16 @@ function Conversacion({llamada}) {
 
 function Acceso({llamada,user,volver}) {
   const diagnostico=useServerFn(sesionSalon);
-  const admin=user.role==='admin';
   const consulta=useQuery({
     queryKey:['silicon-salon-duo',user.id],
     queryFn:()=>diagnostico({data:{accion:'comprobar'}}),
-    enabled:admin, retry:false, gcTime:0, refetchOnWindowFocus:false,
+    enabled:true, retry:false, gcTime:0, refetchOnWindowFocus:false,
   });
   const { ajustes }=consulta.data || {};
   const estado=consulta.isFetching?'pendiente':consulta.isError?'consulta':consulta.data?.estado;
   const [aceptado,aceptar]=useState(false);
   const [individual,elegir]=useState(false);
-  const listo=admin && estado==='listo';
+  const listo=estado==='listo';
   return <div className="sb-voces">
     {llamada.error && <p role="alert">{llamada.error}</p>}
     {estado==='pendiente'?<p role="status">Verificando el dúo…</p>:listo && !individual ? <>
@@ -139,7 +138,7 @@ function Acceso({llamada,user,volver}) {
       {!listo && <p role="status">Alfi no está disponible en esta cabina.</p>}
       <AccesoLya llamada={llamada} user={user}/>
       {listo && <button onClick={()=>elegir(false)}>Volver al dúo</button>}
-      {admin && !listo && estado!=='pendiente' && <details>
+        {!listo && estado!=='pendiente' && <details>
         <summary>{ajustes?.length?'Ajustes por revisar en Base44 ('+ajustes.length+')':'Estado del dúo'}</summary>
         <p>{estados[estado] || estados.consulta}</p>
         {ajustes?.length>0 && <ul>{ajustes.map(nombre=><li key={nombre}><code>{nombre}</code></li>)}</ul>}
